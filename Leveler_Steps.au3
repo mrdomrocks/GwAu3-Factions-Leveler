@@ -308,8 +308,8 @@ Func Leveler_Step_ExitOverlook()
 EndFunc
 
 ; Forming A Party: Travel Shing Jea → PrepareForBattle (leave + hench 2/5/1)
-; → accept #440 at Instructor Ng coords → exit Sunqua Vale → complete #440.
-; Do not pass TogoModel; the accept NPC is not Master Togo.
+; → accept #440 from Ludo → exit Sunqua Vale → complete #440.
+; Do not pass TogoModel; the accept NPC is Ludo.
 ; Accept and complete Forming A Party (#440).
 Func Leveler_Step_FormingAParty()
 	$g_s_CurrentHeader = "Quest: Forming A Party"
@@ -337,6 +337,13 @@ Func Leveler_Step_FormingAParty()
 	Leveler_PrepareForBattle()
 	If Not Leveler_EnsureFormingPartyHenchmen() Then Return False
 	If Not Leveler_HasQuest($QUEST_FORMING_A_PARTY) Then
+		; Town walk. Shing Jea Monastery is an outpost, so this does not call FindPath.
+		If Not Leveler_MoveTo(-14063.00, 10044.00, False) Then Return False
+		If Leveler_FormingPartyNotOffered() Then
+			Leveler_MarkQuestDone($QUEST_FORMING_A_PARTY, True)
+			Out("[Step] Ludo is not offering Forming A Party. Moving on.")
+			Return True
+		EndIf
 		If Not Leveler_QuestLoop($QUEST_FORMING_A_PARTY, -14063.00, 10044.00, $DIALOG_FORMING_ACCEPT, "accept") Then Return False
 	Else
 		Out("[Step] Forming A Party already in the log")

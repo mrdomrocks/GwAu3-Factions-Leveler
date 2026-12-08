@@ -56,10 +56,22 @@ Func Leveler_QuestLoop($a_i_QuestID, $a_f_X, $a_f_Y, $a_i_Dialog, $a_s_Mode = "a
 		; RequestInfos on a quest that just left the log crashes the client.
 		If $a_i_QuestID <> 0 And Leveler_HasQuest($a_i_QuestID) Then Quest_RequestInfos($a_i_QuestID)
 		If Leveler_WaitQuestResult($a_i_QuestID, $a_s_Mode, $a_i_NpcModel, $l_i_StartMap, 4000, $l_b_HadQuest) Then ExitLoop
+		; Spoke to Ludo with a full party and he is not offering #440.
+		If $a_s_Mode = "accept" And $a_i_QuestID = $QUEST_FORMING_A_PARTY And Leveler_FormingPartyNotOffered() Then
+			Leveler_MarkQuestDone($QUEST_FORMING_A_PARTY, True)
+			Out("[Step] Ludo is not offering Forming A Party. Moving on.")
+			Return True
+		EndIf
 	Next
 
 	If Not Leveler_QuestActionSucceeded($a_i_QuestID, $a_s_Mode, $a_i_NpcModel, $l_i_StartMap, $l_b_HadQuest) Then
 		If $a_s_Mode = "complete" And $l_b_Talked And Leveler_FinishIfCompleteUnavailable($a_i_QuestID, $a_i_NpcModel) Then Return True
+		; Full party, dialog sent, and #440 still never entered the log.
+		If $a_s_Mode = "accept" And $a_i_QuestID = $QUEST_FORMING_A_PARTY And $l_b_Talked And Leveler_HasFormingPartyHenchmen() And Not Leveler_HasQuest($QUEST_FORMING_A_PARTY) And Not Leveler_QuestNeedsHandIn($QUEST_FORMING_A_PARTY) Then
+			Leveler_MarkQuestDone($QUEST_FORMING_A_PARTY, True)
+			Out("[Step] Forming A Party accept is not available. Moving on.")
+			Return True
+		EndIf
 		Out("[Quest] Failed to " & $a_s_Mode & " #" & $a_i_QuestID)
 		Return False
 	EndIf
@@ -430,6 +442,19 @@ Func Leveler_NpcHasQuestMarker($a_i_NpcModel)
 	If $l_i_Npc = 0 Then Return False
 	If Not Leveler_IsTalkNpc($l_i_Npc) Then Return False
 	Return Agent_GetAgentInfo($l_i_Npc, "HasQuest")
+EndFunc
+
+; Ludo's accept is gone. The party is full, #440 is not in the log, and he has no quest marker.
+; A missing NPC is not proof, and a short party cannot accept this quest yet.
+Func Leveler_FormingPartyNotOffered()
+	If Not Leveler_HasFormingPartyHenchmen() Then Return False
+	If Leveler_HasQuest($QUEST_FORMING_A_PARTY) Then Return False
+	If Leveler_QuestNeedsHandIn($QUEST_FORMING_A_PARTY) Then Return False
+	Local $l_i_Npc = Leveler_GetNearestNPCAt(-14063.00, 10044.00, 300)
+	If $l_i_Npc = 0 Then Return False
+	If Agent_GetDistance($l_i_Npc) >= $LEVELER_ARRIVE_RANGE Then Return False
+	If Agent_GetAgentInfo($l_i_Npc, "HasQuest") Then Return False
+	Return True
 EndFunc
 
 ; After talking and sending complete: no reward dialog means the quest is already handed in.
