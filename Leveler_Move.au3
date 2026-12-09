@@ -1039,7 +1039,6 @@ Func Leveler_FollowTogo($a_i_Timeout = 180000)
 	Local $l_h_Timer = TimerInit()
 	Local $l_f_LastX = $TOGO_SUNQUA_X
 	Local $l_f_LastY = $TOGO_SUNQUA_Y
-	Local $l_h_Moved = TimerInit()
 	Local $l_i_Togo = Leveler_GetTogo($l_f_LastX, $l_f_LastY)
 	If $l_i_Togo <> 0 Then
 		$l_f_LastX = Agent_GetAgentInfo($l_i_Togo, "X")
@@ -1079,10 +1078,6 @@ Func Leveler_FollowTogo($a_i_Timeout = 180000)
 			Return True
 		EndIf
 
-		If TimerDiff($l_h_Moved) > 4000 Then
-			Out("[Move] Togo at " & Round($l_f_X) & ", " & Round($l_f_Y) & " dist " & Round($l_f_Dist))
-			$l_h_Moved = TimerInit()
-		EndIf
 		Sleep(250)
 	WEnd
 
@@ -1636,28 +1631,6 @@ Func Leveler_GetScryingPool()
 	Return Leveler_GetNearestGadgetAt($EOTN_POOL_X, $EOTN_POOL_Y, 350)
 EndFunc
 
-; Debug log of living and gadget agents near the scrying pool.
-Func Leveler_LogPoolAgents($a_f_Range = 1500)
-	Local $l_i_Max = Agent_GetMaxAgents()
-	Local $i
-	Local $l_i_Count = 0
-	For $i = 1 To $l_i_Max - 1
-		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
-		If Agent_GetDistance($i) > $a_f_Range Then ContinueLoop
-		Local $l_i_Type = Number(Agent_GetAgentInfo($i, "Type"))
-		If $l_i_Type <> 0x200 And $l_i_Type <> 0xDB Then ContinueLoop
-		$l_i_Count = $l_i_Count + 1
-		Out("[Move] Agent " & $i & " ID=" & Agent_GetAgentInfo($i, "ID") & _
-				" type=0x" & Hex($l_i_Type, 3) & _
-				" gadget=" & Agent_GetAgentInfo($i, "IsGadgetType") & _
-				" GadgetID=" & Agent_GetAgentInfo($i, "GadgetID") & _
-				" Model=" & Agent_GetAgentInfo($i, "PlayerNumber") & _
-				" at " & Round(Agent_GetAgentInfo($i, "X")) & ", " & Round(Agent_GetAgentInfo($i, "Y")))
-		If $l_i_Count >= 12 Then Return
-	Next
-	If $l_i_Count = 0 Then Out("[Move] No living/gadget agents within " & $a_f_Range)
-EndFunc
-
 ; Target an agent and wait until the client reports that target.
 Func Leveler_SelectAgent($a_i_Agent, $a_i_Timeout = 6000)
 	If $a_i_Agent = 0 Then Return False
@@ -1669,17 +1642,11 @@ Func Leveler_SelectAgent($a_i_Agent, $a_i_Timeout = 6000)
 		Agent_ChangeTarget($l_i_Id)
 		Sleep(250)
 		Local $l_i_Cur = Number(Agent_GetCurrentTarget())
-		If $l_i_Cur = $l_i_Id Or $l_i_Cur = Number($a_i_Agent) Then
-			Out("[Move] Selected scrying pool (target " & $l_i_Cur & ")")
-			Return True
-		EndIf
+		If $l_i_Cur = $l_i_Id Or $l_i_Cur = Number($a_i_Agent) Then Return True
 		Agent_ChangeTarget($a_i_Agent)
 		Sleep(250)
 		$l_i_Cur = Number(Agent_GetCurrentTarget())
-		If $l_i_Cur = $l_i_Id Or $l_i_Cur = Number($a_i_Agent) Then
-			Out("[Move] Selected scrying pool (target " & $l_i_Cur & ")")
-			Return True
-		EndIf
+		If $l_i_Cur = $l_i_Id Or $l_i_Cur = Number($a_i_Agent) Then Return True
 	WEnd
 	Out("[Move] Did not select pool agent " & $a_i_Agent & " id " & $l_i_Id & " (current " & Agent_GetCurrentTarget() & ", rejects " & Agent_GetTargetRejectCount() & ")")
 	Return False
@@ -1698,7 +1665,6 @@ Func Leveler_UseScryingPool()
 		$l_i_Pool = Leveler_GetNearestGadget(400)
 	EndIf
 	If $l_i_Pool = 0 Then
-		Leveler_LogPoolAgents()
 		Out("[Move] Scrying pool was not found")
 		Return False
 	EndIf
@@ -1707,11 +1673,6 @@ Func Leveler_UseScryingPool()
 	If $l_i_Id = 0 Then $l_i_Id = Number($l_i_Pool)
 	Local $l_f_X = Agent_GetAgentInfo($l_i_Pool, "X")
 	Local $l_f_Y = Agent_GetAgentInfo($l_i_Pool, "Y")
-	Out("[Move] Pool agent " & $l_i_Pool & " ID=" & $l_i_Id & _
-			" type=0x" & Hex(Number(Agent_GetAgentInfo($l_i_Pool, "Type")), 3) & _
-			" GadgetID=" & Agent_GetAgentInfo($l_i_Pool, "GadgetID") & _
-			" Model=" & Agent_GetAgentInfo($l_i_Pool, "PlayerNumber") & _
-			" at " & Round($l_f_X) & ", " & Round($l_f_Y))
 
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < 20000
@@ -1728,10 +1689,7 @@ Func Leveler_UseScryingPool()
 		If $l_i_Id = 0 Then $l_i_Id = Number($l_i_Pool)
 	WEnd
 
-	If Not Leveler_SelectAgent($l_i_Pool) Then
-		Leveler_LogPoolAgents()
-		Return False
-	EndIf
+	If Not Leveler_SelectAgent($l_i_Pool) Then Return False
 
 	If Agent_GetAgentInfo($l_i_Pool, "IsGadgetType") Then
 		Agent_GoSignpost($l_i_Id)
@@ -2014,14 +1972,6 @@ Func Leveler_PrepareKilroyCombat()
 		Return False
 	EndIf
 
-	Local $l_s_Bar = "", $i
-	For $i = 1 To 8
-		If $i > 1 Then $l_s_Bar &= ", "
-		Local $l_i_ID = UAI_GetStaticSkillInfo($i, $GC_UAI_STATIC_SKILL_SkillID)
-		$l_s_Bar &= $i & "=" & $l_i_ID & "/" & $g_as_CanUseCache[$i]
-	Next
-	Out("[Kilroy] UtilityAI brawling cache: " & $l_s_Bar)
-	Out("[Kilroy] Fight slots=" & $g_ai_KilroyFightSlots[0] & " STAND UP slot=" & $g_i_KilroyStandUpSlot)
 	Return True
 EndFunc
 

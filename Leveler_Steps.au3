@@ -122,7 +122,6 @@ Func Leveler_ExecuteStep($a_i_Step)
 
 	If $l_b_Ok Then
 		If $a_i_Step = $LEVELER_STEP_SECONDARY And Not Leveler_SecondaryStepReadyToLeave() Then
-			Leveler_LogQuestState($QUEST_SECONDARY, "Choose Secondary")
 			Out("[Step] #317 reward or Formal Introduction still missing. Staying on '" & $g_as_StepNames[$a_i_Step] & "'.")
 			Return False
 		EndIf
@@ -185,17 +184,17 @@ Func Leveler_ExecuteStep($a_i_Step)
 			ElseIf $a_i_Step = $LEVELER_STEP_EOTN_POOL And (Leveler_HomHeroesTalked() Or Leveler_HasNornbearTracking()) Then
 				; Hall dialogs, or Tracking the Nornbear in the log, finish Unlock Eye of the North.
 			ElseIf Not (Leveler_ReachedGunnarsHold() And ($a_i_Step = $LEVELER_STEP_EOTN_POOL Or $a_i_Step = $LEVELER_STEP_ATTR_2 Or $a_i_Step = $LEVELER_STEP_TO_GUNNAR)) Then
-				Leveler_LogQuestState($l_i_QuestID, $g_as_StepNames[$a_i_Step])
 				Out("[Step] Quest #" & $l_i_QuestID & " still needs its complete dialog. Staying on '" & $g_as_StepNames[$a_i_Step] & "'.")
 				Return False
 			EndIf
 		EndIf
+		Local $l_i_DoneThrough = $a_i_Step
 		If $a_i_Step = $LEVELER_STEP_ATTR_1 And Leveler_WarningTheTenguDone() Then
 			Out("[Step] Warning the Tengu already completed. Moving to The Threat Grows.")
-			$g_i_Step = $LEVELER_STEP_TENGU + 1
-		Else
-			$g_i_Step = $a_i_Step + 1
+			$l_i_DoneThrough = $LEVELER_STEP_TENGU
 		EndIf
+		Leveler_RecordCompletedRange($a_i_Step, $l_i_DoneThrough)
+		$g_i_Step = $l_i_DoneThrough + 1
 		If $g_i_Step >= $LEVELER_STEP_DONE Then $g_ab_StepDone[$LEVELER_STEP_DONE] = True
 		$g_b_ExplorableResume = False
 		Leveler_UpdateStepCombo()
@@ -358,9 +357,6 @@ EndFunc
 Func Leveler_Step_UnlockSecondary()
 	$g_s_CurrentHeader = "Unlock Secondary Profession"
 	Out("=== " & $g_s_CurrentHeader & " ===")
-	Out("[Step] Profession " & Leveler_PrimaryProfession() & "/" & Leveler_SecondaryProfession() & "  Gold " & Leveler_CharacterGold())
-	Leveler_LogQuestState($QUEST_SECONDARY, "Choose Secondary")
-	Leveler_LogQuestState($QUEST_FORMAL_INTRO, "Formal Introduction")
 	If Leveler_SecondaryStepReadyToLeave() Then
 		Out("[Step] #317 turned in and Formal Introduction is ready")
 		Return True
@@ -384,7 +380,6 @@ Func Leveler_Step_UnlockSecondary()
 		If Not Leveler_QuestLoop($QUEST_SECONDARY, -92, 9217, $DIALOG_SECONDARY_COMPLETE, "complete", $l_i_Togo) Then Return False
 	EndIf
 	Sleep(1500)
-	Leveler_LogQuestState($QUEST_SECONDARY, "Choose Secondary")
 	If Leveler_QuestInLog($QUEST_SECONDARY) Then
 		Out("[Step] Quest #317 is still in the log after Togo. Staying on this step.")
 		Return False
@@ -424,7 +419,6 @@ Func Leveler_Step_UnlockXunlai()
 	EndIf
 	Local $l_i_Gold = Leveler_CharacterGold()
 	If Not Leveler_SecondaryStepReadyToLeave() Then
-		Leveler_LogQuestState($QUEST_SECONDARY, "Choose Secondary")
 		Out("[Step] Need Togo's #317 reward before Xunlai (gold " & $l_i_Gold & "). Returning to Unlock Secondary.")
 		$g_i_Step = $LEVELER_STEP_SECONDARY
 		Return False
@@ -697,7 +691,6 @@ Func Leveler_HandInFormalAtKayao($a_b_LoadSkills = True)
 	EndIf
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	Leveler_SetPacifist()
-	Leveler_LogQuestState($QUEST_FORMAL_INTRO, "Formal Introduction")
 	Out("[Step] Guardsman Kayao at " & Round($KAYAO_CHO_X) & ", " & Round($KAYAO_CHO_Y) & ": send 0x17 to Accept")
 	If Not Leveler_MoveTo($KAYAO_CHO_X, $KAYAO_CHO_Y, False) Then Return False
 	Local $l_i_Kayao = Leveler_GetAgentByName("Kayao")
@@ -915,13 +908,11 @@ Func Leveler_PickupLostTreasure()
 
 		; Accept is not in his dialog. Lost Treasure is already finished.
 		Leveler_MarkQuestDone($QUEST_LOST_TREASURE, True)
-		Leveler_LogQuestState($QUEST_LOST_TREASURE, "Lost Treasure")
 		Out("[Step] Raitahn Nem has no Lost Treasure accept. Treating as completed.")
 		Return True
 	Next
 
 	If Not Leveler_HasQuest($QUEST_LOST_TREASURE) Then
-		Leveler_LogQuestState($QUEST_LOST_TREASURE, "Lost Treasure")
 		Out("[Step] Lost Treasure was not offered yet. Will retry pickup.")
 		Return False
 	EndIf
@@ -929,7 +920,6 @@ Func Leveler_PickupLostTreasure()
 	Agent_CancelAction()
 	Sleep(400)
 	Ui_ActiveQuest($QUEST_LOST_TREASURE)
-	Leveler_LogQuestState($QUEST_LOST_TREASURE, "Lost Treasure")
 	Out("[Step] Lost Treasure is active in the quest log")
 	Return True
 EndFunc
@@ -1263,7 +1253,6 @@ Func Leveler_Step_WarningTheTengu()
 	Out("=== " & $g_s_CurrentHeader & " ===")
 	If Leveler_WarningTheTenguDone() Then
 		Leveler_MarkQuestDone($QUEST_WARNING_TENGU)
-		Leveler_LogQuestState($QUEST_WARNING_TENGU, "Warning the Tengu")
 		Out("[Step] Warning the Tengu already completed. Skipping to The Threat Grows.")
 		Return True
 	EndIf
@@ -1418,9 +1407,6 @@ Func Leveler_Step_TheRoadLessTraveled()
 		Out("[Step] The Road Less Traveled already handed in at Seitung Harbor")
 		Return True
 	EndIf
-	Leveler_LogQuestState($QUEST_JOURNEY_MASTER, "Journey of the Master")
-	Leveler_LogQuestState($QUEST_ROAD_LESS, "The Road Less Traveled")
-
 	; Journey of the Master (#341) hands in at Togo in Linnok, then pick up The Road Less Traveled (#342).
 	; Henchmen can only be added in town. Form the party in Shing Jea, walk into Linnok with it, then Tsukaro.
 	If Map_GetMapID() <> $MAP_SAOSHANG And Map_GetMapID() <> $MAP_SEITUNG Then
@@ -1874,7 +1860,6 @@ Func Leveler_Step_SearchForACure()
 	$g_s_CurrentHeader = "Quest: The Search For A Cure"
 	$g_b_CureStepLocked = True
 	Out("=== " & $g_s_CurrentHeader & " ===")
-	Leveler_LogQuestState($QUEST_SEARCH_CURE, "The Search For A Cure")
 	If Leveler_SearchCureDone() Then
 		Out("[Step] The Search For A Cure already completed")
 		Return Leveler_AcceptBrotherTosai()
@@ -1976,7 +1961,6 @@ EndFunc
 Func Leveler_Step_AMastersBurden()
 	$g_s_CurrentHeader = "Quest: A Master's Burden"
 	Out("=== " & $g_s_CurrentHeader & " ===")
-	Leveler_LogQuestState($QUEST_MASTERS_BURDEN, "A Master's Burden")
 	If Leveler_MastersBurdenDone() Then
 		Out("[Step] A Master's Burden already completed")
 		Return True

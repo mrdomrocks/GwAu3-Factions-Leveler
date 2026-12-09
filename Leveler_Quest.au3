@@ -46,7 +46,6 @@ Func Leveler_QuestLoop($a_i_QuestID, $a_f_X, $a_f_Y, $a_i_Dialog, $a_s_Mode = "a
 		Leveler_ResolveQuestXY($a_i_NpcModel, $l_f_X, $l_f_Y)
 		If $l_f_X = 0 And $l_f_Y = 0 And $a_i_QuestID <> 0 Then Leveler_FillQuestMarker($a_i_QuestID, $l_f_X, $l_f_Y)
 
-		Out("[Quest] " & $a_s_Mode & " #" & $a_i_QuestID & " attempt " & $l_i_Attempt)
 		If Not Leveler_QuestTalk($l_f_X, $l_f_Y, $a_i_QuestID, $a_s_Mode, $a_i_Dialog, $a_i_NpcModel, $a_i_Multi) Then
 			Sleep(500)
 			ContinueLoop
@@ -261,50 +260,6 @@ Func Leveler_QuestLogCompleted($a_i_QuestID)
 	If $a_i_QuestID = $QUEST_SECONDARY Then Return Leveler_SecondaryRewardTaken()
 	If $a_i_QuestID = $QUEST_FORMAL_INTRO Then Return Leveler_FormalIntroductionTurnedIn()
 	Return Leveler_QuestReadyForReward($a_i_QuestID)
-EndFunc
-
-; Raw LogState from Quest_GetQuestInfo or the quest-log memory entry.
-Func Leveler_QuestLogStateValue($a_i_QuestID)
-	If $a_i_QuestID = 0 Then Return 0
-	Local $l_i_State = Quest_GetQuestInfo($a_i_QuestID, "LogState")
-	If $l_i_State <> 0 Then Return $l_i_State
-	Local $l_p_Log = World_GetWorldInfo("QuestLog")
-	Local $l_i_Size = World_GetWorldInfo("QuestLogSize")
-	If $l_p_Log = 0 Or $l_i_Size <= 0 Then Return 0
-	Local $i
-	For $i = 0 To $l_i_Size - 1
-		Local $l_p_Entry = $l_p_Log + ($i * 0x34)
-		If Memory_Read($l_p_Entry, "long") <> $a_i_QuestID Then ContinueLoop
-		Return Memory_Read($l_p_Entry + 0x4, "long")
-	Next
-	Return 0
-EndFunc
-
-; Print a human-readable quest-log line for debugging.
-Func Leveler_LogQuestState($a_i_QuestID, $a_s_Label = "")
-	Local $l_i_Match = Leveler_QuestLogMatch($a_i_QuestID)
-	Local $l_i_State = Leveler_QuestLogStateValue($a_i_QuestID)
-	Local $l_s_State = "not in log"
-	If $l_i_Match = 0 And Leveler_QuestFinished($a_i_QuestID) Then $l_s_State = "completed (handed in)"
-	If $l_i_Match = 1 Then $l_s_State = "ACTIVE (complete dialog not taken)"
-	If $l_i_Match = 2 Then $l_s_State = "in log, reward ready (complete dialog not taken)"
-	If $a_i_QuestID = $QUEST_FORMAL_INTRO And $l_i_Match <> 0 Then
-		$l_s_State = "ACTIVE (needs Kayao Accept 0x17, LogState=0x" & Hex($l_i_State, 8) & ")"
-	EndIf
-	If $a_i_QuestID = $QUEST_SECONDARY Then
-		If $l_i_Match <> 0 Then
-			$l_s_State = "ACTIVE (needs Togo complete, LogState=0x" & Hex($l_i_State, 8) & ")"
-		ElseIf Leveler_SecondaryRewardTaken() Then
-			$l_s_State = "turned in (secondary " & Leveler_SecondaryProfession() & ")"
-		ElseIf Leveler_HasSecondaryProfession() Then
-			$l_s_State = "not turned in (secondary " & Leveler_SecondaryProfession() & ", gold " & Leveler_CharacterGold() & ")"
-		Else
-			$l_s_State = "not in log (secondary still unset)"
-		EndIf
-	EndIf
-	If $a_s_Label = "" Then $a_s_Label = "Quest"
-	Out("[QuestLog] " & $a_s_Label & " #" & $a_i_QuestID & " = " & $l_s_State)
-	Return $l_i_Match
 EndFunc
 
 ; Primary quest ID this step must hand in before leaving, or 0.

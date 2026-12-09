@@ -429,8 +429,10 @@ Global $g_ab_QuestDone[$LEVELER_Q_COUNT]
 #Region Runtime State
 ; Active step index in the GUI / dispatcher.
 Global $g_i_Step = $LEVELER_STEP_OVERLOOK
-; When True, the loop runs Leveler_StatusCheck and starts at the first incomplete step.
-Global $g_b_NeedStatusCheck = False
+; When True, the loop reads the character progress log and resumes after the last completed step.
+Global $g_b_NeedProgressResume = False
+; True while the Progress list is being redrawn, so that redraw is not a new resume point.
+Global $g_b_RefreshingStepList = False
 Global $g_b_LevelerPaused = False
 Global $g_b_LevelerFailed = False
 ; True while pathing / fighting in explorables that need UtilityAI.
@@ -463,7 +465,7 @@ Global $g_i_ZenBarLoadedMap = 0
 Global $g_b_LostTreasureToTenguOnce = False
 ; Set on Start only. Stay in an explorable after a client/script restart; do not block the next quest.
 Global $g_b_ExplorableResume = False
-; Once The Search for a Cure is the live step, a status check must not rewind earlier.
+; Once The Search for a Cure is the live step, earlier steps stay closed for this run.
 Global $g_b_CureStepLocked = False
 ; Sticky after this character has entered Gunnar's Hold.
 Global $g_b_ReachedGunnar = False
