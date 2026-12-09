@@ -17,6 +17,7 @@ The main script is `Factions_Character_Leveler.au3`. It includes `../../API/_GwA
 1. Launch Guild Wars and log the Factions character in.
 2. Run `Factions_Character_Leveler.au3` with AutoIt3 x86.
    On Windows the script asks for administrator rights so it can read the client. On Linux under Wine it stays in the current process; launch it inside the same Wine prefix as Guild Wars.
+   The first walk loads `API\Plugins\Pathfinder\GWPathfinder.dll`. GWPathfinder v1.1.0 (GwAu3 from 2026-11-09) only loads map files named `<id>_<Name>_<Explorable|Outpost>.json`, so the leveler unpacks `maps.rar` into `maps\` next to the DLL, renames the files per `API\Plugins\Pathfinder\maps-rename.txt`, and deletes `maps.rar`. This runs once, takes about 14 GB, and downloads `maps.rar` first if it is missing. Windows uses tar, 7-Zip, or WinRAR. Wine uses the host's `bsdtar` or `unar`. v1.0.0 reads `maps.rar` as it is.
 3. Pick the character, click Start. The script binds the Guild Wars or Guild Wars Reforged window so key presses reach the client. Refresh reloads the logged-in character list.
 
 Completed steps are written to `Progress\<Character Name>.txt` next to the script, one line per step. On a restart the script reads that file and continues after the last completed step, and says so in the log. Click a row in the Progress list to set a different resume point. That records every step before the one you picked as completed.
