@@ -974,6 +974,14 @@ Func Leveler_ResumeFromProgress()
 	Return $g_i_Step
 EndFunc
 
+; Apply a list pick on the main loop. Doing it inside the list notification closes AutoIt.
+Func Leveler_ApplyPendingStepPick()
+	Local $l_i_Pick = $g_i_PendingStepPick
+	$g_i_PendingStepPick = -1
+	If $l_i_Pick < 0 Then Return
+	Leveler_SyncProgressToSelection($l_i_Pick)
+EndFunc
+
 ; The list selection is the next step. Log every step before it as completed.
 Func Leveler_SyncProgressToSelection($a_i_Step)
 	If $a_i_Step < 0 Then $a_i_Step = 0
