@@ -1,6 +1,6 @@
 #include-once
 
-; GWPathfinder.dll load, map data setup, and path queries. Set up the way ZaishenRunner does it.
+; GWPathfinder.dll load, map data setup, and path queries. Everything is read from ..\..\API\Plugins\Pathfinder.
 ; GWPathfinder v1.0.0 takes no instance type and reads the 2.0.1 maps.rar names as they are.
 ; v1.1.0 takes an instance type and only loads <id>_<Name>_<Explorable|Outpost>.json. Release 2.0.3 has no
 ; maps.rar, so 2.0.1's maps.rar is unpacked into maps\ and renamed per maps-rename.txt. ~1.7 GB download, 14 GB on disk.
@@ -157,7 +157,7 @@ EndFunc
 ; True when $a_s_Dir\maps holds maps v1.1.0 can load, setting it up first when it is not there yet.
 Func Leveler_PathfinderGetMaps($a_s_Dir)
 	Local $l_s_Maps = $a_s_Dir & "\maps", $l_s_Rar = $a_s_Dir & "\maps.rar"
-	Local $l_s_List = Leveler_PathfinderRenameList($a_s_Dir)
+	Local $l_s_List = $a_s_Dir & "\maps-rename.txt"
 	; Finish naming a 2.0.1 maps folder (no-op when done)
 	If FileExists($l_s_Maps) Then Leveler_PathfinderRename($l_s_Maps, $l_s_List)
 	If Leveler_PathfinderMapCount($l_s_Maps, "*_Explorable.json") > 0 Then
@@ -177,16 +177,10 @@ Func Leveler_PathfinderGetMaps($a_s_Dir)
 	If Not Leveler_PathfinderUnpack($a_s_Dir) Then Return False
 	Leveler_PathfinderRename($l_s_Maps, $l_s_List)
 	If Leveler_PathfinderMapCount($l_s_Maps, "*_Explorable.json") = 0 Then Return Leveler_PathfinderGiveUp( _
-			"the Pathfinder maps unpacked, but none of them could be named for the plugin (is maps-rename.txt next to the leveler?)")
+			"the Pathfinder maps unpacked, but none of them could be named for the plugin (is API\Plugins\Pathfinder\maps-rename.txt there?)")
 	FileDelete($l_s_Rar)
 	Out("[Move] Pathfinder maps ready (" & Leveler_PathfinderMapCount($l_s_Maps, "*.json") & " map files).")
 	Return True
-EndFunc
-
-; A list next to the DLL (ZaishenRunner keeps one there) wins over the copy shipped with the leveler.
-Func Leveler_PathfinderRenameList($a_s_Dir)
-	If FileExists($a_s_Dir & "\maps-rename.txt") Then Return $a_s_Dir & "\maps-rename.txt"
-	Return @ScriptDir & "\maps-rename.txt"
 EndFunc
 
 ; maps.rar from the newest release that has one; its tag goes in maps.version so the plugin's update check is satisfied.
