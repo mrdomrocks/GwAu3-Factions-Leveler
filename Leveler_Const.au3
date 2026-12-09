@@ -433,6 +433,10 @@ Global $g_i_Step = $LEVELER_STEP_OVERLOOK
 Global $g_b_NeedProgressResume = False
 ; True while the Progress list is being redrawn, so that redraw is not a new resume point.
 Global $g_b_RefreshingStepList = False
+; False until the window has opened, so the initial list selection is not a resume pick.
+Global $g_b_AcceptStepPick = False
+; Step chosen in the list. Applied from the main loop, never from the list notification.
+Global $g_i_PendingStepPick = -1
 Global $g_b_LevelerPaused = False
 Global $g_b_LevelerFailed = False
 ; True while pathing / fighting in explorables that need UtilityAI.

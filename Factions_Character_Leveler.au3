@@ -138,6 +138,13 @@ Core_AutoStart()
 
 While 1
 	Sleep(80)
+	; The list notifies when the window opens. Applying that from the notification closes AutoIt.
+	If Not $g_b_AcceptStepPick Then
+		$g_b_AcceptStepPick = True
+		$g_i_PendingStepPick = -1
+	ElseIf $g_i_PendingStepPick >= 0 Then
+		Leveler_ApplyPendingStepPick()
+	EndIf
 	If $g_b_BotCoreInitialized And $g_b_BotRunning And Not $g_b_LevelerPaused Then
 		If $g_b_NeedProgressResume Then
 			Leveler_ResumeFromProgress()
@@ -577,7 +584,7 @@ Func GuiButtonHandler()
 			EndIf
 
 		Case $g_h_StepList
-			If Not $g_b_RefreshingStepList Then Leveler_SyncProgressToSelection(Leveler_GetSelectedStep())
+			If $g_b_AcceptStepPick And Not $g_b_RefreshingStepList Then $g_i_PendingStepPick = Leveler_GetSelectedStep()
 
 		Case $g_h_PauseButton
 			TogglePause()
