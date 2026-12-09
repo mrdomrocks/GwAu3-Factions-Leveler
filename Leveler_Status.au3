@@ -1,6 +1,6 @@
 #include-once
 
-; Progress flags, skip rules, and the per-character log of completed steps.
+; Progress flags, skip rules, the character step check, and the per-character log.
 
 #Region Progress
 ; Gold on the character, not storage.
@@ -526,10 +526,249 @@ Func Leveler_Quest336Seen()
 	Return False
 EndFunc
 
+; Kaineng / Wajjun maps where The Search for a Cure is played.
+Func Leveler_IsCureAreaMap($a_i_Map = -1)
+	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
+	Switch $a_i_Map
+		Case $MAP_KAINENG, $MAP_WAJJUN, $MAP_BUKDEK, $MAP_KAINENG_DOCKS, $MAP_MARKETPLACE
+			Return True
+	EndSwitch
+	Return False
+EndFunc
+
+; Towns that only exist after The Search for a Cure has been left behind.
+Func Leveler_IsPastCureMap($a_i_Map = -1)
+	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
+	Switch $a_i_Map
+		Case $MAP_BOREAL, $MAP_TUNNELS, $MAP_ICE_CLIFF, $MAP_EOTN, $MAP_HOM, $MAP_AB, $MAP_NORRHART, _
+				$MAP_GUNNAR, $MAP_KILROY, $MAP_FRONIS, $MAP_LIONS_ARCH, $MAP_LIONS_GATE, $MAP_BEJUNKAN, _
+				$MAP_KAMADAN, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN
+			Return True
+	EndSwitch
+	Return False
+EndFunc
+
+; Max armor is on and the Seitung set is gone, so Destroy Seitung is finished.
+Func Leveler_MaxArmorPastSeitung()
+	If Leveler_HasSeitungArmor() Then Return False
+	If Leveler_ArmorSetEquipped(Leveler_GetMaxArmorPieces()) Then Return True
+	If Leveler_HasMaxArmor() Then Return True
+	Return False
+EndFunc
+
+; True when this character is already beyond The Search for a Cure.
+Func Leveler_IsPastSearchCure($a_i_IncomingStep)
+	If Leveler_Quest336Seen() Then Return False
+	If $g_ab_StepDone[$LEVELER_STEP_CURE] Then Return True
+	If Leveler_HasQuest($QUEST_BROTHER_TOSAI) Or Leveler_IsQuestDone($QUEST_BROTHER_TOSAI) Then Return True
+	If $g_b_MoxUnlocked Or $g_b_OliasUnlocked Then Return True
+	If $a_i_IncomingStep > $LEVELER_STEP_CURE And $a_i_IncomingStep < $LEVELER_STEP_COUNT Then Return True
+	If Leveler_IsPastCureMap() Then Return True
+	Return False
+EndFunc
+
+; True when a restart must stay on The Search for a Cure.
+Func Leveler_IsAtSearchCure($a_i_IncomingStep)
+	If Leveler_Quest336Seen() Then Return True
+	If $g_b_CureStepLocked Then Return True
+	If $a_i_IncomingStep = $LEVELER_STEP_CURE Then Return True
+	If Leveler_IsCureAreaMap() And Leveler_MaxArmorPastSeitung() Then Return True
+	Return False
+EndFunc
+
+; Last word in the status check. Earlier steps, including An Unwelcome Guest, stay closed.
+Func Leveler_PinSearchForACure($a_i_IncomingStep)
+	Local $l_i_Before
+	If Leveler_IsPastSearchCure($a_i_IncomingStep) Then
+		$g_b_CureStepLocked = False
+		For $l_i_Before = 0 To $LEVELER_STEP_CURE
+			$g_ab_StepDone[$l_i_Before] = True
+		Next
+		Leveler_MarkQuestDone($QUEST_UNWELCOME, True)
+		Leveler_MarkQuestDone($QUEST_MASTERS_BURDEN, True)
+		Return
+	EndIf
+	If Not Leveler_IsAtSearchCure($a_i_IncomingStep) Then Return
+	$g_b_CureStepLocked = True
+	For $l_i_Before = 0 To $LEVELER_STEP_CURE - 1
+		$g_ab_StepDone[$l_i_Before] = True
+	Next
+	$g_ab_StepDone[$LEVELER_STEP_CURE] = False
+	Leveler_MarkQuestDone($QUEST_UNWELCOME, True)
+	Leveler_MarkQuestDone($QUEST_MASTERS_BURDEN, True)
+	Out("Staying on The Search For A Cure. Earlier steps stay closed.")
+EndFunc
+
+; Quest log can still be empty on the first tick after attach.
+Func Leveler_WaitForQuestLog()
+	If World_GetWorldInfo("QuestLogSize") > 0 Then Return True
+	Out("Quest log is empty. Waiting for it to load.")
+	Local $l_h_Wait = TimerInit()
+	While TimerDiff($l_h_Wait) < 2500
+		Sleep(200)
+		If World_GetWorldInfo("QuestLogSize") > 0 Then Return True
+	WEnd
+	Return False
+EndFunc
+
 #EndRegion Progress
+
+#Region Status Check
+; Inventory, quest, and map check. Returns the first incomplete step.
+; Used when this character has no progress file yet.
+Func Leveler_StatusCheck()
+	Leveler_WaitForQuestLog()
+	Local $l_i_IncomingStep = $g_i_Step
+	Local $l_i_Map = Map_GetMapID()
+	Local $l_b_Cho = Map_IsMapUnlocked($MAP_CHO_OUTPOST) Or $l_i_Map = $MAP_CHO_OUTPOST Or $l_i_Map = $MAP_CHO_MISSION
+	Local $l_b_RanMusu = Map_IsMapUnlocked($MAP_RAN_MUSU) Or $l_i_Map = $MAP_RAN_MUSU Or $l_i_Map = $MAP_CHO_EXPLORABLE Or $l_i_Map = $MAP_KINYA
+	Local $l_b_Seitung = Map_IsMapUnlocked($MAP_SEITUNG) Or $l_i_Map = $MAP_SEITUNG Or $l_i_Map = $MAP_SAOSHANG Or $l_i_Map = $MAP_JAYA Or $l_i_Map = $MAP_HAIJU Or $l_i_Map = $MAP_ZEN_OP
+	Local $l_b_TsumeiPath = $l_i_Map = $MAP_TSUMEI Or $l_i_Map = $MAP_PANJIANG
+	Local $l_b_ZenOp = Map_IsMapUnlocked($MAP_ZEN_OP) Or $l_i_Map = $MAP_ZEN_OP
+	Local $l_b_ToZenPath = $l_i_Map = $MAP_JAYA Or $l_i_Map = $MAP_HAIJU
+	Local $l_b_ShingJea = Map_IsMapUnlocked($MAP_SHING_JEA) Or $l_i_Map = $MAP_SHING_JEA Or $l_b_Cho Or $l_b_RanMusu Or $l_b_Seitung
+	Local $l_b_SeitungArmor = Leveler_HasSeitungArmor()
+	Local $l_b_Marketplace = Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_i_Map = $MAP_KAINENG_DOCKS Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN Or $l_i_Map = $MAP_KAINENG
+	Local $l_b_Kaineng = Map_IsMapUnlocked($MAP_KAINENG) Or $l_i_Map = $MAP_KAINENG
+	Local $l_b_MaxArmor = Leveler_HasMaxArmor()
+	Local $l_b_Eotn = Map_IsMapUnlocked($MAP_EOTN) Or $l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_AB
+	Local $l_i_Level = Leveler_PlayerLevel()
+	Local $l_b_Gunnar = Map_IsMapUnlocked($MAP_GUNNAR) Or $l_i_Map = $MAP_GUNNAR Or $l_i_Map = $MAP_NORRHART
+	Local $l_b_Lions = Map_IsMapUnlocked($MAP_LIONS_ARCH) Or $l_i_Map = $MAP_LIONS_ARCH Or $l_i_Map = $MAP_LIONS_GATE
+	Local $l_b_Kamadan = Map_IsMapUnlocked($MAP_KAMADAN) Or $l_i_Map = $MAP_KAMADAN Or $l_i_Map = $MAP_SUN_DOCKS Or $l_i_Map = $MAP_CONSULATE Or $l_i_Map = $MAP_DOCKS
+	Local $l_b_Docks = Map_IsMapUnlocked($MAP_DOCKS) Or $l_i_Map = $MAP_DOCKS
+	Local $i
+
+	For $i = 0 To $LEVELER_STEP_COUNT - 1
+		$g_ab_StepDone[$i] = False
+	Next
+
+	Leveler_RefreshQuestFlags(False)
+
+	; Monastery tutorial is character-specific. Account map unlocks, storage
+	; pointers, and account skill unlocks must not skip Secondary / Xunlai / craft.
+	$g_ab_StepDone[$LEVELER_STEP_OVERLOOK] = $l_b_ShingJea And Not Leveler_OnOverlook()
+	; Do not treat reward-ready (#440 still in the log) as done. QuestLogCompleted is IsCompleted,
+	; which skipped Forming A Party and jumped to Secondary on a fresh character mid-hand-in.
+	$g_ab_StepDone[$LEVELER_STEP_PARTY] = (Not Leveler_QuestNeedsHandIn($QUEST_FORMING_A_PARTY)) And (Leveler_IsQuestDone($QUEST_FORMING_A_PARTY) Or Leveler_QuestFinished($QUEST_FORMING_A_PARTY) Or Leveler_HasSecondaryProfession() Or Leveler_HasQuest($QUEST_SECONDARY) Or Leveler_HasQuest($QUEST_FORMAL_INTRO))
+	$g_ab_StepDone[$LEVELER_STEP_SECONDARY] = Leveler_SecondaryStepReadyToLeave()
+	$g_ab_StepDone[$LEVELER_STEP_XUNLAI] = Leveler_XunlaiUnlocked()
+	; After Road / Seitung, do not send this character back to the monastery weapon/armor crafts.
+	Local $l_b_PastMonArmor = Leveler_PastMonasteryArmor()
+	$g_ab_StepDone[$LEVELER_STEP_WEAPON] = (Leveler_HasCraftedWeapon() And Leveler_IsModelEquipped($MODEL_CLAIRVOYANT_STAFF)) Or $l_b_PastMonArmor
+	$g_ab_StepDone[$LEVELER_STEP_ARMOR] = Leveler_ArmorSetEquipped(Leveler_GetMonasteryPieces()) Or $l_b_PastMonArmor
+	$g_ab_StepDone[$LEVELER_STEP_DESTROY] = (Not Leveler_HasStarterArmor() And (Leveler_HasMonasteryArmor() Or $l_b_SeitungArmor)) Or $l_b_PastMonArmor
+	$g_ab_StepDone[$LEVELER_STEP_BAGS] = Leveler_HasExtendedBags()
+	$g_ab_StepDone[$LEVELER_STEP_SKILLS] = Leveler_ZhaoDiSkillsUnlocked() Or Leveler_QuestProgress($QUEST_LOST_TREASURE) Or Leveler_HasLaterQuest()
+	$g_ab_StepDone[$LEVELER_STEP_TO_CHO] = $l_b_RanMusu Or $l_b_Seitung Or ($l_b_Cho And Not Leveler_HasIncompleteQuest($QUEST_FORMAL_INTRO) And Leveler_FormalIntroductionTurnedIn())
+	$g_ab_StepDone[$LEVELER_STEP_CHO_MISSION] = $l_b_RanMusu Or $l_b_Seitung Or $l_b_TsumeiPath
+
+	$g_ab_StepDone[$LEVELER_STEP_ATTR_1] = Leveler_LostTreasureAlreadyDone()
+	If Leveler_QuestNeedsHandIn($QUEST_WARNING_TENGU) Or Not Leveler_WarningTheTenguDone() Then
+		$g_ab_StepDone[$LEVELER_STEP_TENGU] = False
+	Else
+		$g_ab_StepDone[$LEVELER_STEP_TENGU] = True
+		Leveler_MarkQuestDone($QUEST_WARNING_TENGU)
+	EndIf
+	If Leveler_QuestNeedsHandIn($QUEST_THREAT_GROWS) Then
+		$g_ab_StepDone[$LEVELER_STEP_THREAT] = False
+	ElseIf Leveler_HasQuest($QUEST_JOURNEY_MASTER) Or Leveler_QuestNeedsHandIn($QUEST_JOURNEY_MASTER) Or Leveler_QuestNeedsHandIn($QUEST_ROAD_LESS) Or $l_b_Seitung Then
+		$g_ab_StepDone[$LEVELER_STEP_THREAT] = True
+		Leveler_MarkQuestDone($QUEST_THREAT_GROWS)
+	Else
+		$g_ab_StepDone[$LEVELER_STEP_THREAT] = Leveler_IsQuestDone($QUEST_THREAT_GROWS) Or Leveler_QuestFinished($QUEST_THREAT_GROWS)
+	EndIf
+	If Leveler_QuestNeedsHandIn($QUEST_ROAD_LESS) Or Leveler_HasQuest($QUEST_JOURNEY_MASTER) Then
+		$g_ab_StepDone[$LEVELER_STEP_ROAD] = False
+	Else
+		$g_ab_StepDone[$LEVELER_STEP_ROAD] = Leveler_RoadLessTraveledDone()
+	EndIf
+	$g_ab_StepDone[$LEVELER_STEP_SEITUNG] = Leveler_ArmorSetEquipped(Leveler_GetSeitungPieces()) Or $l_b_MaxArmor Or $l_b_Kaineng Or $l_b_Eotn Or $l_b_Gunnar Or $l_b_Lions Or $l_b_Kamadan
+	; Owning Seitung pieces is not required. After max armor / Destroy Seitung those models are gone.
+	If $l_b_MaxArmor Or $l_b_Kaineng Or $l_b_Eotn Or $l_b_Marketplace Then
+		$g_ab_StepDone[$LEVELER_STEP_DESTROY_MON] = True
+	Else
+		$g_ab_StepDone[$LEVELER_STEP_DESTROY_MON] = (Not Leveler_HasMonasteryArmor()) And ($l_b_SeitungArmor Or $l_b_ZenOp Or $l_b_ToZenPath)
+	EndIf
+	$g_ab_StepDone[$LEVELER_STEP_TO_ZEN] = $l_b_ZenOp Or $l_b_ToZenPath
+	$g_ab_StepDone[$LEVELER_STEP_ZEN_MISSION] = $l_b_Marketplace Or ($l_b_ZenOp And $l_i_Map = $MAP_SEITUNG And Map_GetInstanceInfo("IsOutpost") And Not $l_b_ToZenPath)
+	$g_ab_StepDone[$LEVELER_STEP_TO_MARKET] = (Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_b_Kaineng Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN) And $l_i_Map <> $MAP_KAINENG_DOCKS
+	$g_ab_StepDone[$LEVELER_STEP_BURDEN] = Leveler_MastersBurdenDone()
+	$g_ab_StepDone[$LEVELER_STEP_TO_KC] = $l_b_Kaineng
+	; Michiko in Kaineng Center. Zhao Di Leech Signet (61) must not skip this.
+	$g_ab_StepDone[$LEVELER_STEP_SKILLS2] = Leveler_Skills2Unlocked()
+	$g_ab_StepDone[$LEVELER_STEP_MAX_ARMOR] = Leveler_ArmorSetEquipped(Leveler_GetMaxArmorPieces())
+	$g_ab_StepDone[$LEVELER_STEP_DESTROY_SEITUNG] = $g_ab_StepDone[$LEVELER_STEP_MAX_ARMOR] And Not $l_b_SeitungArmor
+	$g_ab_StepDone[$LEVELER_STEP_CURE] = Leveler_CureStepComplete()
+	; Mox: in the party, AddHero works, or this character already reached EotN.
+	$g_ab_StepDone[$LEVELER_STEP_UNLOCK_MOX] = Leveler_HasMoxUnlocked()
+	$g_ab_StepDone[$LEVELER_STEP_TO_BOREAL] = Leveler_HasMoxUnlocked() And (Map_IsMapUnlocked($MAP_BOREAL) Or $l_i_Map = $MAP_BOREAL Or $l_i_Map = $MAP_ICE_CLIFF Or $l_b_Eotn) And $l_i_Map <> $MAP_TUNNELS
+	$g_ab_StepDone[$LEVELER_STEP_TO_EOTN] = $l_b_Eotn And $l_i_Map <> $MAP_ICE_CLIFF
+	$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = Leveler_EotnPoolReady()
+	; Live EotN: Against the Destroyers in the log means Hall of Monuments next, not Seitung Unwelcome Guest.
+	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And Not Leveler_HasNornbearTracking() And ($l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM) Then
+		$g_ab_StepDone[$LEVELER_STEP_TO_EOTN] = True
+		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = False
+		Out("Against the Destroyers is in the log. Next is Hall of Monuments.")
+	EndIf
+	If Leveler_ReachedGunnarsHold() Then
+		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = True
+		$g_ab_StepDone[$LEVELER_STEP_ATTR_2] = True
+		$g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = True
+	ElseIf Leveler_HomHeroesTalked() Then
+		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = True
+	EndIf
+	If Leveler_HasNornbearTracking() Then
+		$g_ab_StepDone[$LEVELER_STEP_TO_EOTN] = True
+		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = True
+	EndIf
+	If Not $g_ab_StepDone[$LEVELER_STEP_ATTR_2] Then $g_ab_StepDone[$LEVELER_STEP_ATTR_2] = Leveler_UnwelcomeGuestDone()
+	If Not $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] Then $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = Leveler_HasNornbearTracking() And Map_IsMapUnlocked($MAP_GUNNAR) And $l_i_Map <> $MAP_ICE_CLIFF And $l_i_Map <> $MAP_NORRHART And $l_i_Map <> $MAP_EOTN And $l_i_Map <> $MAP_HOM
+	$g_ab_StepDone[$LEVELER_STEP_KILROY] = Leveler_PunchClownDone()
+	$g_ab_StepDone[$LEVELER_STEP_FARM_20] = $l_i_Level >= 20
+	$g_ab_StepDone[$LEVELER_STEP_TO_LA] = $l_b_Lions And $l_i_Map <> $MAP_BEJUNKAN
+	$g_ab_StepDone[$LEVELER_STEP_TO_KAMADAN] = $l_b_Kamadan
+	$g_ab_StepDone[$LEVELER_STEP_TO_DOCKS] = $l_b_Docks
+	$g_ab_StepDone[$LEVELER_STEP_UNLOCK_OLIAS] = Leveler_HasOliasUnlocked() Or (Leveler_IsQuestDone($QUEST_OLIAS) And Not Leveler_HasIncompleteQuest($QUEST_OLIAS))
+	; Olias in the log / reward-ready means this character is past Unwelcome/Seitung.
+	If Not Leveler_HasOliasUnlocked() And (Leveler_HasIncompleteQuest($QUEST_OLIAS) Or Leveler_OliasReadyToTurnIn()) Then
+		Local $l_i_BeforeOlias
+		For $l_i_BeforeOlias = 0 To $LEVELER_STEP_UNLOCK_OLIAS - 1
+			$g_ab_StepDone[$l_i_BeforeOlias] = True
+		Next
+		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_OLIAS] = False
+		Out("All for One and One for Justice needs Kamadan. Staying on Unlock Olias.")
+	EndIf
+	; Remaining secondaries are optional. Without the tick box, skip them.
+	If Leveler_WantsAllSecondaries() Then
+		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = Leveler_RemainingSecondariesUnlocked()
+	Else
+		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = True
+	EndIf
+	$g_ab_StepDone[$LEVELER_STEP_DONE] = $g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS]
+
+	; No fill-forward. Account skills, storage pointers, and courtyard unlocks
+	; must not mark the tutorial quests complete on a fresh character.
+	; Cure pin is last so An Unwelcome Guest cannot reopen after the other rules.
+	Leveler_PinSearchForACure($l_i_IncomingStep)
+	Return Leveler_FirstIncompleteStep()
+EndFunc
+
+; Lowest unfinished step index.
+Func Leveler_FirstIncompleteStep()
+	Local $i
+	For $i = 0 To $LEVELER_STEP_COUNT - 1
+		If $g_ab_StepDone[$i] Then ContinueLoop
+		Return $i
+	Next
+	Return $LEVELER_STEP_DONE
+EndFunc
+
+#EndRegion Status Check
 
 #Region Progress Log
 ; One text file per character. Each completed step is a line. A restart reads the last line.
+; When the file does not exist yet, Leveler_StatusCheck finds the step and the file is created from that.
 
 Func Leveler_ProgressCharName()
 	Local $l_s_Name = ""
@@ -600,7 +839,7 @@ Func Leveler_ReadLastCompletedStep($a_s_Name)
 EndFunc
 
 ; Rewrite the log so it contains steps 0 through $a_i_LastDone and nothing after.
-Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone)
+Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone, $a_b_FromCheck = False)
 	If $a_s_Name = "" Then Return False
 	Local $l_as_Stamp[1]
 	Leveler_ReadProgress($a_s_Name, $l_as_Stamp)
@@ -616,6 +855,7 @@ Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone)
 	FileWriteLine($l_h_File, "# Factions leveler progress")
 	FileWriteLine($l_h_File, "# Character: " & $a_s_Name)
 	FileWriteLine($l_h_File, "# The last line is the last step this script completed.")
+	If $a_b_FromCheck Then FileWriteLine($l_h_File, "# Seeded from a character check because no progress log existed.")
 	Local $i
 	For $i = 0 To $a_i_LastDone
 		Local $l_s_Stamp = $l_as_Stamp[$i]
@@ -701,14 +941,36 @@ Func Leveler_ConfirmLoggedStep($a_s_Name, $a_i_Last, $a_i_Next)
 	EndIf
 EndFunc
 
-; Read the character log and resume on the step after the last completed one.
+; Resume after the last logged step. With no file, check the character and write that result.
 Func Leveler_ResumeFromProgress()
 	Local $l_s_Name = Leveler_ProgressCharName()
-	Local $l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
-	Local $l_i_Next = $l_i_Last + 1
-	If $l_i_Next < 0 Then $l_i_Next = 0
+	Local $l_b_HaveFile = $l_s_Name <> "" And FileExists(Leveler_ProgressFile($l_s_Name))
+	Local $l_i_Last = -1
+	Local $l_i_Next = 0
+	If $l_b_HaveFile Then
+		$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+		$l_i_Next = $l_i_Last + 1
+		If $l_i_Next < 0 Then $l_i_Next = 0
+	Else
+		If $l_s_Name = "" Then
+			Out("No character is selected. Checking progress from the client.")
+		Else
+			Out("No progress log for " & $l_s_Name & ". Checking the character.")
+		EndIf
+		$l_i_Next = Leveler_StatusCheck()
+		If $l_i_Next < 0 Then $l_i_Next = 0
+		; A real find is saved. Step 0 is left unwritten so a late quest log can be checked again.
+		If $l_s_Name <> "" And $l_i_Next > 0 Then
+			If Leveler_WriteProgressThrough($l_s_Name, $l_i_Next - 1, True) Then
+				$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+			EndIf
+		EndIf
+	EndIf
 	Leveler_ApplyLoggedProgress($l_i_Last, $l_i_Next)
 	Leveler_ConfirmLoggedStep($l_s_Name, $l_i_Last, $g_i_Step)
+	If Not $l_b_HaveFile And $g_i_Step = 0 Then
+		Out("Pick a step in the list if this character is already further along.")
+	EndIf
 	Return $g_i_Step
 EndFunc
 
