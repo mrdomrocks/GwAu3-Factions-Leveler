@@ -42,14 +42,17 @@ Func Leveler_EnsurePathfinder()
 EndFunc
 
 ; False in towns and on a map whose archive lookup already failed.
-; Pathfinder_IsMapAvailable can still say yes for an outpost map id.
+; The updated DLL takes an instance type. IsMapAvailable(map) sends -1, which
+; still says the map is present, and FindPath then errors for instance type 0.
 Func Leveler_PathMeshReady()
 	If Map_GetInstanceInfo("IsLoading") Then Return False
-	If Map_GetInstanceInfo("IsOutpost") Then Return False
+	Local $l_i_Type = Map_GetInstanceInfo("Type")
+	; 0 = outpost, 1 = explorable. Town meshes are not in the archive.
+	If $l_i_Type <> 1 Then Return False
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map <> 0 And $l_i_Map = $g_i_NoPathMeshMap Then Return False
 	If Not Leveler_EnsurePathfinder() Then Return False
-	Return Pathfinder_IsMapAvailable($l_i_Map) = True
+	Return Pathfinder_IsMapAvailable($l_i_Map, $l_i_Type) = True
 EndFunc
 
 ; Remember a map the DLL could not load so the next walk does not call FindPath again.
@@ -109,7 +112,7 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 	$g_b_LevelerPathCombat = $a_b_Combat
 
 	Local $l_b_Ok = False
-	; Outposts are not in the path archive. A direct walk avoids the instance_type=0 error.
+	; Only explorable instance type 1 has a mesh. Towns walk directly.
 	Local $l_b_HaveMesh = Leveler_PathMeshReady()
 	If $l_b_HaveMesh Then
 		$l_b_Ok = Leveler_WalkMesh($a_f_X, $a_f_Y, $l_v_Obstacles, $a_b_Combat)
