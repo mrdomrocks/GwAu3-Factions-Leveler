@@ -43,11 +43,7 @@ Func Leveler_UAI_RefreshSkillCache()
 		$g_i_LastUAIMap = $l_i_Map
 		$g_b_UAIReady = True
 		If $g_b_KilroyMode Or $g_b_FarmMode Or Leveler_IsPunchoutMap() Then Leveler_ResolveKilroySlotsFromCache()
-		If $l_b_BarChanged Then
-			Out("[Combat] Skill bar changed. UtilityAI skill cache rebuilt.")
-		Else
-			Out("[Combat] UtilityAI skill bar cached on map " & $l_i_Map)
-		EndIf
+		If $l_b_BarChanged Then Out("[Combat] Skill bar changed. UtilityAI skill cache rebuilt.")
 	EndIf
 
 	For $i = 1 To 8

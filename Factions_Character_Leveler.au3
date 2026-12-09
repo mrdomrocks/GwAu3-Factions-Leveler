@@ -118,14 +118,10 @@ GUISetOnEvent($GUI_EVENT_CLOSE, "_Exit")
 GUISetState(@SW_SHOW)
 #EndRegion GUI
 
-Out("Factions Character Leveler")
-Out("Factions leveler through remaining secondary professions.")
-Out("Pathing: GwAu3 Pathfinder plugin + GWPathfinder.dll")
-Out("Run AutoIt3 x86 with Guild Wars launched.")
 If Leveler_IsWine() Then
-	Out("Wine detected. Admin elevation is skipped. Run this in the same prefix as Guild Wars.")
+	Out("Wine detected. Run this in the same prefix as Guild Wars.")
 ElseIf Not IsAdmin() Then
-	Out("Not running as admin. If the client cannot be read, start AutoIt as administrator.")
+	Out("Not running as administrator. If the client cannot be read, start AutoIt as administrator.")
 EndIf
 Local $l_s_ListedChar = Leveler_NormCharName(GUICtrlRead($g_h_NameCombo))
 If $l_s_ListedChar = "" Then
@@ -133,7 +129,6 @@ If $l_s_ListedChar = "" Then
 Else
 	Out("Character listed: " & $l_s_ListedChar)
 EndIf
-Out("")
 
 ; GwAu3 Log_Message scrolls this control with Edit APIs. That crashes AutoIt on a RichEdit.
 $g_s_Log_Callback = "Leveler_LogCallback"
@@ -144,10 +139,9 @@ Core_AutoStart()
 While 1
 	Sleep(80)
 	If $g_b_BotCoreInitialized And $g_b_BotRunning And Not $g_b_LevelerPaused Then
-		If $g_b_NeedStatusCheck Then
-			$g_i_Step = Leveler_StatusCheck()
-			$g_b_NeedStatusCheck = False
-			Out("Starting at step: " & $g_i_Step & " — " & $g_as_StepNames[$g_i_Step])
+		If $g_b_NeedProgressResume Then
+			Leveler_ResumeFromProgress()
+			$g_b_NeedProgressResume = False
 		ElseIf $g_i_Step >= $LEVELER_STEP_DONE Then
 			Out("Remaining secondary professions unlocked. Leveler is done.")
 			$g_b_BotRunning = False
@@ -244,7 +238,7 @@ Func Leveler_FindGwPid($a_s_Wanted, ByRef $a_s_Seen)
 	Return SetError(1, 0, 0)
 EndFunc
 
-; Attach to the Guild Wars client, reset run flags, and start StatusCheck.
+; Attach to the Guild Wars client, reset run flags, and resume from the progress log.
 Func StartBot()
 	Local $l_s_MainCharName = Leveler_NormCharName(GUICtrlRead($g_h_NameCombo))
 	Local $l_s_Seen = ""
@@ -265,7 +259,6 @@ Func StartBot()
 
 	$g_p_BasePointer = 0
 	$g_h_GWWindow = 0
-	Out("[Init] Attaching to pid " & $l_i_Pid & ".")
 	Core_Initialize($l_i_Pid, True)
 	; A missing window handle used to look like "no client" after a successful scan.
 	If $g_h_GWProcess = 0 Or $g_p_BasePointer = 0 Then
@@ -291,7 +284,7 @@ Func StartBot()
 	$g_b_BotCoreInitialized = True
 	$g_b_LevelerPaused = False
 	$g_b_LevelerFailed = False
-	$g_b_NeedStatusCheck = True
+	$g_b_NeedProgressResume = True
 	$g_b_PunchClownSettled = False
 	$g_b_InfKitsClaimed = False
 	$g_i_InfKitTravelFails = 0
@@ -301,13 +294,11 @@ Func StartBot()
 	$g_b_CureStepLocked = False
 	Leveler_RefreshQuestFlags(True)
 
-	Out("Initialized for: " & Player_GetCharName())
-	Out("Map: " & Map_GetMapID() & "  Pos: " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")))
-	If Not Leveler_IsOutpost() Then Out("Restart recovery is on. Will resume the current quest here if it is in the log.")
-	Out("Core ready. Returning to the run loop.")
+	Out("Initialized for " & Leveler_NormCharName(Player_GetCharName()) & ".")
+	If Not Leveler_IsOutpost() Then Out("Not in an outpost. The current step resumes here when its quest is in the log.")
 EndFunc
 
-; Pause or resume the run loop. Resume queues a fresh StatusCheck.
+; Pause or resume the run loop. Resume reads the character progress log.
 Func TogglePause()
 	If Not $g_b_BotCoreInitialized Then Return
 	$g_b_LevelerPaused = Not $g_b_LevelerPaused
@@ -316,16 +307,15 @@ Func TogglePause()
 		GUICtrlSetData($g_h_PauseButton, "Resume")
 		GUICtrlSetState($g_h_StartButton, $GUI_ENABLE)
 		GUICtrlSetData($g_h_StartButton, "Start")
-		Out("Paused. Use Resume from to pick a step, then Start.")
+		Out("Paused. Pick a step in the list to change the resume point, or press Resume.")
 	Else
 		$g_b_BotRunning = True
-		$g_b_NeedStatusCheck = True
+		$g_b_NeedProgressResume = True
 		GUICtrlSetData($g_h_PauseButton, "Pause")
 		GUICtrlSetData($g_h_StartButton, "Running")
 		GUICtrlSetState($g_h_StartButton, $GUI_DISABLE)
 		GUICtrlSetState($g_h_DummyDefault, $GUI_DEFBUTTON)
 		ControlFocus($g_h_MainGui, "", $g_h_DummyDefault)
-		Out("Resuming. Status check will run on the next loop tick.")
 	EndIf
 EndFunc
 
@@ -392,7 +382,6 @@ Func Leveler_BindGameWindow($a_i_Pid)
 	EndIf
 	; WinActivate hangs under Wine. Native Windows needs the game forward so ControlSend lands.
 	If Not Leveler_IsWine() Then WinActivate($g_h_GWWindow)
-	Out("[Init] Game window found. class=" & Leveler_WindowClass($g_h_GWWindow) & " title=[" & WinGetTitle($g_h_GWWindow) & "]")
 	Return True
 EndFunc
 
@@ -534,6 +523,7 @@ EndFunc
 
 ; Rewrite Progress list text (x prefix for done) and optionally select a row.
 Func Leveler_RefreshStepList($a_i_Select = -1)
+	$g_b_RefreshingStepList = True
 	For $i = 0 To $LEVELER_STEP_COUNT - 1
 		Local $l_s_Text = $g_as_StepNames[$i]
 		If $g_ab_StepDone[$i] Then $l_s_Text = "x  " & $l_s_Text
@@ -544,6 +534,7 @@ Func Leveler_RefreshStepList($a_i_Select = -1)
 		_GUICtrlListView_EnsureVisible($g_h_StepList, $a_i_Select)
 	EndIf
 	_WinAPI_RedrawWindow(GUICtrlGetHandle($g_h_StepList))
+	$g_b_RefreshingStepList = False
 EndFunc
 
 ; Custom-draw handler: grey out completed steps in the Progress list.
@@ -574,21 +565,19 @@ Func GuiButtonHandler()
 			If $g_b_BotCoreInitialized Then
 				$g_b_LevelerPaused = False
 				$g_b_BotRunning = True
-				$g_b_NeedStatusCheck = True
+				$g_b_NeedProgressResume = True
 				GUICtrlSetData($g_h_StartButton, "Running")
 				GUICtrlSetState($g_h_StartButton, $GUI_DISABLE)
 				GUICtrlSetData($g_h_PauseButton, "Pause")
 				GUICtrlSetState($g_h_PauseButton, $GUI_ENABLE)
 				GUICtrlSetState($g_h_DummyDefault, $GUI_DEFBUTTON)
 				ControlFocus($g_h_MainGui, "", $g_h_DummyDefault)
-				Out("Start pressed. Status check will run on the next loop tick.")
 			Else
 				StartBot()
 			EndIf
 
 		Case $g_h_StepList
-			$g_i_Step = Leveler_GetSelectedStep()
-			Out("Selected step: " & $g_i_Step & " — " & $g_as_StepNames[$g_i_Step])
+			If Not $g_b_RefreshingStepList Then Leveler_SyncProgressToSelection(Leveler_GetSelectedStep())
 
 		Case $g_h_PauseButton
 			TogglePause()

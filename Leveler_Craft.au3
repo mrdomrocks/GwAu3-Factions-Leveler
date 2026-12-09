@@ -35,11 +35,6 @@ Func Leveler_CountStorageModel($a_i_Model)
 	Return $l_i_All - $l_i_Bags
 EndFunc
 
-; Print character and storage gold with a short label.
-Func Leveler_LogGold($a_s_When)
-	Out("[Craft] Gold " & $a_s_When & ": character " & Item_GetInventoryInfo("GoldCharacter") & ", storage " & Item_GetInventoryInfo("GoldStorage"))
-EndFunc
-
 ; Gold the open trader quote is asking for, or 0 if no quote is up.
 Func Leveler_TraderQuoteCost()
 	If $g_f_TraderCostValue = 0 Then Return 0
@@ -87,8 +82,6 @@ Func Leveler_OpenXunlaiStorage()
 		If Item_GetBagPtr($GC_I_INVENTORY_MATERIAL_STORAGE) <> 0 Then ExitLoop
 		Sleep(200)
 	WEnd
-	Leveler_LogGold("after opening Xunlai")
-	Out("[Craft] Storage1 ptr " & Item_GetBagPtr($GC_I_INVENTORY_STORAGE1) & ", material storage ptr " & Item_GetBagPtr($GC_I_INVENTORY_MATERIAL_STORAGE))
 	Return True
 EndFunc
 
@@ -96,7 +89,6 @@ EndFunc
 Func Leveler_EnsureCharacterGold($a_i_Need)
 	Local $l_i_Char = Item_GetInventoryInfo("GoldCharacter")
 	Local $l_i_Store = Item_GetInventoryInfo("GoldStorage")
-	Leveler_LogGold("before withdraw")
 	If $l_i_Char >= $a_i_Need Then Return True
 	If $l_i_Store <= 0 Then
 		Out("[Craft] Storage gold is " & $l_i_Store & "; cannot withdraw")
@@ -122,7 +114,6 @@ Func Leveler_EnsureCharacterGold($a_i_Need)
 		Sleep(800)
 		$l_i_Char = Item_GetInventoryInfo("GoldCharacter")
 	EndIf
-	Leveler_LogGold("after withdraw")
 	Return $l_i_Char >= $a_i_Need
 EndFunc
 
@@ -160,7 +151,6 @@ Func Leveler_WithdrawStorageModel($a_i_Model, $a_i_Need)
 			Out("[Craft] No empty bag slot to withdraw model " & $a_i_Model)
 			Return False
 		EndIf
-		Out("[Craft] Moving " & $l_i_Take & "x model " & $a_i_Model & " from storage item " & $l_i_Item & " to bag " & $l_i_Bag & " slot " & $l_i_Slot)
 		Item_MoveItem_($l_i_Item, $l_i_Bag, $l_i_Slot, $l_i_Take)
 		Local $l_i_Before = $l_i_Have
 		Local $l_h_Timer = TimerInit()
@@ -173,7 +163,6 @@ Func Leveler_WithdrawStorageModel($a_i_Model, $a_i_Need)
 			Out("[Craft] Storage withdraw did not increase bag count for model " & $a_i_Model)
 			Return False
 		EndIf
-		Out("[Craft] Bags now have " & $l_i_Have & "/" & $a_i_Need & " of model " & $a_i_Model)
 	WEnd
 	Return $l_i_Have >= $a_i_Need
 EndFunc
@@ -184,7 +173,6 @@ EndFunc
 #Region Weapon
 ; Open Xunlai, pull weapon mats, and make sure character gold can cover the craft.
 Func Leveler_PrepareCraftWeaponFunds()
-	Leveler_LogGold("before Craft Weapon")
 	If Not Leveler_OpenXunlaiStorage() Then
 		Out("[Craft] Could not open Xunlai; trying storage withdraw anyway")
 	EndIf
@@ -200,7 +188,6 @@ Func Leveler_PrepareCraftWeaponFunds()
 	Local $l_i_Wood = Leveler_CountModel($GC_I_MODELID_WOOD, False)
 	Local $l_i_Dust = Leveler_CountModel($GC_I_MODELID_DUST, False)
 	Local $l_i_Gold = Item_GetInventoryInfo("GoldCharacter")
-	Out("[Craft] After Xunlai: bags wood " & $l_i_Wood & ", dust " & $l_i_Dust & ", gold " & $l_i_Gold & " / storage " & Item_GetInventoryInfo("GoldStorage"))
 	If $l_i_Dust < 1 And $l_i_Gold < $WEAPON_GOLD_COST Then
 		Out("[Craft] Dust is still not in bags and character gold is " & $l_i_Gold & ". Cannot buy or craft yet.")
 		Return False
@@ -1349,27 +1336,19 @@ Func Leveler_EquipInventoryBag($a_i_Model, $a_i_TargetBag, $a_i_TimeoutMs = 3000
 	Local $l_i_BagIndex = Item_GetBagInfo($a_i_TargetBag, "Index")
 	If $l_i_BagIndex = 0 Then $l_i_BagIndex = $a_i_TargetBag
 
-	Out("[Craft] EQUIP_BAG model " & $a_i_Model & " item " & $l_i_Item & " -> bag index " & $l_i_BagIndex)
 	Core_SendPacket(0xC, $GC_I_HEADER_EQUIP_BAG, Item_ItemID($l_i_Item), $l_i_BagIndex)
 
 	Local $l_i_Elapsed = 0
 	While $l_i_Elapsed < 800
-		If Leveler_IsInventoryBagEquipped($a_i_TargetBag) Then
-			Out("[Craft] Bag " & $a_i_TargetBag & " equipped via EQUIP_BAG")
-			Return True
-		EndIf
+		If Leveler_IsInventoryBagEquipped($a_i_TargetBag) Then Return True
 		Sleep(100)
 		$l_i_Elapsed += 100
 	WEnd
 
-	Out("[Craft] EQUIP_BAG no effect — trying Item_UseItem on item " & $l_i_Item)
 	Item_UseItem($l_i_Item)
 	$l_i_Elapsed = 0
 	While $l_i_Elapsed < $a_i_TimeoutMs
-		If Leveler_IsInventoryBagEquipped($a_i_TargetBag) Then
-			Out("[Craft] Bag " & $a_i_TargetBag & " equipped via UseItem")
-			Return True
-		EndIf
+		If Leveler_IsInventoryBagEquipped($a_i_TargetBag) Then Return True
 		Sleep(100)
 		$l_i_Elapsed += 100
 	WEnd
@@ -1414,9 +1393,6 @@ Func Leveler_ExtendInventory()
 
 	Local $l_b_NeedPouch = (Not Leveler_IsInventoryBagEquipped($GC_I_INVENTORY_BELT_POUCH) _
 			And Leveler_FindBagItemInInventory($MODEL_BELT_POUCH) = 0)
-
-	Out("[Craft] Bags in inventory=" & $l_i_BagsHave & " need=" & $l_i_BagsNeeded _
-			& " buy=" & $l_i_BagsToBuy & " pouch_needed=" & $l_b_NeedPouch)
 
 	If $l_i_BagsToBuy > 0 Or $l_b_NeedPouch Then
 		Local $l_i_OpenTry

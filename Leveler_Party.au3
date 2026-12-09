@@ -284,7 +284,6 @@ Func Leveler_PrepareCombatAI()
 	EndIf
 	$g_i_LastUAIMap = $l_i_Map
 	$g_b_UAIReady = True
-	Out("[Combat] UtilityAI skill bar cached on map " & $l_i_Map)
 	Return True
 EndFunc
 
@@ -300,7 +299,6 @@ Func Leveler_CacheIfFightMap()
 		Return True
 	EndIf
 	If $g_b_UAIReady And $g_i_LastUAIMap = $l_i_Map Then Return True
-	Out("[Combat] Caching UtilityAI for explorable map " & $l_i_Map)
 	Return Leveler_CacheUtilityAIForMap($l_i_Map)
 EndFunc
 
@@ -329,7 +327,6 @@ Func Leveler_CacheUtilityAIForMap($a_i_MapID)
 	EndIf
 	$g_i_LastUAIMap = $a_i_MapID
 	$g_b_UAIReady = True
-	Out("[Combat] UtilityAI skill bar cached on map " & $a_i_MapID)
 	Return True
 EndFunc
 

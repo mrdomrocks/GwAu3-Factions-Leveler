@@ -231,10 +231,7 @@ Func Leveler_PutSkillOnBar($a_i_Slot, $a_i_SkillID)
 		Local $l_h_Timer = TimerInit()
 		While TimerDiff($l_h_Timer) < 2000
 			Sleep(200)
-			If Skill_GetSkillbarInfo($a_i_Slot, "SkillID") = $a_i_SkillID Then
-				Out("[Skills] Slot " & $a_i_Slot & " = skill " & $a_i_SkillID)
-				Return True
-			EndIf
+			If Skill_GetSkillbarInfo($a_i_Slot, "SkillID") = $a_i_SkillID Then Return True
 		WEnd
 	Next
 	Out("[Skills] Slot " & $a_i_Slot & " is " & Skill_GetSkillbarInfo($a_i_Slot, "SkillID") & ", wanted " & $a_i_SkillID)
