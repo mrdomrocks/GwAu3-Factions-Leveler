@@ -75,12 +75,25 @@ Func Leveler_PathfinderInstance()
 	Return ($l_i_Type = 0 Or $l_i_Type = 1) ? $l_i_Type : -1
 EndFunc
 
+; Map id to ask the DLL for. The Cho and Zen mission areas (257, 258) have no map files of their own;
+; they are played on the mission outpost's map, which the maps carry as both outpost and explorable.
+Func Leveler_PathfinderMapID()
+	Local $l_i_Map = Map_GetMapID()
+	Switch $l_i_Map
+		Case $MAP_CHO_MISSION
+			Return $MAP_CHO_OUTPOST
+		Case $MAP_ZEN_MISSION
+			Return $MAP_ZEN_OP
+	EndSwitch
+	Return $l_i_Map
+EndFunc
+
 ; False while loading, before the DLL loads, and on a map and instance type the DLL has no data for.
 Func Leveler_PathMeshReady()
 	If Map_GetInstanceInfo("IsLoading") Then Return False
 	Local $l_i_Type = Leveler_PathfinderInstance()
 	If $l_i_Type < 0 Then Return False
-	If $g_s_LevelerNoMeshKey = Map_GetMapID() & "/" & $l_i_Type Then Return False
+	If $g_s_LevelerNoMeshKey = Leveler_PathfinderMapID() & "/" & $l_i_Type Then Return False
 	Return Leveler_EnsurePathfinder()
 EndFunc
 
@@ -98,7 +111,7 @@ EndFunc
 Func Leveler_FindPath($a_f_X, $a_f_Y, $a_v_Obstacles = 0, $a_f_Simplify = 1250)
 	Local $l_a_None[0][4]
 	If Not Leveler_PathMeshReady() Then Return SetError(1, 0, $l_a_None)
-	Local $l_i_Map = Map_GetMapID(), $l_i_Type = Leveler_PathfinderInstance()
+	Local $l_i_Map = Leveler_PathfinderMapID(), $l_i_Type = Leveler_PathfinderInstance()
 
 	Local $l_i_Count = 0, $l_t_Obs = 0, $l_p_Obs = 0
 	If IsArray($a_v_Obstacles) And UBound($a_v_Obstacles, 0) = 2 And UBound($a_v_Obstacles, 2) >= 3 And UBound($a_v_Obstacles) > 0 Then
