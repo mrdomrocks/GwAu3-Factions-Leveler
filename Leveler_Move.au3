@@ -44,6 +44,8 @@ EndFunc
 ; False in towns and on a map whose archive lookup already failed.
 ; The updated DLL takes an instance type. IsMapAvailable(map) sends -1, which
 ; still says the map is present, and FindPath then errors for instance type 0.
+; GwAu3 before 2026-11-09 declares Pathfinder_IsMapAvailable($mapID) only, and a
+; two-argument call aborts AutoIt. The export is cdecl, so an older DLL ignores the extra int.
 Func Leveler_PathMeshReady()
 	If Map_GetInstanceInfo("IsLoading") Then Return False
 	Local $l_i_Type = Map_GetInstanceInfo("Type")
@@ -52,7 +54,9 @@ Func Leveler_PathMeshReady()
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map <> 0 And $l_i_Map = $g_i_NoPathMeshMap Then Return False
 	If Not Leveler_EnsurePathfinder() Then Return False
-	Return Pathfinder_IsMapAvailable($l_i_Map, $l_i_Type) = True
+	Local $l_av = DllCall($g_hPathfinderDLL, "int:cdecl", "IsMapAvailable", "int", $l_i_Map, "int", $l_i_Type)
+	If @error Or Not IsArray($l_av) Then Return False
+	Return $l_av[0] = 1
 EndFunc
 
 ; Remember a map the DLL could not load so the next walk does not call FindPath again.
