@@ -2,72 +2,6 @@
 
 ; Pathfinder, travel, NPC talk, combat waits, punch-out, and wipe recover.
 
-#Region Pathfinder
-; Load GWPathfinder.dll without blocking on maps.rar.
-; Towns are instance type 0. The path archive has no mesh for them, and FindPath
-; reports "Map N (instance_type=0) not found in archive".
-Global $g_i_NoPathMeshMap = 0
-
-; Load the Pathfinder DLL only. Skip Pathfinder_Initialize() so we do not block
-; on the GitHub maps.rar check / download during Start.
-Func Leveler_EnsurePathfinder()
-	If $DLL_PATH = "" Then
-		$DLL_PATH = @ScriptDir & "\..\..\API\Plugins\Pathfinder\GWPathfinder.dll"
-	EndIf
-	If $g_hPathfinderDLL <> 0 And $g_hPathfinderDLL <> -1 Then Return True
-
-	If Not FileExists($DLL_PATH) Then
-		Out("[Move] Pathfinder DLL missing; using direct Map_Move fallback.")
-		Return False
-	EndIf
-
-	$g_hPathfinderDLL = DllOpen($DLL_PATH)
-	If $g_hPathfinderDLL = -1 Then
-		Out("[Move] Pathfinder DLL failed to load; using direct Map_Move fallback.")
-		Return False
-	EndIf
-
-	Local $l_av_Init = DllCall($g_hPathfinderDLL, "int:cdecl", "Initialize")
-	If @error Or Not IsArray($l_av_Init) Then
-		Out("[Move] Pathfinder Initialize call failed; using direct Map_Move fallback.")
-		Return False
-	EndIf
-	If $l_av_Init[0] = 2 Then
-		Out("[Move] Pathfinder maps.rar not found yet; using direct Map_Move until maps are present.")
-	ElseIf $l_av_Init[0] = 0 Then
-		Out("[Move] Pathfinder Initialize returned 0; using direct Map_Move fallback.")
-		Return False
-	EndIf
-	Return True
-EndFunc
-
-; False in towns and on a map whose archive lookup already failed.
-; The updated DLL takes an instance type. IsMapAvailable(map) sends -1, which
-; still says the map is present, and FindPath then errors for instance type 0.
-; GwAu3 before 2026-11-09 declares Pathfinder_IsMapAvailable($mapID) only, and a
-; two-argument call aborts AutoIt. The export is cdecl, so an older DLL ignores the extra int.
-Func Leveler_PathMeshReady()
-	If Map_GetInstanceInfo("IsLoading") Then Return False
-	Local $l_i_Type = Map_GetInstanceInfo("Type")
-	; 0 = outpost, 1 = explorable. Town meshes are not in the archive.
-	If $l_i_Type <> 1 Then Return False
-	Local $l_i_Map = Map_GetMapID()
-	If $l_i_Map <> 0 And $l_i_Map = $g_i_NoPathMeshMap Then Return False
-	If Not Leveler_EnsurePathfinder() Then Return False
-	Local $l_av = DllCall($g_hPathfinderDLL, "int:cdecl", "IsMapAvailable", "int", $l_i_Map, "int", $l_i_Type)
-	If @error Or Not IsArray($l_av) Then Return False
-	Return $l_av[0] = 1
-EndFunc
-
-; Remember a map the DLL could not load so the next walk does not call FindPath again.
-Func Leveler_NotePathMeshMissing()
-	Local $l_i_Map = Map_GetMapID()
-	If $l_i_Map = 0 Or $l_i_Map = $g_i_NoPathMeshMap Then Return
-	$g_i_NoPathMeshMap = $l_i_Map
-	Out("[Move] Map " & $l_i_Map & " has no path mesh for this instance. Using direct movement.")
-EndFunc
-#EndRegion Pathfinder
-
 #Region Movement
 ; Mesh walk / Map_MoveLayer wrappers and portal exits.
 ; Bridges need the mesh layer of each waypoint. Rebuilding the route, or finishing on layer 0, walks back off the bridge.
@@ -116,7 +50,6 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 	$g_b_LevelerPathCombat = $a_b_Combat
 
 	Local $l_b_Ok = False
-	; Only explorable instance type 1 has a mesh. Towns walk directly.
 	Local $l_b_HaveMesh = Leveler_PathMeshReady()
 	If $l_b_HaveMesh Then
 		$l_b_Ok = Leveler_WalkMesh($a_f_X, $a_f_Y, $l_v_Obstacles, $a_b_Combat)
@@ -351,36 +284,16 @@ Func Leveler_BuildMeshPath($a_f_X, $a_f_Y, $a_v_Obstacles)
 	ElseIf IsArray($a_v_Obstacles) Then
 		$l_v_Obs = $a_v_Obstacles
 	EndIf
-	If Not Leveler_PathMeshReady() Then
-		Local $l_a_Empty[0][4]
-		Return $l_a_Empty
-	EndIf
-	Local $l_i_Simplify = $g_iPathfinder_SimplifyRange
-	$g_iPathfinder_SimplifyRange = 450
-	Local $l_a_Path = _Pathfinder_GetPath(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), Agent_GetAgentInfo(-2, "Plane"), $a_f_X, $a_f_Y, -1, $l_v_Obs)
-	Local $l_i_Err = @error, $l_i_Ext = @extended
-	$g_iPathfinder_SimplifyRange = $l_i_Simplify
-	; DLL code 1 / @extended 1: this map and instance type are not in the archive.
-	If $l_i_Err <> 0 And $l_i_Ext = 1 Then Leveler_NotePathMeshMissing()
-	If IsArray($l_a_Path) And UBound($l_a_Path) > 0 Then Return $l_a_Path
-	Local $l_a_None[0][4]
-	Return $l_a_None
+	Return Leveler_FindPath($a_f_X, $a_f_Y, $l_v_Obs, 450)
 EndFunc
 
 ; Pathfinder path to a point. $a_b_Avoid adds nearby obstacles so the run steps around them.
 Func Leveler_BuildRunPath($a_f_X, $a_f_Y, $a_b_Avoid)
-	If Not Leveler_PathMeshReady() Then
-		Local $l_a_Empty[0][4]
-		Return $l_a_Empty
-	EndIf
+	Local $l_a_None[0][4]
+	If Not Leveler_PathMeshReady() Then Return $l_a_None
 	Local $l_v_Obs = 0
 	If $a_b_Avoid Then $l_v_Obs = Leveler_GetObstacles(400, 2500)
-	Local $l_a_Path = _Pathfinder_GetPath(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), Agent_GetAgentInfo(-2, "Plane"), $a_f_X, $a_f_Y, -1, $l_v_Obs)
-	Local $l_i_Err = @error, $l_i_Ext = @extended
-	If $l_i_Err <> 0 And $l_i_Ext = 1 Then Leveler_NotePathMeshMissing()
-	If IsArray($l_a_Path) And UBound($l_a_Path) > 0 Then Return $l_a_Path
-	Local $l_a_None[0][4]
-	Return $l_a_None
+	Return Leveler_FindPath($a_f_X, $a_f_Y, $l_v_Obs, $g_iPathfinder_SimplifyRange)
 EndFunc
 
 ; Heroes avoid combat so they follow the run instead of pulling Destroyers. 0 = Fight, 2 = Avoid.

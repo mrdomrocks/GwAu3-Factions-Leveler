@@ -18,6 +18,7 @@ Leveler_EnsureAdmin()
 #include "../../API/Plugins/Pathfinder/_Pathfinder.au3"
 #include "Leveler_Const.au3"
 #include "Leveler_UtilityAI.au3"
+#include "Leveler_Pathfinder.au3"
 #include "Leveler_Move.au3"
 #include "Leveler_Quest.au3"
 #include "Leveler_Prof.au3"
