@@ -814,43 +814,198 @@ Func Leveler_Step_ChosMission()
 	If Not Leveler_CacheUtilityAIForMap(Map_GetMapID()) Then Return False
 	If Leveler_IsWiped() Then Return False
 
-	; x, y, then ms to fight in place after arriving. A failed leg is retried from that leg,
-	; not from the mission start, which walked back across the map on every retry.
-	Local $l_af_Route[19][3] = [ _
-			[6220.76, -7360.73, 0], _
-			[5523.95, -7746.41, 15000], _
-			[591.21, -9071.10, 30000], _
-			[4889, -5043, 0], _ ; Map Tutorial
-			[4268.49, -3621.66, 20000], _
-			[6216, -1108, 0], _ ; Bridge Corner
-			[4800, -400, 0], _ ; Mid-bridge points so Pathfinder keeps the elevated layer (Map_MoveLayer).
-			[3600, 100, 0], _
-			[2617, 642, 0], _ ; Past Bridge
-			[1706.90, 1711.44, 30000], _
-			[333.32, 1124.44, 0], _
-			[-3337.14, -4741.27, 35000], _
-			[-4661.99, -6285.81, 0], _
-			[-7454, -7384, 0], _ ; Zoo Entrance
-			[-9138, -4191, 0], _ ; First Zoo Fight
-			[-7109, -25, 0], _ ; Bridge Waypoint
-			[-7250, 1100, 0], _ ; Zoo bridge mid
-			[-7443, 2243, 5000], _ ; Zoo Exit
-			[-16924, 2445, 0]] ; Final Destination
-	If $g_i_ChoLeg < 0 Or $g_i_ChoLeg >= UBound($l_af_Route) Then $g_i_ChoLeg = 0
-	If $g_i_ChoLeg > 0 Then Out("[Step] Continuing Minister Cho's Estate from waypoint " & ($g_i_ChoLeg + 1) & " of " & UBound($l_af_Route))
-	While $g_i_ChoLeg < UBound($l_af_Route)
+	; A failed waypoint is retried from that waypoint, not from the mission start.
+	; After a script restart inside the mission, join the route at the nearest point.
+	Local $l_i_Points = UBound($g_af_ChoRoute)
+	If $g_i_ChoLeg < 0 Or $g_i_ChoLeg >= $l_i_Points Then $g_i_ChoLeg = 0
+	If $g_i_ChoLeg = 0 Then $g_i_ChoLeg = Leveler_NearestRoutePoint($g_af_ChoRoute)
+	If $g_i_ChoLeg > 0 Then Out("[Step] Continuing Minister Cho's Estate from waypoint " & ($g_i_ChoLeg + 1) & " of " & $l_i_Points)
+	Local $l_i_Map = Map_GetMapID()
+	Local $l_i_Missed = 0
+	While $g_i_ChoLeg < $l_i_Points
+		If Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $l_i_Map Then ExitLoop
 		If Not Leveler_PrepareCombatAI() Then Return False
-		If Not Leveler_MoveTo($l_af_Route[$g_i_ChoLeg][0], $l_af_Route[$g_i_ChoLeg][1], True) Then Return False
-		If $l_af_Route[$g_i_ChoLeg][2] > 0 And Not Leveler_WaitCombat($l_af_Route[$g_i_ChoLeg][2]) Then Return False
+		Local $l_f_X = $g_af_ChoRoute[$g_i_ChoLeg][0]
+		Local $l_f_Y = $g_af_ChoRoute[$g_i_ChoLeg][1]
+		If $g_af_ChoRoute[$g_i_ChoLeg][2] > 0 Then
+			If Not Leveler_ChoDoor($l_f_X, $l_f_Y, $g_af_ChoRoute[$g_i_ChoLeg][2]) Then Return False
+		EndIf
+		If Not Leveler_MoveTo($l_f_X, $l_f_Y, True) Then
+			If Leveler_IsWiped() Or $g_b_LevelerPaused Then Return False
+			$l_i_Missed += 1
+			If $l_i_Missed >= 3 Then Return False
+			Out("[Step] Could not reach Cho waypoint " & ($g_i_ChoLeg + 1) & "; on to the next one")
+		Else
+			$l_i_Missed = 0
+		EndIf
+		If Not Leveler_ChoCoverTogo() Then Return False
 		$g_i_ChoLeg += 1
 	WEnd
-	If Not Leveler_InteractNpcAt(-17031, 2448, True) Then
-		Local $l_i_Npc = Leveler_GetNearestNPC(400)
-		If $l_i_Npc <> 0 Then Agent_GoNPC($l_i_Npc)
+	If Map_GetMapID() <> $MAP_RAN_MUSU And Not Leveler_ChoKillMinister() Then Return False
+	If Map_GetMapID() <> $MAP_RAN_MUSU Then
+		If Not Leveler_WaitMissionOutpost(120000) Then Return False
 	EndIf
-	If Not Map_WaitMapLoading($MAP_RAN_MUSU) And Map_GetMapID() <> $MAP_RAN_MUSU Then Return False
 	If Map_GetMapID() <> $MAP_RAN_MUSU Then Return False
 	Return Leveler_MarkChoMissionComplete()
+EndFunc
+
+; Index of the route point nearest the player.
+Func Leveler_NearestRoutePoint(Const ByRef $a_af_Route)
+	Local $l_i_Best = 0
+	Local $l_f_Best = 999999
+	For $i = 0 To UBound($a_af_Route) - 1
+		Local $l_f_Dist = Agent_GetDistanceToXY($a_af_Route[$i][0], $a_af_Route[$i][1])
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+; Living enemies within range of a point.
+Func Leveler_FoesNearXY($a_f_X, $a_f_Y, $a_f_Range)
+	Local $l_i_Count = 0
+	Local $l_i_Max = Agent_GetMaxAgents()
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		If Agent_GetAgentInfo($i, "Allegiance") <> $GC_I_ALLEGIANCE_ENEMY Then ContinueLoop
+		If Agent_GetDistanceToXY($a_f_X, $a_f_Y, $i) < $a_f_Range Then $l_i_Count += 1
+	Next
+	Return $l_i_Count
+EndFunc
+
+; Fight in place until no enemy is in aggro range, or the timeout. False if wiped or paused.
+Func Leveler_FightWhileInDanger($a_i_Timeout = 60000)
+	Local $l_h_Timer = TimerInit()
+	While Leveler_InDanger($LEVELER_AGGRO) And TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		Leveler_CombatTick()
+		Sleep(50)
+	WEnd
+	Return Not ($g_b_LevelerPaused Or Leveler_IsWiped())
+EndFunc
+
+; Foes on Togo while we are away: back to him. Well ahead of him: wait (fighting) up to a minute.
+Func Leveler_ChoCoverTogo()
+	Local $l_i_Togo = Leveler_GetTogo()
+	If $l_i_Togo = 0 Then Return True
+	Local $l_f_TX = Agent_GetAgentInfo($l_i_Togo, "X")
+	Local $l_f_TY = Agent_GetAgentInfo($l_i_Togo, "Y")
+	If Leveler_FoesNearXY($l_f_TX, $l_f_TY, $CHO_TOGO_FOES) > 0 And Agent_GetDistanceToXY($l_f_TX, $l_f_TY) > $CHO_TOGO_FOES Then
+		Out("[Step] Foes on Master Togo; going back to him")
+		If Not Leveler_MoveTo($l_f_TX, $l_f_TY, True) And Leveler_IsWiped() Then Return False
+		If Not Leveler_FightWhileInDanger() Then Return False
+	EndIf
+	If Agent_GetDistance($l_i_Togo) <= $CHO_AHEAD Then Return True
+	Out("[Step] Well ahead of Master Togo; waiting for him")
+	Local $l_h_Wait = TimerInit()
+	While TimerDiff($l_h_Wait) < 60000
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		$l_i_Togo = Leveler_GetTogo()
+		If $l_i_Togo = 0 Or Agent_GetDistance($l_i_Togo) <= $CHO_CAUGHT_UP Then Return True
+		Leveler_CombatTick()
+		Sleep(250)
+	WEnd
+	Return True
+EndFunc
+
+; A locked door before this point. Try to walk on; blocked, wait (fighting) for Togo to arrive
+; and open it, then try again. Gives up after $CHO_DOOR_MS and carries on along the route.
+Func Leveler_ChoDoor($a_f_X, $a_f_Y, $a_i_Door)
+	Local $l_i_Map = Map_GetMapID()
+	Local $l_h_Door = TimerInit()
+	Local $l_b_Said = False
+	While TimerDiff($l_h_Door) < $CHO_DOOR_MS
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $l_i_Map Then Return True
+		If Leveler_InDanger($LEVELER_AGGRO) Then
+			If Not Leveler_FightWhileInDanger() Then Return False
+			ContinueLoop
+		EndIf
+		Local $l_f_Before = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
+		If $l_f_Before <= $LEVELER_ARRIVE_RANGE Then Return True
+		Local $l_h_Try = TimerInit()
+		While TimerDiff($l_h_Try) < 4000 And Agent_GetDistanceToXY($a_f_X, $a_f_Y) > $LEVELER_ARRIVE_RANGE
+			Map_Move($a_f_X, $a_f_Y, 0)
+			Sleep(250)
+		WEnd
+		Local $l_f_After = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
+		If $l_f_Before - $l_f_After >= $CHO_DOOR_GAIN Or $l_f_After <= $LEVELER_ARRIVE_RANGE Then
+			If $l_b_Said Then Out("[Step] Door " & $a_i_Door & " is open (" & Round(TimerDiff($l_h_Door) / 1000) & " s)")
+			Return True
+		EndIf
+		If Not $l_b_Said Then Out("[Step] Door " & $a_i_Door & " is shut; waiting for Master Togo to open it")
+		$l_b_Said = True
+		Local $l_h_Togo = TimerInit()
+		While TimerDiff($l_h_Togo) < 20000
+			If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+			Local $l_i_Togo = Leveler_GetTogo()
+			If $l_i_Togo = 0 Or Agent_GetDistance($l_i_Togo) <= $CHO_CAUGHT_UP Then ExitLoop
+			Leveler_CombatTick()
+			Sleep(500)
+		WEnd
+		Sleep(3000)
+	WEnd
+	Out("[Step] Door " & $a_i_Door & " still shut after " & Round($CHO_DOOR_MS / 60000) & " min; carrying on")
+	Return True
+EndFunc
+
+; Talk to Minister Cho (up to 4 tries), skip the cinematic, then kill the Diseased Minister.
+; His death ends the mission. True once the mission instance is left.
+Func Leveler_ChoKillMinister()
+	Local $l_i_Map = Map_GetMapID()
+	For $l_i_Try = 1 To 4
+		If Map_GetMapID() <> $l_i_Map Then Return True
+		If Leveler_GetAgentByModel($MODEL_DISEASED_MINISTER) <> 0 Or Leveler_InCinematic() Then ExitLoop
+		If Not Leveler_FightWhileInDanger() Then Return False
+		Out("[Step] Talking to Minister Cho" & ($l_i_Try > 1 ? " (try " & $l_i_Try & " of 4)" : ""))
+		Local $l_i_Npc = Leveler_ResolveTalkNpc($CHO_MINISTER_X, $CHO_MINISTER_Y, $MODEL_MINISTER_CHO)
+		If $l_i_Npc = 0 Then
+			Leveler_MoveTo($CHO_MINISTER_X, $CHO_MINISTER_Y, True)
+			$l_i_Npc = Leveler_ResolveTalkNpc($CHO_MINISTER_X, $CHO_MINISTER_Y, $MODEL_MINISTER_CHO)
+		EndIf
+		If $l_i_Npc <> 0 Then
+			Agent_ChangeTarget($l_i_Npc)
+			Sleep(150)
+			Agent_GoNPC($l_i_Npc)
+		EndIf
+		Local $l_h_Talk = TimerInit()
+		While TimerDiff($l_h_Talk) < 10000
+			If Map_GetMapID() <> $l_i_Map Or Leveler_InCinematic() Then ExitLoop 2
+			If Leveler_GetAgentByModel($MODEL_DISEASED_MINISTER) <> 0 Then ExitLoop 2
+			Sleep(250)
+		WEnd
+	Next
+	If Not Leveler_WaitCinematic() Then Return False
+
+	Out("[Step] Killing the Diseased Minister")
+	Local $l_h_Kill = TimerInit()
+	While TimerDiff($l_h_Kill) < 300000
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Or Not Map_GetInstanceInfo("IsExplorable") Then Return True
+		If Leveler_InCinematic() Then
+			Cinematic_SkipCinematic()
+			Sleep(500)
+			ContinueLoop
+		EndIf
+		If Leveler_InDanger($LEVELER_AGGRO) Then
+			Leveler_CombatTick()
+			Sleep(50)
+			ContinueLoop
+		EndIf
+		Local $l_i_Boss = Leveler_GetAgentByModel($MODEL_DISEASED_MINISTER)
+		If $l_i_Boss <> 0 Then
+			Map_Move(Agent_GetAgentInfo($l_i_Boss, "X"), Agent_GetAgentInfo($l_i_Boss, "Y"), 0)
+		ElseIf Agent_GetDistanceToXY($CHO_MINISTER_X, $CHO_MINISTER_Y) > 400 Then
+			Map_Move($CHO_MINISTER_X, $CHO_MINISTER_Y, 0)
+		EndIf
+		Sleep(300)
+	WEnd
+	Out("[Step] The Diseased Minister fight timed out")
+	Return Map_GetMapID() <> $l_i_Map
 EndFunc
 
 ; Wait until Raitahn Nem is present for Lost Treasure.
