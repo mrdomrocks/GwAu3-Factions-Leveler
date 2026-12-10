@@ -458,6 +458,38 @@ Global Const $g_af_ChoRoute[130][3] = [ _
 
 #EndRegion Minister Cho's Estate
 
+#Region Zen Daijun
+; Route recorded by ZaishenRunner (ZenDaijun.au3), a point about every 600, north way past the waterfall.
+; Column 2 is the Shrine of Zunraa (1-3) rung after reaching this point, else 0.
+; Ringing calls Zunraa, who cures the Miasma. The first is always rung, the others only if he died.
+Global Const $MODEL_AFFLICTED_YIJO = 3831
+Global Const $MODEL_AFFLICTED_XENG_JO = 3834
+Global Const $MODEL_AFFLICTED_KANA = 3832
+Global Const $ZEN_BOSS_MS = 300000
+Global Const $g_af_ZenShrines[3][2] = [[11665, 11386], [9632, 8058], [4754, 1451]]
+; Model, x, y where each temple boss died in the recorded run. Kana's death ends the mission.
+Global Const $g_av_ZenBosses[3][4] = [ _
+		[$MODEL_AFFLICTED_YIJO, -9820, -180, "Afflicted Yijo"], _
+		[$MODEL_AFFLICTED_XENG_JO, -9639, 3, "Afflicted Farmer Xeng Jo"], _
+		[$MODEL_AFFLICTED_KANA, -7276, -2300, "The Afflicted Kana"]]
+Global Const $g_af_ZenRoute[83][3] = [ _
+		[16209, 11436, 0], [15770, 11022, 0], [15282, 10611, 0], [14811, 10216, 0], [14194, 10219, 0], [13591, 10346, 0], _
+		[12994, 10549, 0], [12406, 10769, 1], [12547, 10259, 0], [12526, 9652, 0], [12691, 9061, 0], [12330, 8572, 0], _
+		[11781, 8252, 0], [11172, 8172, 0], [10307, 8130, 0], [9714, 8301, 2], [9649, 7692, 0], [9386, 7150, 0], _
+		[9109, 6612, 0], [8748, 6108, 0], [8359, 5640, 0], [8168, 5055, 0], [7875, 4512, 0], [7602, 3945, 0], _
+		[7322, 3409, 0], [6971, 2912, 0], [6456, 2568, 0], [5854, 2481, 3], [5195, 2973, 0], [4711, 3360, 0], _
+		[4224, 2978, 0], [3813, 2518, 0], [3210, 2328, 0], [2586, 2265, 0], [2019, 2522, 0], [1525, 2872, 0], _
+		[1093, 3300, 0], [694, 3791, 0], [647, 4424, 0], [715, 5025, 0], [501, 5619, 0], [180, 6168, 0], _
+		[-72, 6728, 0], [-509, 7187, 0], [-952, 7638, 0], [-1410, 8027, 0], [-1969, 8330, 0], [-2545, 8588, 0], _
+		[-3137, 8824, 0], [-3712, 9036, 0], [-4008, 9583, 0], [-4624, 9567, 0], [-5154, 9242, 0], [-5741, 9052, 0], _
+		[-5991, 9617, 0], [-6539, 9334, 0], [-7158, 9243, 0], [-7788, 9255, 0], [-8352, 9049, 0], [-8762, 8571, 0], _
+		[-9238, 8182, 0], [-9774, 7908, 0], [-10261, 7533, 0], [-10535, 6971, 0], [-10814, 6396, 0], [-11145, 5870, 0], _
+		[-10986, 5284, 0], [-11012, 4665, 0], [-11059, 4051, 0], [-11265, 3478, 0], [-11665, 2987, 0], [-12024, 2492, 0], _
+		[-12266, 1924, 0], [-11888, 1428, 0], [-11396, 1036, 0], [-10959, 646, 0], [-10381, 396, 0], [-9905, -7, 0], _
+		[-9365, -335, 0], [-8829, -670, 0], [-8303, -990, 0], [-7881, -1599, 0], [-7282, -2067, 0]]
+
+#EndRegion Zen Daijun
+
 #Region Quest Flags
 ; Sticky during a run; rebuilt on Refresh.
 Global Enum $LEVELER_Q_FORMING, $LEVELER_Q_SECONDARY, $LEVELER_Q_FORMAL, $LEVELER_Q_LOST, _
@@ -511,6 +543,8 @@ Global $g_b_ConnectionLost = False
 Global $g_i_ZenBarLoadedMap = 0
 ; Next Minister Cho's Estate waypoint in this mission instance. 0 when the mission is entered.
 Global $g_i_ChoLeg = 0
+; Next Zen Daijun waypoint in this mission instance. 0 when the mission is entered.
+Global $g_i_ZenLeg = 0
 ; One-time recovery after a completed Lost Treasure restart: path Cho -> Ran Musu -> Tengu.
 Global $g_b_LostTreasureToTenguOnce = False
 ; Set on Start only. Stay in an explorable after a client/script restart; do not block the next quest.

@@ -1738,6 +1738,7 @@ Func Leveler_Step_ZenDaijunMission()
 	If Leveler_InMissionInstance($MAP_ZEN_EXP) Then
 		Out("[Step] Already inside Zen Daijun")
 	Else
+		$g_i_ZenLeg = 0
 		If Map_GetMapID() <> $MAP_ZEN_OP Or Not Map_GetInstanceInfo("IsOutpost") Then
 			If Leveler_MissionPortalMap($MAP_ZEN_OP, Map_GetMapID()) Then
 				If Not Leveler_ReturnToMissionOutpost($MAP_ZEN_OP) Then Return False
@@ -1764,119 +1765,140 @@ Func Leveler_Step_ZenDaijunMission()
 	$g_h_RiftCooldown = TimerInit()
 	$g_b_CombatMode = True
 
-	If Not Leveler_MoveTo(15120.68, 10456.73, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	Sleep(15000)
-	If Not Leveler_MoveTo(11990.38, 10782.05, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	Sleep(10000)
-	If Not Leveler_MoveTo(10161.92, 9751.41, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(9723.10, 7968.76, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_WaitOutOfCombat() Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_InteractGadgetAt(9632.00, 8058.00, True) Then
-		Out("[Step] Gadget interact failed; continuing the path")
-	EndIf
-	If Not Leveler_MoveTo(9412.15, 7257.83, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(9183.47, 6653.42, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(8966.42, 6203.29, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(3510.94, 2724.63, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(2120.18, 1690.91, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(928.27, 2782.67, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(744.67, 4187.17, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(242.27, 6558.48, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(-4565.76, 8326.51, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(-5374.88, 8626.30, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(-10291.65, 8519.68, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(-11009.76, 6292.73, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(-12762.20, 6112.31, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(-14029.90, 3699.97, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(-13243.47, 1253.06, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(-11907.05, 28.87, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(-11306.09, 802.47, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	Sleep(5000)
-	If Not Leveler_MoveTo(-10255.23, 178.48, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	If Not Leveler_MoveTo(-9068.41, -553.94, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	Sleep(5000)
-	If Not Leveler_MoveTo(-7949.79, -1376.02, True) Then
-		$g_b_SpiritRiftWatch = False
-		Return False
-	EndIf
-	Leveler_MoveTo(-7688.63, -1538.34, True)
+	Local $l_b_Ok = Leveler_ZenDaijunRoute()
 	$g_b_SpiritRiftWatch = False
+	If Not $l_b_Ok Then Return False
+	$g_i_ZenLeg = 0
 	Out("[Step] Zen Daijun complete. Skipping cinematic and waiting for the next outpost")
-	If Not Leveler_WaitMissionOutpost() Then Return False
+	If Not Leveler_WaitMissionOutpost(180000) Then Return False
 	Out("[Step] Zen Daijun complete. Arrived on map " & Map_GetMapID())
 	Return True
+EndFunc
+
+; Walk ZaishenRunner's route to the temple, ringing the Shrines of Zunraa on the way, then kill
+; the temple bosses. A failed waypoint is retried from that waypoint. True once the mission ends.
+Func Leveler_ZenDaijunRoute()
+	Local $l_i_Points = UBound($g_af_ZenRoute)
+	If $g_i_ZenLeg < 0 Or $g_i_ZenLeg >= $l_i_Points Then $g_i_ZenLeg = 0
+	If $g_i_ZenLeg = 0 Then $g_i_ZenLeg = Leveler_NearestRoutePoint($g_af_ZenRoute)
+	If $g_i_ZenLeg > 0 Then Out("[Step] Continuing Zen Daijun from waypoint " & ($g_i_ZenLeg + 1) & " of " & $l_i_Points)
+	Local $l_i_Map = Map_GetMapID()
+	Local $l_i_Missed = 0
+	While $g_i_ZenLeg < $l_i_Points
+		If Leveler_ZenMissionOver($l_i_Map) Then Return True
+		If Leveler_IsWiped() Then Return False
+		If Not Leveler_PrepareCombatAI() Then Return False
+		If Not Leveler_MoveTo($g_af_ZenRoute[$g_i_ZenLeg][0], $g_af_ZenRoute[$g_i_ZenLeg][1], True) Then
+			If Leveler_IsWiped() Or $g_b_LevelerPaused Then Return False
+			If Leveler_ZenMissionOver($l_i_Map) Then Return True
+			$l_i_Missed += 1
+			If $l_i_Missed >= 3 Then Return False
+			Out("[Step] Could not reach Zen waypoint " & ($g_i_ZenLeg + 1) & "; on to the next one")
+		Else
+			$l_i_Missed = 0
+		EndIf
+		If $g_af_ZenRoute[$g_i_ZenLeg][2] > 0 Then
+			If Not Leveler_ZenRingShrine($g_af_ZenRoute[$g_i_ZenLeg][2] - 1) Then Return False
+		EndIf
+		$g_i_ZenLeg += 1
+	WEnd
+	For $i = 0 To UBound($g_av_ZenBosses) - 1
+		If Leveler_ZenMissionOver($l_i_Map, True) Then Return True
+		If Not Leveler_ZenKillBoss($g_av_ZenBosses[$i][0], $g_av_ZenBosses[$i][1], $g_av_ZenBosses[$i][2], $g_av_ZenBosses[$i][3], $ZEN_BOSS_MS) Then Return False
+	Next
+	Return True
+EndFunc
+
+; The Zen mission has ended: map change or no longer explorable. At the temple, Kana's death
+; also starts the closing cinematic; earlier cinematics are skipped instead.
+Func Leveler_ZenMissionOver($a_i_Map, $a_b_CinematicEnds = False)
+	If Leveler_InCinematic() Or Game_GetGameInfo("IsCinematic") Then
+		If $a_b_CinematicEnds Then Return True
+		Cinematic_SkipCinematic()
+		Sleep(1000)
+	EndIf
+	If Map_GetMapID() <> $a_i_Map Then Return True
+	Return Not Map_GetInstanceInfo("IsExplorable")
+EndFunc
+
+; Ring a Shrine of Zunraa (0-2) until Zunraa appears, up to 4 tries. The first shrine is always
+; rung; later ones only when Zunraa has died. A shrine not in sight is skipped.
+Func Leveler_ZenRingShrine($a_i_Shrine)
+	If $a_i_Shrine > 0 And Leveler_GetAgentByModel($MODEL_ZUNRAA) <> 0 Then Return True
+	If $a_i_Shrine > 0 Then Out("[Step] Zunraa is dead; calling him again")
+	Local $l_f_X = $g_af_ZenShrines[$a_i_Shrine][0]
+	Local $l_f_Y = $g_af_ZenShrines[$a_i_Shrine][1]
+	For $l_i_Try = 1 To 4
+		If Not Leveler_FightWhileInDanger() Then Return False
+		If $l_i_Try = 1 Then
+			Out("[Step] Ringing Shrine of Zunraa " & ($a_i_Shrine + 1))
+		Else
+			Out("[Step] No Zunraa yet; ringing Shrine of Zunraa " & ($a_i_Shrine + 1) & " again (try " & $l_i_Try & " of 4)")
+		EndIf
+		If Agent_GetDistanceToXY($l_f_X, $l_f_Y) > 600 Then Leveler_MoveTo($l_f_X, $l_f_Y, True)
+		Local $l_i_Shrine = Leveler_GetNearestGadgetAt($l_f_X, $l_f_Y, 1000)
+		If $l_i_Shrine = 0 Then
+			Out("[Step] Can't see Shrine of Zunraa " & ($a_i_Shrine + 1) & "; carrying on")
+			Return True
+		EndIf
+		Agent_GoSignpost($l_i_Shrine)
+		Local $l_h_Wait = TimerInit()
+		While Agent_GetDistanceToXY($l_f_X, $l_f_Y) > 250 And TimerDiff($l_h_Wait) < 15000
+			If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+			Sleep(250)
+		WEnd
+		$l_h_Wait = TimerInit()
+		While TimerDiff($l_h_Wait) < 10000
+			If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+			If Leveler_GetAgentByModel($MODEL_ZUNRAA) <> 0 Then
+				Out("[Step] Zunraa is here")
+				Return True
+			EndIf
+			Sleep(500)
+		WEnd
+	Next
+	Out("[Step] Rang Shrine of Zunraa " & ($a_i_Shrine + 1) & " 4 times and Zunraa did not come; carrying on")
+	Return True
+EndFunc
+
+; Kill a boss by model near where it is expected. True once it dies, its spot is empty for 20 s,
+; or the map changes. False if wiped, paused, or it is still alive after the timeout.
+Func Leveler_ZenKillBoss($a_i_Model, $a_f_X, $a_f_Y, $a_s_Name, $a_i_MaxMs)
+	Out("[Step] Going for " & $a_s_Name)
+	Local $l_i_Map = Map_GetMapID()
+	Local $l_h_Wait = TimerInit()
+	Local $l_h_AtSpot = 0
+	Local $l_b_Seen = False
+	While TimerDiff($l_h_Wait) < $a_i_MaxMs
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Leveler_ZenMissionOver($l_i_Map, True) Then Return True
+		Local $l_i_Boss = Leveler_GetAgentByModel($a_i_Model)
+		If $l_i_Boss <> 0 Then
+			$l_b_Seen = True
+		ElseIf $l_b_Seen Then
+			Out("[Step] " & $a_s_Name & " is dead")
+			Return True
+		EndIf
+		If Leveler_InDanger($LEVELER_AGGRO) Then
+			Leveler_CombatTick()
+			Sleep(50)
+		ElseIf $l_i_Boss <> 0 Then
+			Map_Move(Agent_GetAgentInfo($l_i_Boss, "X"), Agent_GetAgentInfo($l_i_Boss, "Y"), 0)
+			Sleep(300)
+		ElseIf Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 300 Then
+			Map_Move($a_f_X, $a_f_Y, 0)
+			Sleep(300)
+		Else
+			If $l_h_AtSpot = 0 Then $l_h_AtSpot = TimerInit()
+			If TimerDiff($l_h_AtSpot) > 20000 Then
+				Out("[Step] No sign of " & $a_s_Name & "; taken as dead already")
+				Return True
+			EndIf
+			Sleep(300)
+		EndIf
+	WEnd
+	Out("[Step] " & $a_s_Name & " fight timed out")
+	Return Leveler_ZenMissionOver($l_i_Map, True)
 EndFunc
 
 #EndRegion Shing Jea Island
