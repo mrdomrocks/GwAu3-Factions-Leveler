@@ -881,6 +881,7 @@ Func Leveler_IsTogoModel($a_i_Model)
 	If $a_i_Model = $MODEL_TOGO_2 Then Return True
 	If $a_i_Model = $MODEL_TOGO_3 Then Return True
 	If $a_i_Model = $MODEL_TOGO_4 Then Return True
+	If $a_i_Model = $MODEL_TOGO_CHO Then Return True
 	Return False
 EndFunc
 
