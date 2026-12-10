@@ -14,6 +14,7 @@ Global Const $LEVELER_PF_STALL_MS = 600000 ; Wine unpack: no new map file for th
 Global $g_b_LevelerPathfinderGaveUp = False ; load or set up failed once this session: walk directly till a restart
 Global $g_b_LevelerPathfinderInstance = False ; the loaded DLL takes an instance type (v1.1.0 and later)
 Global $g_s_LevelerNoMeshKey = "" ; "map/instance type" the DLL said it has no map data for
+Global $g_b_LevelerPathfinderDeferred = False ; maps need setting up, and that waits for an outpost
 
 ; Load the DLL once, after its maps are in place. Pathfinder_Initialize() is skipped: its update check
 ; contacts GitHub on every Start, and the maps it would fetch are set up here instead.
@@ -32,7 +33,15 @@ Func Leveler_EnsurePathfinder()
 		; The DLL picks maps.rar or maps\ when it loads, so it is unloaded while the maps are set up.
 		; Not loaded without maps: it would say every map is there and then find no path.
 		DllClose($l_h_Dll)
-		If Not Leveler_PathfinderGetMaps(StringLeft($DLL_PATH, StringInStr($DLL_PATH, "\", 0, -1) - 1)) Then Return False
+		Local $l_s_Dir = StringLeft($DLL_PATH, StringInStr($DLL_PATH, "\", 0, -1) - 1)
+		; Setup downloads and unpacks for minutes with no fighting, so an explorable or mission walks directly.
+		If Not Leveler_PathfinderMapsReady($l_s_Dir) And Not Leveler_IsOutpost() Then
+			If Not $g_b_LevelerPathfinderDeferred Then Out("[Move] Pathfinder maps are not set up yet. They are set up in the next outpost; walking directly until then.")
+			$g_b_LevelerPathfinderDeferred = True
+			Return False
+		EndIf
+		$g_b_LevelerPathfinderDeferred = False
+		If Not Leveler_PathfinderGetMaps($l_s_Dir) Then Return False
 		$l_h_Dll = DllOpen($DLL_PATH)
 		If $l_h_Dll = -1 Then Return Leveler_PathfinderGiveUp("GWPathfinder.dll failed to load")
 	EndIf
@@ -167,13 +176,19 @@ Func Leveler_FindPath($a_f_X, $a_f_Y, $a_v_Obstacles = 0, $a_f_Simplify = 1250)
 EndFunc
 
 #Region Map data
+; True when $a_s_Dir\maps already holds maps v1.1.0 can load. Finishes naming a 2.0.1 folder (no-op when done).
+Func Leveler_PathfinderMapsReady($a_s_Dir)
+	Local $l_s_Maps = $a_s_Dir & "\maps"
+	If Not FileExists($l_s_Maps) Then Return False
+	Leveler_PathfinderRename($l_s_Maps, $a_s_Dir & "\maps-rename.txt")
+	Return Leveler_PathfinderMapCount($l_s_Maps, "*_Explorable.json") > 0
+EndFunc
+
 ; True when $a_s_Dir\maps holds maps v1.1.0 can load, setting it up first when it is not there yet.
 Func Leveler_PathfinderGetMaps($a_s_Dir)
 	Local $l_s_Maps = $a_s_Dir & "\maps", $l_s_Rar = $a_s_Dir & "\maps.rar"
 	Local $l_s_List = $a_s_Dir & "\maps-rename.txt"
-	; Finish naming a 2.0.1 maps folder (no-op when done)
-	If FileExists($l_s_Maps) Then Leveler_PathfinderRename($l_s_Maps, $l_s_List)
-	If Leveler_PathfinderMapCount($l_s_Maps, "*_Explorable.json") > 0 Then
+	If Leveler_PathfinderMapsReady($a_s_Dir) Then
 		If FileExists($l_s_Rar) Then FileDelete($l_s_Rar) ; unpacked: the DLL reads the folder
 		Return True
 	EndIf

@@ -148,6 +148,8 @@ While 1
 	EndIf
 	If $g_b_BotCoreInitialized And $g_b_BotRunning And Not $g_b_LevelerPaused Then
 		If $g_b_NeedProgressResume Then
+			; A first-time map setup takes minutes. In town it is done now, not later inside a mission.
+			If Leveler_IsOutpost() Then Leveler_EnsurePathfinder()
 			Leveler_ResumeFromProgress()
 			$g_b_NeedProgressResume = False
 		ElseIf $g_i_Step >= $LEVELER_STEP_DONE Then

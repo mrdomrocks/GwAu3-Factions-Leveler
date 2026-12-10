@@ -465,6 +465,8 @@ Global $g_b_KilroyRecovery = False
 Global $g_b_ConnectionLost = False
 ; Map ID where the Zen template was already applied this run.
 Global $g_i_ZenBarLoadedMap = 0
+; Next Minister Cho's Estate waypoint in this mission instance. 0 when the mission is entered.
+Global $g_i_ChoLeg = 0
 ; One-time recovery after a completed Lost Treasure restart: path Cho -> Ran Musu -> Tengu.
 Global $g_b_LostTreasureToTenguOnce = False
 ; Set on Start only. Stay in an explorable after a client/script restart; do not block the next quest.

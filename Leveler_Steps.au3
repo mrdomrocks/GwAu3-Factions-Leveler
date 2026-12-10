@@ -771,6 +771,7 @@ EndFunc
 ; Mark the Cho mission step done after the instance.
 Func Leveler_MarkChoMissionComplete()
 	$g_ab_StepDone[$LEVELER_STEP_CHO_MISSION] = True
+	$g_i_ChoLeg = 0
 	Out("[Step] Minister Cho's Estate complete. Arrived in Ran Musu Gardens.")
 	Return True
 EndFunc
@@ -781,9 +782,11 @@ Func Leveler_Step_ChosMission()
 	Out("=== " & $g_s_CurrentHeader & " ===")
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	If Map_GetMapID() = $MAP_RAN_MUSU Then Return Leveler_MarkChoMissionComplete()
-	If Map_GetMapID() = $MAP_CHO_OUTPOST And Not Map_GetInstanceInfo("IsOutpost") Then
+	; The mission area can report 214 or 257. Missing 257 sent a retry out to travel or /resign.
+	If Leveler_InMissionInstance($MAP_CHO_OUTPOST) Then
 		Out("[Step] Already inside Minister Cho's Estate")
 	Else
+		$g_i_ChoLeg = 0
 		If Map_GetMapID() <> $MAP_CHO_OUTPOST Or Not Map_GetInstanceInfo("IsOutpost") Then
 			If Leveler_MissionPortalMap($MAP_CHO_OUTPOST, Map_GetMapID()) Then
 				If Not Leveler_ReturnToMissionOutpost($MAP_CHO_OUTPOST) Then Return False
@@ -811,33 +814,36 @@ Func Leveler_Step_ChosMission()
 	If Not Leveler_CacheUtilityAIForMap(Map_GetMapID()) Then Return False
 	If Leveler_IsWiped() Then Return False
 
-	If Not Leveler_MoveTo(6220.76, -7360.73, True) Then Return False
-	If Not Leveler_MoveTo(5523.95, -7746.41, True) Then Return False
-	If Not Leveler_WaitCombat(15000) Then Return False
-	If Not Leveler_MoveTo(591.21, -9071.10, True) Then Return False
-	If Not Leveler_WaitCombat(30000) Then Return False
-	If Not Leveler_MoveTo(4889, -5043, True) Then Return False ; Map Tutorial
-	If Not Leveler_MoveTo(4268.49, -3621.66, True) Then Return False
-	If Not Leveler_WaitCombat(20000) Then Return False
-	If Not Leveler_MoveTo(6216, -1108, True) Then Return False ; Bridge Corner
-	; Mid-bridge points so Pathfinder keeps the elevated layer (Map_MoveLayer).
-	If Not Leveler_MoveTo(4800, -400, True) Then Return False
-	If Not Leveler_MoveTo(3600, 100, True) Then Return False
-	If Not Leveler_MoveTo(2617, 642, True) Then Return False ; Past Bridge
-	If Not Leveler_MoveTo(1706.90, 1711.44, True) Then Return False
-	If Not Leveler_WaitCombat(30000) Then Return False
-	If Not Leveler_MoveTo(333.32, 1124.44, True) Then Return False
-	If Not Leveler_MoveTo(-3337.14, -4741.27, True) Then Return False
-	If Not Leveler_WaitCombat(35000) Then Return False
-	If Not Leveler_PrepareCombatAI() Then Return False
-	If Not Leveler_MoveTo(-4661.99, -6285.81, True) Then Return False
-	If Not Leveler_MoveTo(-7454, -7384, True) Then Return False ; Zoo Entrance
-	If Not Leveler_MoveTo(-9138, -4191, True) Then Return False ; First Zoo Fight
-	If Not Leveler_MoveTo(-7109, -25, True) Then Return False ; Bridge Waypoint
-	If Not Leveler_MoveTo(-7250, 1100, True) Then Return False ; Zoo bridge mid
-	If Not Leveler_MoveTo(-7443, 2243, True) Then Return False ; Zoo Exit
-	If Not Leveler_WaitCombat(5000) Then Return False
-	If Not Leveler_MoveTo(-16924, 2445, True) Then Return False ; Final Destination
+	; x, y, then ms to fight in place after arriving. A failed leg is retried from that leg,
+	; not from the mission start, which walked back across the map on every retry.
+	Local $l_af_Route[19][3] = [ _
+			[6220.76, -7360.73, 0], _
+			[5523.95, -7746.41, 15000], _
+			[591.21, -9071.10, 30000], _
+			[4889, -5043, 0], _ ; Map Tutorial
+			[4268.49, -3621.66, 20000], _
+			[6216, -1108, 0], _ ; Bridge Corner
+			[4800, -400, 0], _ ; Mid-bridge points so Pathfinder keeps the elevated layer (Map_MoveLayer).
+			[3600, 100, 0], _
+			[2617, 642, 0], _ ; Past Bridge
+			[1706.90, 1711.44, 30000], _
+			[333.32, 1124.44, 0], _
+			[-3337.14, -4741.27, 35000], _
+			[-4661.99, -6285.81, 0], _
+			[-7454, -7384, 0], _ ; Zoo Entrance
+			[-9138, -4191, 0], _ ; First Zoo Fight
+			[-7109, -25, 0], _ ; Bridge Waypoint
+			[-7250, 1100, 0], _ ; Zoo bridge mid
+			[-7443, 2243, 5000], _ ; Zoo Exit
+			[-16924, 2445, 0]] ; Final Destination
+	If $g_i_ChoLeg < 0 Or $g_i_ChoLeg >= UBound($l_af_Route) Then $g_i_ChoLeg = 0
+	If $g_i_ChoLeg > 0 Then Out("[Step] Continuing Minister Cho's Estate from waypoint " & ($g_i_ChoLeg + 1) & " of " & UBound($l_af_Route))
+	While $g_i_ChoLeg < UBound($l_af_Route)
+		If Not Leveler_PrepareCombatAI() Then Return False
+		If Not Leveler_MoveTo($l_af_Route[$g_i_ChoLeg][0], $l_af_Route[$g_i_ChoLeg][1], True) Then Return False
+		If $l_af_Route[$g_i_ChoLeg][2] > 0 And Not Leveler_WaitCombat($l_af_Route[$g_i_ChoLeg][2]) Then Return False
+		$g_i_ChoLeg += 1
+	WEnd
 	If Not Leveler_InteractNpcAt(-17031, 2448, True) Then
 		Local $l_i_Npc = Leveler_GetNearestNPC(400)
 		If $l_i_Npc <> 0 Then Agent_GoNPC($l_i_Npc)

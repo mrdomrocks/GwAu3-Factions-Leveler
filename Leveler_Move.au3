@@ -64,7 +64,7 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 			$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 90000, $a_b_Combat)
 		EndIf
 	Else
-		If $l_b_Mission Or $l_b_Explorable Then
+		If ($l_b_Mission Or $l_b_Explorable) And Not $g_b_LevelerPathfinderGaveUp And Not $g_b_LevelerPathfinderDeferred Then
 			Out("[Move] No path mesh for map " & $l_i_StartMap & "; creeping across bridges on the current layer")
 		EndIf
 		$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 90000, $a_b_Combat)
