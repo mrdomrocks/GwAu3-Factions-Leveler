@@ -101,6 +101,8 @@ Func Leveler_ExecuteStep($a_i_Step)
 			$l_b_Ok = Leveler_Step_UnlockKilroy()
 		Case $LEVELER_STEP_FARM_20
 			$l_b_Ok = Leveler_Step_FarmUntil20()
+		Case $LEVELER_STEP_STORY_FIRST To $LEVELER_STEP_STORY_LAST
+			$l_b_Ok = Leveler_Step_FactionsStory($a_i_Step)
 		Case $LEVELER_STEP_TO_LA
 			$l_b_Ok = Leveler_Step_ToLionsArch()
 		Case $LEVELER_STEP_TO_KAMADAN
