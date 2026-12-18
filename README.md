@@ -30,13 +30,10 @@ A character with no progress file is checked from the quest log, map, and gear. 
 
 **Auto Sell** is off by default. Tick it to sell merchant-sellable drops in town. Materials and equipped armor and weapons stay in the bags. Kits, bags, and quest items stay as well.
 
-**Complete Factions Story** is on by default. After level 20, and before Lion's Arch, a native character walks the primary chain Zaishen Runner's missions assume is already open: Mayhem in the Market (Local Quarter, not Welcome to Cantha), then Vizunah Square through Imperial Sanctum. The mission routes are Zaishen Runner's, run in Normal Mode with henchmen. Connecting quests follow the quest marker. Untick it to go to Lion's Arch after level 20. A progress file is matched by step name, so an older log that already reached Lion's Arch stays there.
-
 ## Scope
 
 1. Shing Jea start: secondary, Xunlai, weapon, monastery armor, bags, skills.
 2. Island story: Minister Cho, Lost Treasure, Tengu quests, Seitung armor, Zen Daijun.
 3. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox.
 4. Eye of the North unlock, then Punch-Out Extravaganza to level 20. At level 20 the character leaves the instance and continues.
-5. Native Factions story, when Complete Factions Story is on: Mayhem in the Market through Imperial Sanctum.
-6. Then Lion's Arch, Kamadan, Consulate Docks, Olias, and the optional remaining secondaries. An Unwelcome Guest and Gunnar's Hold are done on the way to level 20.
+5. Post-20: An Unwelcome Guest, Gunnar's Hold, Punch the Clown, Lion's Arch, Kamadan, Consulate Docks, Olias, and the optional remaining secondaries.

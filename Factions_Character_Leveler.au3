@@ -25,19 +25,6 @@ Leveler_EnsureAdmin()
 #include "Leveler_Henchman.au3"
 #include "Leveler_Party.au3"
 #include "Leveler_Mission.au3"
-#include "Leveler_Msn.au3"
-#include "Factions/VizunahSquare.au3"
-#include "Factions/NahpuiQuarter.au3"
-#include "Factions/TahnnakaiTemple.au3"
-#include "Factions/Arborstone.au3"
-#include "Factions/BoreasSeabed.au3"
-#include "Factions/SunjiangDistrict.au3"
-#include "Factions/EternalGrove.au3"
-#include "Factions/GyalaHatchery.au3"
-#include "Factions/UnwakingWaters.au3"
-#include "Factions/RaisuPalace.au3"
-#include "Factions/ImperialSanctum.au3"
-#include "Leveler_Story.au3"
 #include "Leveler_Craft.au3"
 #include "Leveler_Status.au3"
 #include "Leveler_Steps.au3"
@@ -94,12 +81,8 @@ GUICtrlSetOnEvent($g_h_InfKitCheckbox, "GuiButtonHandler")
 $g_h_UnlockProfsCheckbox = GUICtrlCreateCheckbox("Unlock All Secondary Professions", 24, 104, 250, 22)
 GUICtrlSetOnEvent($g_h_UnlockProfsCheckbox, "GuiButtonHandler")
 
-$g_h_AutoSellCheckbox = GUICtrlCreateCheckbox("Auto Sell", 24, 128, 90, 22)
+$g_h_AutoSellCheckbox = GUICtrlCreateCheckbox("Auto Sell", 24, 128, 200, 22)
 GUICtrlSetOnEvent($g_h_AutoSellCheckbox, "GuiButtonHandler")
-
-$g_h_StoryCheckbox = GUICtrlCreateCheckbox("Complete Factions Story", 120, 128, 200, 22)
-GUICtrlSetState($g_h_StoryCheckbox, $GUI_CHECKED)
-GUICtrlSetOnEvent($g_h_StoryCheckbox, "GuiButtonHandler")
 
 $g_h_StartButton = GUICtrlCreateButton("Start", 24, 72, 80, 25)
 GUICtrlSetOnEvent($g_h_StartButton, "GuiButtonHandler")
@@ -646,12 +629,6 @@ Func GuiButtonHandler()
 				Out("Unlock All Secondary Professions is off. That step will be skipped.")
 			EndIf
 
-		Case $g_h_StoryCheckbox
-			If GetChecked($g_h_StoryCheckbox) Then
-				Out("Complete Factions Story is on. After level 20 the character follows the native quest chain through Imperial Sanctum, then goes to Lion's Arch.")
-			Else
-				Out("Complete Factions Story is off. After level 20 the character goes to Lion's Arch.")
-			EndIf
 		Case $g_h_AutoSellCheckbox
 			If GetChecked($g_h_AutoSellCheckbox) Then
 				$g_i_WhiteSellMap = -1

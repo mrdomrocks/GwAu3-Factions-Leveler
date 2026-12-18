@@ -726,7 +726,6 @@ Func Leveler_StatusCheck()
 	If Not $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] Then $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = Leveler_HasNornbearTracking() And Map_IsMapUnlocked($MAP_GUNNAR) And $l_i_Map <> $MAP_ICE_CLIFF And $l_i_Map <> $MAP_NORRHART And $l_i_Map <> $MAP_EOTN And $l_i_Map <> $MAP_HOM
 	$g_ab_StepDone[$LEVELER_STEP_KILROY] = Leveler_PunchClownDone()
 	$g_ab_StepDone[$LEVELER_STEP_FARM_20] = $l_i_Level >= 20
-	Leveler_MarkStoryProgress($l_b_Lions)
 	$g_ab_StepDone[$LEVELER_STEP_TO_LA] = $l_b_Lions And $l_i_Map <> $MAP_BEJUNKAN
 	$g_ab_StepDone[$LEVELER_STEP_TO_KAMADAN] = $l_b_Kamadan
 	$g_ab_StepDone[$LEVELER_STEP_TO_DOCKS] = $l_b_Docks
@@ -795,42 +794,17 @@ Func Leveler_ProgressStamp()
 EndFunc
 
 ; Step index from a log line, or -1 for a comment, blank, or unreadable line.
-; The name column wins when it still matches a step. Older files stored To Lion's Arch
-; at index 34; that name now sits after the Factions story.
 Func Leveler_ProgressLineStep($a_s_Line)
 	$a_s_Line = StringStripWS($a_s_Line, 3)
 	If $a_s_Line = "" Or StringLeft($a_s_Line, 1) = "#" Then Return -1
 	Local $l_s_Index = $a_s_Line
-	Local $l_s_Name = ""
 	Local $l_i_Tab = StringInStr($a_s_Line, @TAB)
-	If $l_i_Tab > 1 Then
-		$l_s_Index = StringLeft($a_s_Line, $l_i_Tab - 1)
-		Local $l_s_Rest = StringMid($a_s_Line, $l_i_Tab + 1)
-		Local $l_i_Tab2 = StringInStr($l_s_Rest, @TAB)
-		If $l_i_Tab2 > 1 Then
-			$l_s_Name = StringLeft($l_s_Rest, $l_i_Tab2 - 1)
-		Else
-			$l_s_Name = $l_s_Rest
-		EndIf
-	EndIf
+	If $l_i_Tab > 1 Then $l_s_Index = StringLeft($a_s_Line, $l_i_Tab - 1)
 	$l_s_Index = StringStripWS($l_s_Index, 3)
-	$l_s_Name = StringStripWS($l_s_Name, 3)
-	If $l_s_Name <> "" Then
-		Local $l_i_ByName = Leveler_StepIndexByName($l_s_Name)
-		If $l_i_ByName >= 0 Then Return $l_i_ByName
-	EndIf
 	If Not StringIsInt($l_s_Index) Then Return -1
 	Local $l_i_Step = Int($l_s_Index)
 	If $l_i_Step < 0 Or $l_i_Step >= $LEVELER_STEP_COUNT Then Return -1
 	Return $l_i_Step
-EndFunc
-
-Func Leveler_StepIndexByName($a_s_Name)
-	Local $i
-	For $i = 0 To $LEVELER_STEP_COUNT - 1
-		If $g_as_StepNames[$i] = $a_s_Name Then Return $i
-	Next
-	Return -1
 EndFunc
 
 ; Load stamps for steps already in the file. Returns the last line's step index, or -1.
