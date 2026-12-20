@@ -767,7 +767,9 @@ EndFunc
 #EndRegion Status Check
 
 #Region Progress Log
-; One text file per character. Each completed step is a line. A restart reads the last line.
+; One text file per character. Each completed step is a line.
+; "# Current step: N" is the step that was running. A restart continues at that step
+; when the script stopped before the step could be marked completed.
 ; When the file does not exist yet, Leveler_StatusCheck finds the step and the file is created from that.
 
 Func Leveler_ProgressCharName()
@@ -807,13 +809,27 @@ Func Leveler_ProgressLineStep($a_s_Line)
 	Return $l_i_Step
 EndFunc
 
-; Load stamps for steps already in the file. Returns the last line's step index, or -1.
-Func Leveler_ReadProgress($a_s_Name, ByRef $a_as_Stamp)
+; Step index from a "# Current step: N" line, or -1.
+Func Leveler_ProgressLineCurrent($a_s_Line)
+	$a_s_Line = StringStripWS($a_s_Line, 3)
+	Local $l_s_Prefix = "# Current step:"
+	If StringLeft($a_s_Line, StringLen($l_s_Prefix)) <> $l_s_Prefix Then Return -1
+	Local $l_s_Index = StringStripWS(StringTrimLeft($a_s_Line, StringLen($l_s_Prefix)), 3)
+	If Not StringIsInt($l_s_Index) Then Return -1
+	Local $l_i_Step = Int($l_s_Index)
+	If $l_i_Step < 0 Or $l_i_Step >= $LEVELER_STEP_COUNT Then Return -1
+	Return $l_i_Step
+EndFunc
+
+; Load stamps for steps already in the file. Returns the last completed step index, or -1.
+; $a_i_Current is the step that was running, or -1 when the file has no current-step line.
+Func Leveler_ReadProgress($a_s_Name, ByRef $a_as_Stamp, ByRef $a_i_Current)
 	Local $i
 	ReDim $a_as_Stamp[$LEVELER_STEP_COUNT]
 	For $i = 0 To $LEVELER_STEP_COUNT - 1
 		$a_as_Stamp[$i] = ""
 	Next
+	$a_i_Current = -1
 	Local $l_i_Last = -1
 	If $a_s_Name = "" Then Return -1
 	Local $l_s_Path = Leveler_ProgressFile($a_s_Name)
@@ -823,6 +839,11 @@ Func Leveler_ReadProgress($a_s_Name, ByRef $a_as_Stamp)
 	While True
 		Local $l_s_Line = FileReadLine($l_h_File)
 		If @error Then ExitLoop
+		Local $l_i_Current = Leveler_ProgressLineCurrent($l_s_Line)
+		If $l_i_Current >= 0 Then
+			$a_i_Current = $l_i_Current
+			ContinueLoop
+		EndIf
 		Local $l_i_Step = Leveler_ProgressLineStep($l_s_Line)
 		If $l_i_Step < 0 Then ContinueLoop
 		Local $l_as_Part = StringSplit(StringStripWS($l_s_Line, 3), @TAB)
@@ -833,17 +854,30 @@ Func Leveler_ReadProgress($a_s_Name, ByRef $a_as_Stamp)
 	Return $l_i_Last
 EndFunc
 
-Func Leveler_ReadLastCompletedStep($a_s_Name)
+; Step that was running when the script last wrote the progress file, or -1.
+Func Leveler_ReadCurrentStep($a_s_Name)
 	Local $l_as_Stamp[1]
-	Return Leveler_ReadProgress($a_s_Name, $l_as_Stamp)
+	Local $l_i_Current = -1
+	Leveler_ReadProgress($a_s_Name, $l_as_Stamp, $l_i_Current)
+	Return $l_i_Current
 EndFunc
 
-; Rewrite the log so it contains steps 0 through $a_i_LastDone and nothing after.
-Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone, $a_b_FromCheck = False)
+Func Leveler_ReadLastCompletedStep($a_s_Name)
+	Local $l_as_Stamp[1]
+	Local $l_i_Current = -1
+	Return Leveler_ReadProgress($a_s_Name, $l_as_Stamp, $l_i_Current)
+EndFunc
+
+; Rewrite the log so it contains steps 0 through $a_i_LastDone, then the step to run next.
+Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone, $a_b_FromCheck = False, $a_i_Current = -1)
 	If $a_s_Name = "" Then Return False
 	Local $l_as_Stamp[1]
-	Leveler_ReadProgress($a_s_Name, $l_as_Stamp)
+	Local $l_i_HaveCurrent = -1
+	Leveler_ReadProgress($a_s_Name, $l_as_Stamp, $l_i_HaveCurrent)
 	If $a_i_LastDone > $LEVELER_STEP_COUNT - 1 Then $a_i_LastDone = $LEVELER_STEP_COUNT - 1
+	If $a_i_Current < 0 Then $a_i_Current = $a_i_LastDone + 1
+	If $a_i_Current < 0 Then $a_i_Current = 0
+	If $a_i_Current > $LEVELER_STEP_DONE Then $a_i_Current = $LEVELER_STEP_DONE
 	DirCreate(@ScriptDir & "\Progress")
 	Local $l_s_Path = Leveler_ProgressFile($a_s_Name)
 	Local $l_s_Tmp = $l_s_Path & ".tmp"
@@ -854,7 +888,8 @@ Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone, $a_b_FromCheck = Fal
 	EndIf
 	FileWriteLine($l_h_File, "# Factions leveler progress")
 	FileWriteLine($l_h_File, "# Character: " & $a_s_Name)
-	FileWriteLine($l_h_File, "# The last line is the last step this script completed.")
+	FileWriteLine($l_h_File, "# Each numbered line is a step this script completed.")
+	FileWriteLine($l_h_File, "# Current step is the step that was running. A restart continues there.")
 	If $a_b_FromCheck Then FileWriteLine($l_h_File, "# Seeded from a character check because no progress log existed.")
 	Local $i
 	For $i = 0 To $a_i_LastDone
@@ -862,6 +897,7 @@ Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone, $a_b_FromCheck = Fal
 		If $l_s_Stamp = "" Then $l_s_Stamp = Leveler_ProgressStamp()
 		FileWriteLine($l_h_File, $i & @TAB & $g_as_StepNames[$i] & @TAB & $l_s_Stamp)
 	Next
+	FileWriteLine($l_h_File, "# Current step: " & $a_i_Current)
 	FileClose($l_h_File)
 	If Not FileMove($l_s_Tmp, $l_s_Path, 1) Then
 		FileCopy($l_s_Tmp, $l_s_Path, 1)
@@ -870,7 +906,24 @@ Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone, $a_b_FromCheck = Fal
 	Return True
 EndFunc
 
-; Append newly finished steps. Does not rewrite earlier lines.
+; Remember the step that is running. Steps before it are stored as completed,
+; so a stop during this step resumes here instead of at the first step.
+Func Leveler_RecordCurrentStep($a_i_Step)
+	If $a_i_Step < 0 Then Return
+	If $a_i_Step >= $LEVELER_STEP_COUNT Then $a_i_Step = $LEVELER_STEP_DONE
+	Local $l_s_Name = Leveler_ProgressCharName()
+	If $l_s_Name = "" Then Return
+	; Leave a brand-new character unwritten while it is still on the first step.
+	If $a_i_Step = 0 And Not FileExists(Leveler_ProgressFile($l_s_Name)) Then Return
+	Local $l_i_Have = Leveler_ReadCurrentStep($l_s_Name)
+	If $l_i_Have = $a_i_Step And Leveler_ReadLastCompletedStep($l_s_Name) = $a_i_Step - 1 Then Return
+	If Not Leveler_WriteProgressThrough($l_s_Name, $a_i_Step - 1, False, $a_i_Step) Then Return
+	If $l_i_Have <> $a_i_Step Then
+		Out("Saved current step " & $a_i_Step & " - " & $g_as_StepNames[$a_i_Step] & ". A restart continues here.")
+	EndIf
+EndFunc
+
+; Mark finished steps completed and point the current step at the one after them.
 Func Leveler_RecordCompletedRange($a_i_First, $a_i_Last)
 	If $a_i_First < 0 Or $a_i_Last < 0 Then Return
 	If $a_i_Last >= $LEVELER_STEP_COUNT Then $a_i_Last = $LEVELER_STEP_COUNT - 1
@@ -880,30 +933,17 @@ Func Leveler_RecordCompletedRange($a_i_First, $a_i_Last)
 		Return
 	EndIf
 	Local $l_i_Have = Leveler_ReadLastCompletedStep($l_s_Name)
+	Local $l_i_LastDone = $a_i_Last
+	If $l_i_Have > $l_i_LastDone Then $l_i_LastDone = $l_i_Have
+	Local $l_i_Next = $l_i_LastDone + 1
+	If $l_i_Next > $LEVELER_STEP_DONE Then $l_i_Next = $LEVELER_STEP_DONE
+	If Not Leveler_WriteProgressThrough($l_s_Name, $l_i_LastDone, False, $l_i_Next) Then Return
+	Local $i
 	Local $l_i_From = $l_i_Have + 1
 	If $l_i_From < $a_i_First Then $l_i_From = $a_i_First
-	If $l_i_From > $a_i_Last Then Return
-	Local $l_s_Path = Leveler_ProgressFile($l_s_Name)
-	Local $l_b_New = Not FileExists($l_s_Path)
-	DirCreate(@ScriptDir & "\Progress")
-	Local $l_i_Mode = 1
-	If $l_b_New Then $l_i_Mode = 2 + 256
-	Local $l_h_File = FileOpen($l_s_Path, $l_i_Mode)
-	If $l_h_File = -1 Then
-		Out("Could not write the progress log for " & $l_s_Name & ".")
-		Return
-	EndIf
-	If $l_b_New Then
-		FileWriteLine($l_h_File, "# Factions leveler progress")
-		FileWriteLine($l_h_File, "# Character: " & $l_s_Name)
-		FileWriteLine($l_h_File, "# The last line is the last step this script completed.")
-	EndIf
-	Local $i
 	For $i = $l_i_From To $a_i_Last
-		FileWriteLine($l_h_File, $i & @TAB & $g_as_StepNames[$i] & @TAB & Leveler_ProgressStamp())
 		Out("Logged completed step " & $i & " - " & $g_as_StepNames[$i] & ".")
 	Next
-	FileClose($l_h_File)
 EndFunc
 
 Func Leveler_ApplyLoggedProgress($a_i_Last, $a_i_Next)
@@ -951,6 +991,23 @@ Func Leveler_ResumeFromProgress()
 		$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
 		$l_i_Next = $l_i_Last + 1
 		If $l_i_Next < 0 Then $l_i_Next = 0
+		If $l_i_Next > $LEVELER_STEP_DONE Then $l_i_Next = $LEVELER_STEP_DONE
+		; A stop during a step leaves that step as current. Completed lines can lag behind it.
+		Local $l_i_Current = Leveler_ReadCurrentStep($l_s_Name)
+		If $l_i_Current > $l_i_Next And $l_i_Current < $LEVELER_STEP_COUNT Then
+			Out("The last run stopped during step " & $l_i_Current & " - " & $g_as_StepNames[$l_i_Current] & ". Earlier steps stay completed.")
+			If Leveler_WriteProgressThrough($l_s_Name, $l_i_Current - 1, False, $l_i_Current) Then
+				$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+			EndIf
+			$l_i_Next = $l_i_Current
+		ElseIf $l_i_Current >= 0 And $l_i_Current < $l_i_Next Then
+			; The run went back to an earlier step. Do not skip it because later lines are still in the file.
+			Out("The last run went back to step " & $l_i_Current & " - " & $g_as_StepNames[$l_i_Current] & ".")
+			If Leveler_WriteProgressThrough($l_s_Name, $l_i_Current - 1, False, $l_i_Current) Then
+				$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+			EndIf
+			$l_i_Next = $l_i_Current
+		EndIf
 	Else
 		If $l_s_Name = "" Then
 			Out("No character is selected. Checking progress from the client.")
@@ -989,7 +1046,9 @@ Func Leveler_SyncProgressToSelection($a_i_Step)
 	Local $l_s_Name = Leveler_ProgressCharName()
 	Local $l_i_Have = -2
 	If $l_s_Name <> "" Then $l_i_Have = Leveler_ReadLastCompletedStep($l_s_Name)
-	If $l_i_Have = $a_i_Step - 1 And $g_i_Step = $a_i_Step Then Return
+	Local $l_i_Current = -1
+	If $l_s_Name <> "" Then $l_i_Current = Leveler_ReadCurrentStep($l_s_Name)
+	If $l_i_Have = $a_i_Step - 1 And $g_i_Step = $a_i_Step And $l_i_Current = $a_i_Step Then Return
 	Local $l_i_Last = -1
 	If $l_s_Name <> "" Then
 		If Leveler_WriteProgressThrough($l_s_Name, $a_i_Step - 1) Then

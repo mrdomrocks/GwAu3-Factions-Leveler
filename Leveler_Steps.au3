@@ -13,6 +13,7 @@ Func Leveler_ExecuteStep($a_i_Step)
 		$g_i_Step = $LEVELER_STEP_EOTN_POOL
 		Leveler_UpdateStepCombo()
 		$a_i_Step = $LEVELER_STEP_EOTN_POOL
+		Leveler_RecordCurrentStep($a_i_Step)
 	EndIf
 	If $a_i_Step < $LEVELER_STEP_CURE And ($g_b_CureStepLocked Or Leveler_Quest336Seen()) And Not Leveler_CureStepComplete() Then
 		Out("[Step] The Search For A Cure is still open. Not going back to '" & $g_as_StepNames[$a_i_Step] & "'.")
@@ -21,7 +22,9 @@ Func Leveler_ExecuteStep($a_i_Step)
 		$g_i_Step = $LEVELER_STEP_CURE
 		Leveler_UpdateStepCombo()
 		$a_i_Step = $LEVELER_STEP_CURE
+		Leveler_RecordCurrentStep($a_i_Step)
 	EndIf
+	Leveler_RecordCurrentStep($a_i_Step)
 	If Not Leveler_MaybeClaimInfiniteKits() Then Return False
 	Leveler_MaybeSellWhiteDrops()
 	If Leveler_IsOutpost() Then Leveler_SpendAttributePoints()
@@ -422,6 +425,7 @@ Func Leveler_Step_UnlockXunlai()
 	If Not Leveler_SecondaryStepReadyToLeave() Then
 		Out("[Step] Need Togo's #317 reward before Xunlai (gold " & $l_i_Gold & "). Returning to Unlock Secondary.")
 		$g_i_Step = $LEVELER_STEP_SECONDARY
+		Leveler_RecordCurrentStep($g_i_Step)
 		Return False
 	EndIf
 	If $l_i_Gold < $XUNLAI_GOLD_COST Then
