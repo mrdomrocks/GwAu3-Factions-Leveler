@@ -332,9 +332,20 @@ EndFunc
 #EndRegion Quest State
 
 #Region Resume
+; Instance Type can stay 0 inside a mission. Character context still marks the zone.
+Func Leveler_InFightInstance()
+	If Map_GetInstanceInfo("IsLoading") Then Return False
+	If Map_GetInstanceInfo("IsExplorable") Then Return True
+	If Leveler_IsPunchoutMap() Then Return True
+	If Number(Map_GetCharacterInfo("IsExplorable")) <> 0 Then Return True
+	If Number(Map_GetCharacterInfo("CurrentMapType")) = 1 Then Return True
+	Return False
+EndFunc
+
 ; True in an explorable / mission. False in towns and while loading.
 Func Leveler_IsOutpost()
 	If Map_GetInstanceInfo("IsLoading") Then Return False
+	If Leveler_InFightInstance() Then Return False
 	Return Map_GetInstanceInfo("IsOutpost") = True
 EndFunc
 
@@ -343,7 +354,7 @@ Func Leveler_ShouldResumeExplorable($a_i_QuestID = 0, $a_i_Step = -1)
 	If Not $g_b_ExplorableResume Then Return False
 	If Leveler_IsOutpost() Then Return False
 	If Map_GetInstanceInfo("IsLoading") Then Return False
-	If Not Map_GetInstanceInfo("IsExplorable") Then Return False
+	If Not Leveler_InFightInstance() Then Return False
 	If $a_i_Step < 0 Then $a_i_Step = $g_i_Step
 	If $a_i_Step >= 0 And Not Leveler_StepAllowsMap($a_i_Step, Map_GetMapID()) Then Return False
 	If $a_i_QuestID = 0 Then Return Leveler_StepHasActiveQuest($a_i_Step)
@@ -413,11 +424,12 @@ Func Leveler_FormingPartyNotOffered()
 EndFunc
 
 ; After talking and sending complete: no reward dialog means the quest is already handed in.
+; A quest still in the log is not handed in, even when the NPC has no marker.
 Func Leveler_FinishIfCompleteUnavailable($a_i_QuestID, $a_i_NpcModel = 0)
 	If $a_i_QuestID = $QUEST_SECONDARY Then Return Leveler_SecondaryRewardTaken()
 	If $a_i_QuestID = $QUEST_FORMAL_INTRO Then Return Leveler_FormalIntroductionTurnedIn()
 	If Leveler_QuestReadyForReward($a_i_QuestID) Then Return False
-	If Leveler_QuestNeedsHandIn($a_i_QuestID) And Leveler_NpcHasQuestMarker($a_i_NpcModel) Then Return False
+	If Leveler_QuestNeedsHandIn($a_i_QuestID) Then Return False
 	Leveler_MarkQuestDone($a_i_QuestID, True)
 	Out("[Quest] #" & $a_i_QuestID & " complete dialog is not available. Treating as already handed in.")
 	Return True

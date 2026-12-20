@@ -268,7 +268,7 @@ EndFunc
 
 #Region UtilityAI
 
-; Cache the UtilityAI skill bar for this explorable map.
+; Cache the UtilityAI skill bar for this fight instance.
 Func Leveler_PrepareCombatAI()
 	$g_b_CombatMode = True
 	Local $l_i_Map = Map_GetMapID()
@@ -277,9 +277,9 @@ Func Leveler_PrepareCombatAI()
 		$g_b_UAIReady = False
 		Return True
 	EndIf
-	If $g_b_UAIReady And $g_i_LastUAIMap = $l_i_Map Then Return True
+	If $g_b_UAIReady And $g_i_LastUAIMap = $l_i_Map And Leveler_SkillCacheMatchesBar() Then Return True
 	If Not Leveler_CacheSkillBarNow() Then
-		Out("[Combat] Cache_SkillBar failed on map " & $l_i_Map)
+		Out("[Combat] Skill bar cache failed on map " & $l_i_Map & " type " & Map_GetInstanceInfo("Type"))
 		Return False
 	EndIf
 	$g_i_LastUAIMap = $l_i_Map
@@ -298,7 +298,7 @@ Func Leveler_CacheIfFightMap()
 		$g_b_UAIReady = False
 		Return True
 	EndIf
-	If $g_b_UAIReady And $g_i_LastUAIMap = $l_i_Map Then Return True
+	If $g_b_UAIReady And $g_i_LastUAIMap = $l_i_Map And Leveler_SkillCacheMatchesBar() Then Return True
 	Return Leveler_CacheUtilityAIForMap($l_i_Map)
 EndFunc
 
@@ -322,7 +322,7 @@ Func Leveler_CacheUtilityAIForMap($a_i_MapID)
 		Return False
 	EndIf
 	If Not Leveler_CacheSkillBarNow() Then
-		Out("[Combat] Cache_SkillBar failed on map " & $a_i_MapID)
+		Out("[Combat] Skill bar cache failed on map " & $a_i_MapID & " type " & Map_GetInstanceInfo("Type"))
 		Return False
 	EndIf
 	$g_i_LastUAIMap = $a_i_MapID
@@ -330,20 +330,61 @@ Func Leveler_CacheUtilityAIForMap($a_i_MapID)
 	Return True
 EndFunc
 
-; Cache UtilityAI skill bar. Fronis is a dungeon, so its instance type is not always Explorable.
-; Cache_SkillBar() refuses that and leaves CanUse_Brawling* unbound, so the fight never starts.
+; True when every live skill id is in the static cache and has a BestTarget name.
+Func Leveler_SkillCacheMatchesBar()
+	If Not Leveler_RebindSkillbarPtr() Then Return False
+	Local $i
+	Local $l_b_Any = False
+	For $i = 1 To 8
+		Local $l_i_Live = Skill_GetSkillbarInfo($i, "SkillID")
+		If $l_i_Live = 0 Then ContinueLoop
+		$l_b_Any = True
+		If UAI_GetStaticSkillInfo($i, $GC_UAI_STATIC_SKILL_SkillID) <> $l_i_Live Then Return False
+		If $g_as_BestTargetCache[$i] = "" Or $g_as_CanUseCache[$i] = "" Then
+			; An unmapped skill has no handler. The two signets are bound by the leveler.
+			If $l_i_Live = $SKILL_SIGNET_OF_DISRUPTION Or $l_i_Live = $SKILL_LEECH_SIGNET Then Return False
+		EndIf
+	Next
+	; A knocked-down bar can read empty. Keep the last cache instead of treating that as a miss.
+	If Not $l_b_Any Then Return $g_b_UAIReady
+	Return True
+EndFunc
+
+; Bind BestTarget and CanUse for the live bar. Cache_SkillBar() is not used:
+; it returns without caching unless instance Type is explorable, and a mission can keep Type 0.
 Func Leveler_CacheSkillBarNow()
 	If Map_GetInstanceInfo("IsLoading") Then Return False
-	If Map_GetInstanceInfo("IsExplorable") Then Return Cache_SkillBar()
-	If Not Leveler_IsPunchoutMap() Then Return False
-	UAI_CacheSkillBar()
+	If Not Leveler_ShouldFightHere() Then Return False
+
+	Local $l_i_Try
+	For $l_i_Try = 1 To 4
+		UAI_CacheSkillBar()
+		Local $i
+		For $i = 1 To 8
+			$g_as_BestTargetCache[$i] = UAI_GetBestTargetFunc($i)
+			$g_as_CanUseCache[$i] = UAI_GetCanUseFunc($i)
+		Next
+		Leveler_BindLevelerSkillTargets()
+		If $g_b_CacheWeaponSet Then UAI_DetermineWeaponSets()
+		If Leveler_SkillCacheMatchesBar() Then
+			Leveler_LogSkillCache()
+			Return True
+		EndIf
+		Sleep(250)
+	Next
+	Out("[Combat] Live skill bar was not cached. Type " & Map_GetInstanceInfo("Type") & " charExplorable " & Map_GetCharacterInfo("IsExplorable") & " mapType " & Map_GetCharacterInfo("CurrentMapType"))
+	Return False
+EndFunc
+
+; Log the skill ids UtilityAI just bound, so a mission cache can be checked in the log.
+Func Leveler_LogSkillCache()
+	Local $l_s_Ids = ""
 	Local $i
 	For $i = 1 To 8
-		$g_as_BestTargetCache[$i] = UAI_GetBestTargetFunc($i)
-		$g_as_CanUseCache[$i] = UAI_GetCanUseFunc($i)
+		If $i > 1 Then $l_s_Ids &= ","
+		$l_s_Ids &= UAI_GetStaticSkillInfo($i, $GC_UAI_STATIC_SKILL_SkillID)
 	Next
-	If $g_b_CacheWeaponSet Then UAI_DetermineWeaponSets()
-	Return True
+	Out("[Combat] Cached skill bar on map " & Map_GetMapID() & " type " & Map_GetInstanceInfo("Type") & ": " & $l_s_Ids)
 EndFunc
 
 ; Turn combat mode off so pathing does not fight.
