@@ -6,12 +6,12 @@
 ; Mesh walk / Map_MoveLayer wrappers and portal exits.
 ; Bridges need the mesh layer of each waypoint. Rebuilding the route, or finishing on layer 0, walks back off the bridge.
 
-; Fight in explorables and punch-out instances. Stay pacifist in outposts.
+; Fight in explorables, missions, and punch-out instances. Stay pacifist in outposts.
+; Mission instances can keep instance Type 0, so this uses Leveler_InFightInstance.
 Func Leveler_ShouldFightHere()
 	If Map_GetInstanceInfo("IsLoading") Then Return False
-	If Map_GetInstanceInfo("IsOutpost") Then Return False
 	If Leveler_IsPunchoutMap() Then Return True
-	Return Map_GetInstanceInfo("IsExplorable") = True
+	Return Leveler_InFightInstance()
 EndFunc
 
 ; $a_b_Combat True = fight while walking. False is ignored in explorables.
@@ -26,7 +26,7 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 	If Leveler_ShouldFightHere() Then
 		$a_b_Combat = True
 		$g_b_CombatMode = True
-	ElseIf Map_GetInstanceInfo("IsOutpost") Then
+	ElseIf Leveler_IsOutpost() Then
 		$a_b_Combat = False
 	EndIf
 
@@ -622,14 +622,14 @@ EndFunc
 ; $a_b_Rezone True = leave and re-enter the outpost so we spawn at the portal
 ; instead of pathing across town from the last NPC (bag merchant, crafter, ...).
 Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
-	If Map_GetMapID() = $a_i_MapID And Map_GetInstanceInfo("IsOutpost") Then
+	If Map_GetMapID() = $a_i_MapID And Leveler_IsOutpost() Then
 		If Not $a_b_Rezone Then Return True
 		Out("[Move] Rezoning map " & $a_i_MapID & " to reset position")
 		If Map_RndTravel($a_i_MapID, True, True) Then Return True
 		Out("[Move] Rezone failed; walking from the current position")
 		Return True
 	EndIf
-	If Map_GetInstanceInfo("IsExplorable") Then
+	If Leveler_InFightInstance() Then
 		Out("[Move] Leaving explorable map " & Map_GetMapID() & " to travel to " & $a_i_MapID)
 		If Map_TravelTo($a_i_MapID) Then
 			If Not Leveler_WaitUntilMapReady() Then Return False
@@ -790,8 +790,8 @@ Func Leveler_EnsureStepOutpost($a_i_Step)
 	Local $l_i_Map = Map_GetMapID()
 	Local $l_i_Outpost = Leveler_StepOutpost($a_i_Step)
 	If $l_i_Outpost = 0 Then Return True
-	If $l_i_Map = $l_i_Outpost And Map_GetInstanceInfo("IsOutpost") Then Return True
-	If $l_i_Map = $l_i_Outpost And Map_GetInstanceInfo("IsExplorable") Then Return True
+	If $l_i_Map = $l_i_Outpost And Leveler_IsOutpost() Then Return True
+	If $l_i_Map = $l_i_Outpost And Leveler_InFightInstance() Then Return True
 	If Leveler_StepAllowsMap($a_i_Step, $l_i_Map) Then Return True
 	If $g_b_ExplorableResume And Not Leveler_IsOutpost() And Leveler_StepHasActiveQuest($a_i_Step) And Leveler_StepAllowsMap($a_i_Step, $l_i_Map) Then
 		Out("[Move] Restart recovery: quest is in the log on map " & $l_i_Map & ". Resuming '" & $g_as_StepNames[$a_i_Step] & "' from here.")
@@ -1206,27 +1206,22 @@ Func Leveler_FollowLostTreasurePath($a_i_Timeout = 600000)
 			Return True
 		EndIf
 		If $l_i_Npc = 0 Then
-			If Leveler_ShouldFightHere() Then
-				If Not Leveler_PrepareCombatAI() Then Return False
-				Leveler_UAI_UseSkills(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $LEVELER_AGGRO, $LEVELER_FIGHT_RANGE_OUT)
+			If Not Leveler_MoveTo($LOST_CHO_END_X, $LOST_CHO_END_Y, True) Then
+				If Leveler_IsWiped() Or $g_b_LevelerPaused Then Return False
 			EndIf
-			Map_Move($LOST_CHO_END_X, $LOST_CHO_END_Y, 20)
-			Sleep(400)
 			ContinueLoop
 		EndIf
 		If Agent_GetDistance($l_i_Npc) > $LEVELER_AREA_RANGE Then
-			If Leveler_ShouldFightHere() Then
-				If Not Leveler_PrepareCombatAI() Then Return False
-				Leveler_UAI_UseSkills(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $LEVELER_AGGRO, $LEVELER_FIGHT_RANGE_OUT)
+			If Not Leveler_MoveTo(Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), True) Then
+				If Leveler_IsWiped() Or $g_b_LevelerPaused Then Return False
 			EndIf
-			Map_Move(Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), 20)
 		Else
 			Leveler_CombatTick()
 		EndIf
 		Sleep(250)
 	WEnd
-	Out("[Path] Follow timed out. Moving to Raitahn Nem's final location.")
-	Return True
+	Out("[Path] Follow timed out before Raitahn Nem's final location.")
+	Return Leveler_LostTreasureAtRouteEnd()
 EndFunc
 
 #EndRegion Lost Treasure

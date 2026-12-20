@@ -7,10 +7,10 @@
 #Region Mission
 
 ; True when the client is inside a Cho / Zen mission instance (not the outpost lobby).
+; Instance Type can stay 0 in that instance, so fight-instance detection is used instead.
 Func Leveler_InMissionInstance($a_i_MapID = 0)
 	If Map_GetInstanceInfo("IsLoading") Then Return False
-	If Map_GetInstanceInfo("IsOutpost") Then Return False
-	If Not Map_GetInstanceInfo("IsExplorable") Then Return False
+	If Not Leveler_InFightInstance() Then Return False
 	If $a_i_MapID <> 0 And Map_GetMapID() = $a_i_MapID Then Return True
 	; Cho and Zen sometimes keep the outpost map ID. The mission area is 257 / 258 when it does not.
 	If Map_GetMapID() = $MAP_CHO_OUTPOST Or Map_GetMapID() = $MAP_CHO_MISSION Then Return True
@@ -29,7 +29,7 @@ Func Leveler_WaitMissionExplorable($a_i_MapID, $a_i_StartMap, $a_i_Timeout = 900
 			ContinueLoop
 		EndIf
 		If Leveler_InMissionInstance($a_i_MapID) Then Return True
-		If Map_GetInstanceInfo("IsExplorable") Then
+		If Leveler_InFightInstance() Then
 			Local $l_i_Map = Map_GetMapID()
 			If $l_i_Map = $a_i_StartMap Or $l_i_Map = $a_i_MapID Then Return True
 		EndIf
@@ -46,7 +46,7 @@ Func Leveler_EnterMission($a_s_Name, $a_i_MapID)
 		Out("[Step] Already inside " & $a_s_Name & " (map " & $l_i_StartMap & ")")
 		Return True
 	EndIf
-	If Not Map_GetInstanceInfo("IsOutpost") Then
+	If Not Leveler_IsOutpost() Then
 		Out("[Step] Cannot enter " & $a_s_Name & " from map " & $l_i_StartMap & " type " & Map_GetInstanceInfo("Type"))
 		Return False
 	EndIf
@@ -68,7 +68,7 @@ EndFunc
 ; game loads. Do not travel and do not require a specific map ID.
 Func Leveler_WaitMissionOutpost($a_i_Timeout = 60000)
 	Local $l_i_StartMap = Map_GetMapID()
-	If Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") And Not Game_GetGameInfo("IsCinematic") Then
+	If Leveler_IsOutpost() And Not Map_GetInstanceInfo("IsLoading") And Not Game_GetGameInfo("IsCinematic") Then
 		If Not Leveler_InMissionInstance() Then Return True
 	EndIf
 
@@ -78,7 +78,7 @@ Func Leveler_WaitMissionOutpost($a_i_Timeout = 60000)
 		If $g_b_LevelerPaused Then Return False
 		If Game_GetGameInfo("IsCinematic") Or Leveler_InCinematic() Then ExitLoop
 		If Map_GetInstanceInfo("IsLoading") Then ExitLoop
-		If Map_GetInstanceInfo("IsOutpost") And Map_GetMapID() <> $l_i_StartMap Then
+		If Leveler_IsOutpost() And Map_GetMapID() <> $l_i_StartMap Then
 			Out("[Step] Next outpost loaded: map " & Map_GetMapID())
 			Return True
 		EndIf
@@ -107,14 +107,14 @@ Func Leveler_WaitMissionOutpost($a_i_Timeout = 60000)
 			Sleep(250)
 			ContinueLoop
 		EndIf
-		If Map_GetInstanceInfo("IsOutpost") And Leveler_ClientIsReady() Then
+		If Leveler_IsOutpost() And Leveler_ClientIsReady() Then
 			Out("[Step] Next outpost loaded: map " & Map_GetMapID())
 			Return True
 		EndIf
 		Sleep(250)
 	WEnd
 
-	If Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") Then
+	If Leveler_IsOutpost() And Not Map_GetInstanceInfo("IsLoading") Then
 		Out("[Step] Next outpost loaded: map " & Map_GetMapID())
 		Return True
 	EndIf
@@ -252,7 +252,7 @@ EndFunc
 
 ; From the explorable, walk the portal that returns to the mission outpost.
 Func Leveler_ReturnToMissionOutpost($a_i_Outpost)
-	If Map_GetMapID() = $a_i_Outpost And Map_GetInstanceInfo("IsOutpost") Then Return Leveler_WaitUntilMapReady()
+	If Map_GetMapID() = $a_i_Outpost And Leveler_IsOutpost() Then Return Leveler_WaitUntilMapReady()
 	If Leveler_InMissionInstance($a_i_Outpost) Then Return True
 
 	Local $l_i_Here = Map_GetMapID()
@@ -287,7 +287,7 @@ Func Leveler_ReturnToMissionOutpost($a_i_Outpost)
 
 	Out("[Step] Walking back into the outpost via " & Round($l_f_X) & ", " & Round($l_f_Y))
 	If Not Leveler_CrossPortal($l_f_X, $l_f_Y, $l_i_Here) Then Return False
-	If Map_GetMapID() = $a_i_Outpost And Map_GetInstanceInfo("IsOutpost") Then Return True
+	If Map_GetMapID() = $a_i_Outpost And Leveler_IsOutpost() Then Return True
 	Out("[Step] Portal led to map " & Map_GetMapID() & ", not outpost " & $a_i_Outpost)
 	Return False
 EndFunc
@@ -295,14 +295,14 @@ EndFunc
 ; After the party is formed: out the portal, back in, and do not touch the party.
 Func Leveler_SettlePartyForMission($a_i_Outpost)
 	If Leveler_InMissionInstance($a_i_Outpost) Then Return True
-	If Map_GetMapID() <> $a_i_Outpost Or Not Map_GetInstanceInfo("IsOutpost") Then
+	If Map_GetMapID() <> $a_i_Outpost Or Not Leveler_IsOutpost() Then
 		Return Leveler_ReturnToMissionOutpost($a_i_Outpost)
 	EndIf
 
 	Out("[Step] Party stays as it is. Walking out the portal and back before the mission")
 	If Not Leveler_LeaveViaPortal($a_i_Outpost) Then Return False
 	If Leveler_InMissionInstance($a_i_Outpost) Then Return True
-	If Not Map_GetInstanceInfo("IsExplorable") Then
+	If Not Leveler_InFightInstance() Then
 		Out("[Step] Portal did not reach an explorable (map " & Map_GetMapID() & ", type " & Map_GetInstanceInfo("Type") & ")")
 		Return False
 	EndIf

@@ -79,7 +79,10 @@ Func Leveler_PathfinderTakesInstance($a_s_Version)
 EndFunc
 
 ; 0 = outpost, 1 = explorable, -1 = loading or unknown
+; A mission can keep Type 0. Ask the DLL for the explorable mesh in that case.
 Func Leveler_PathfinderInstance()
+	If Map_GetInstanceInfo("IsLoading") Then Return -1
+	If Leveler_InFightInstance() Then Return 1
 	Local $l_i_Type = Map_GetInstanceInfo("Type")
 	Return ($l_i_Type = 0 Or $l_i_Type = 1) ? $l_i_Type : -1
 EndFunc

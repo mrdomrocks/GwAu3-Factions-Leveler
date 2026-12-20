@@ -35,7 +35,7 @@ Func Leveler_UAI_RefreshSkillCache()
 	; Same skill IDs as the previous map still need a new cache. Entering Zen Daijun
 	; keeps the Seitung bar, so a bar-change check never calls Cache_SkillBar.
 	Local $l_i_Map = Map_GetMapID()
-	Local $l_b_NeedCache = $l_b_BarChanged Or Not $g_b_UAIReady Or $g_i_LastUAIMap <> $l_i_Map
+	Local $l_b_NeedCache = $l_b_BarChanged Or Not $g_b_UAIReady Or $g_i_LastUAIMap <> $l_i_Map Or Not Leveler_SkillCacheMatchesBar()
 	If $l_b_NeedCache Then
 		If Not Leveler_CacheSkillBarNow() Then Return False
 		If Not Leveler_RebindSkillbarPtr() Then Return False
@@ -125,7 +125,7 @@ Func Leveler_UAI_UseSkills($a_f_x, $a_f_y, $a_f_AggroRange = 1320, $a_f_MaxDista
 		Leveler_UAI_RefreshSkillCache()
 
 		If Not UAI_IsEnemyInPartyAggroRange($a_f_AggroRange) Then ExitLoop
-		If UAI_GetPlayerInfo($GC_UAI_AGENT_IsDead) Or UAI_GetPlayerInfo($GC_UAI_AGENT_IsKnockedDown) Or Map_GetInstanceInfo("Type") <> $GC_I_MAP_TYPE_EXPLORABLE Then ExitLoop
+		If UAI_GetPlayerInfo($GC_UAI_AGENT_IsDead) Or UAI_GetPlayerInfo($GC_UAI_AGENT_IsKnockedDown) Or Not Leveler_ShouldFightHere() Then ExitLoop
 
 		If $a_f_MaxDistanceToXY <> 0 And Agent_GetDistanceToXY($a_f_x, $a_f_y) > $a_f_MaxDistanceToXY Then ExitLoop
 
@@ -320,6 +320,37 @@ EndFunc
 ; True while skillbar+0xB0 is set and the agent is using this skill id.
 Func Leveler_UAI_GetIsCastingSkill($a_i_AgentID, $a_i_SkillID)
 	Return (Memory_Read($g_p_StaticSkillbarPtr + 0xB0) <> 0 And Agent_GetAgentInfo($a_i_AgentID, "Skill") = $a_i_SkillID)
+EndFunc
+
+; API BestTarget_SignetOfDisruption returns 0, so the skill never casts.
+; Prefer a foe that is casting, otherwise the nearest living enemy.
+Func Leveler_BestTarget_SignetOfDisruption($a_f_AggroRange)
+	Local $l_i_Target = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsCasting|UAI_Filter_IsNotAvoided")
+	If $l_i_Target <> 0 Then Return $l_i_Target
+	Return UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided")
+EndFunc
+
+; API BestTarget_LeechSignet returns 0, so the skill never casts.
+; Prefer a foe that is casting or attacking, otherwise the nearest living enemy.
+Func Leveler_BestTarget_LeechSignet($a_f_AggroRange)
+	Local $l_i_Target = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsCasting|UAI_Filter_IsNotAvoided")
+	If $l_i_Target <> 0 Then Return $l_i_Target
+	$l_i_Target = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsAttacking|UAI_Filter_IsNotAvoided")
+	If $l_i_Target <> 0 Then Return $l_i_Target
+	Return UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided")
+EndFunc
+
+; Replace the API signet targets that always return 0.
+Func Leveler_BindLevelerSkillTargets()
+	Local $i
+	For $i = 1 To 8
+		Switch UAI_GetStaticSkillInfo($i, $GC_UAI_STATIC_SKILL_SkillID)
+			Case $SKILL_SIGNET_OF_DISRUPTION
+				$g_as_BestTargetCache[$i] = "Leveler_BestTarget_SignetOfDisruption"
+			Case $SKILL_LEECH_SIGNET
+				$g_as_BestTargetCache[$i] = "Leveler_BestTarget_LeechSignet"
+		EndSwitch
+	Next
 EndFunc
 
 ; Start one weapon attack. Do not resend it while that swing is already going.

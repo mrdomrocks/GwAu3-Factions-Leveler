@@ -24,6 +24,7 @@ Func Leveler_ExecuteStep($a_i_Step)
 	EndIf
 	If Not Leveler_MaybeClaimInfiniteKits() Then Return False
 	Leveler_MaybeSellWhiteDrops()
+	If Leveler_IsOutpost() Then Leveler_SpendAttributePoints()
 	If Not Leveler_EnsureStepOutpost($a_i_Step) Then Return False
 	If Leveler_IsWiped() Then
 		Out("[Step] Wipe detected before '" & $g_as_StepNames[$a_i_Step] & "'. Recovering.")
@@ -686,7 +687,7 @@ Func Leveler_HandInFormalAtKayao($a_b_LoadSkills = True)
 		If $a_b_LoadSkills Then Return Leveler_ReapplyZhaoDiSkillBar()
 		Return True
 	EndIf
-	If Map_GetMapID() <> $MAP_CHO_OUTPOST Or Not Map_GetInstanceInfo("IsOutpost") Then
+	If Map_GetMapID() <> $MAP_CHO_OUTPOST Or Not Leveler_IsOutpost() Then
 		If Not Leveler_Travel($MAP_CHO_OUTPOST) Then Return False
 	EndIf
 	If Not Leveler_WaitUntilMapReady() Then Return False
@@ -787,7 +788,7 @@ Func Leveler_Step_ChosMission()
 		Out("[Step] Already inside Minister Cho's Estate")
 	Else
 		$g_i_ChoLeg = 0
-		If Map_GetMapID() <> $MAP_CHO_OUTPOST Or Not Map_GetInstanceInfo("IsOutpost") Then
+		If Map_GetMapID() <> $MAP_CHO_OUTPOST Or Not Leveler_IsOutpost() Then
 			If Leveler_MissionPortalMap($MAP_CHO_OUTPOST, Map_GetMapID()) Then
 				If Not Leveler_ReturnToMissionOutpost($MAP_CHO_OUTPOST) Then Return False
 			Else
@@ -800,7 +801,10 @@ Func Leveler_Step_ChosMission()
 			If Not Leveler_HandInFormalAtKayao(False) Then Return False
 			Sleep(1200)
 		EndIf
-		; Stage 1: henchmen. Skill bar is already set — do not reload it.
+		; Stage 1: spend points and put the trainer bar on before the portal trip.
+		; Do not reload the bar immediately before Enter Challenge.
+		Leveler_SpendAttributePoints()
+		If Leveler_ZhaoDiSkillsUnlocked() And Not Leveler_EquipTrainerSkills(False) Then Return False
 		Out("[Step] Add henchmen, then zone out and back before the mission")
 		If Not Leveler_EnsureFormingPartyHenchmen(False) Then Return False
 		; Stage 2: portal round-trip. Party packets plus Enter Challenge in this instance 007.
@@ -810,7 +814,7 @@ Func Leveler_Step_ChosMission()
 	EndIf
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	Leveler_EnsurePathfinder()
-	; Cho keeps the outpost map id. Cache only after the instance is explorable.
+	; Cho keeps the outpost map id. Cache the live bar after the mission instance loads.
 	If Not Leveler_CacheUtilityAIForMap(Map_GetMapID()) Then Return False
 	If Leveler_IsWiped() Then Return False
 
@@ -985,7 +989,7 @@ Func Leveler_ChoKillMinister()
 	Local $l_h_Kill = TimerInit()
 	While TimerDiff($l_h_Kill) < 300000
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
-		If Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Or Not Map_GetInstanceInfo("IsExplorable") Then Return True
+		If Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Or Not Leveler_InFightInstance() Then Return True
 		If Leveler_InCinematic() Then
 			Cinematic_SkipCinematic()
 			Sleep(500)
@@ -1165,7 +1169,7 @@ Func Leveler_ForceCompleteDialog($a_i_QuestID, $a_f_X, $a_f_Y, $a_i_Dialog, $a_i
 	Return False
 EndFunc
 
-; Hand in Lost Treasure at 20660.90, -9207.07 with dialog 0x17. Used after the escort or after a disconnect.
+; Hand in Lost Treasure at 20660.90, -9207.07 with dialog 0x815A07. Used after the escort or after a disconnect.
 Func Leveler_HandInLostTreasureAtNem()
 	If Not Leveler_QuestNeedsHandIn($QUEST_LOST_TREASURE) Then
 		Leveler_MarkQuestDone($QUEST_LOST_TREASURE)
@@ -1177,12 +1181,16 @@ Func Leveler_HandInLostTreasureAtNem()
 		If Not Leveler_WalkPoint($LOST_CHO_END_X, $LOST_CHO_END_Y, True, "Raitahn Nem final") Then Return False
 	EndIf
 	If Not Leveler_WaitOutOfCombat() Then Return False
-	Out("[Path] Lost Treasure complete at " & Round($LOST_CHO_END_X) & ", " & Round($LOST_CHO_END_Y) & " with dialog 0x17")
+	Out("[Path] Lost Treasure complete at " & Round($LOST_CHO_END_X) & ", " & Round($LOST_CHO_END_Y) & " with dialog 0x815A07")
 	If Not Leveler_ForceCompleteDialog($QUEST_LOST_TREASURE, $LOST_CHO_END_X, $LOST_CHO_END_Y, $DIALOG_LOST_TREASURE_COMPLETE, $MODEL_LOST_TREASURE_GUARD, "Nem") Then Return False
+	If Leveler_QuestNeedsHandIn($QUEST_LOST_TREASURE) Then
+		Out("[Path] Lost Treasure is still in the log. Not leaving Minister Cho's Estate.")
+		Return False
+	EndIf
 	If Map_GetMapID() = $MAP_CHO_EXPLORABLE Then
 		If Not Leveler_Travel($MAP_RAN_MUSU) Then Leveler_LeaveChoExplorableToRanMusu()
 	EndIf
-	Out("[Path] Lost Treasure complete dialog taken at the end of the route")
+	Out("[Path] Lost Treasure reward taken at the end of the route")
 	Return True
 EndFunc
 
@@ -1196,7 +1204,7 @@ Func Leveler_CompleteLostTreasureAtNem()
 	If Not Leveler_WaitUntilMapReady() Then Return False
 
 	If Leveler_NearLostTreasureHandIn() Then
-		Out("[Path] Already at Raitahn Nem's final location after an interrupt. Handing in Lost Treasure with 0x17.")
+		Out("[Path] Already at Raitahn Nem's final location after an interrupt. Handing in Lost Treasure with 0x815A07.")
 		Return Leveler_HandInLostTreasureAtNem()
 	EndIf
 
@@ -1382,13 +1390,13 @@ Func Leveler_RunRanMusuToTenguHandIn()
 	Return True
 EndFunc
 
-; Run Lost Treasure: pickup, escort, and 0x17 hand-in at Raitahn Nem.
+; Run Lost Treasure: pickup, escort, and 0x815A07 hand-in at Raitahn Nem.
 Func Leveler_Step_LostTreasure()
 	Leveler_ShowLostTreasureStepOnGui()
 	Out("=== " & $g_s_CurrentHeader & " ===")
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	If Leveler_NearLostTreasureHandIn() And Leveler_QuestNeedsHandIn($QUEST_LOST_TREASURE) Then
-		Out("[Step] Already at Raitahn Nem's final location. Skipping the escort and handing in with 0x17.")
+		Out("[Step] Already at Raitahn Nem's final location. Skipping the escort and handing in with 0x815A07.")
 		Return Leveler_HandInLostTreasureAtNem()
 	EndIf
 	If Leveler_LostTreasureAlreadyDone() Then
@@ -1739,7 +1747,7 @@ Func Leveler_Step_ZenDaijunMission()
 		Out("[Step] Already inside Zen Daijun")
 	Else
 		$g_i_ZenLeg = 0
-		If Map_GetMapID() <> $MAP_ZEN_OP Or Not Map_GetInstanceInfo("IsOutpost") Then
+		If Map_GetMapID() <> $MAP_ZEN_OP Or Not Leveler_IsOutpost() Then
 			If Leveler_MissionPortalMap($MAP_ZEN_OP, Map_GetMapID()) Then
 				If Not Leveler_ReturnToMissionOutpost($MAP_ZEN_OP) Then Return False
 			Else
@@ -1747,7 +1755,8 @@ Func Leveler_Step_ZenDaijunMission()
 			EndIf
 		EndIf
 		If Not Leveler_WaitUntilMapReady() Then Return False
-		; Stage 1: henchmen. Skill bar is already set — do not reload it.
+		; Stage 1: spend points. Do not reload the bar immediately before Enter Challenge.
+		Leveler_SpendAttributePoints()
 		Out("[Step] Add henchmen, then zone out and back before the mission")
 		If Not Leveler_PrepareMissionParty() Then Return False
 		; Stage 2: portal round-trip. Party packets plus Enter Challenge in this instance 007.
@@ -1818,7 +1827,7 @@ Func Leveler_ZenMissionOver($a_i_Map, $a_b_CinematicEnds = False)
 		Sleep(1000)
 	EndIf
 	If Map_GetMapID() <> $a_i_Map Then Return True
-	Return Not Map_GetInstanceInfo("IsExplorable")
+	Return Not Leveler_InFightInstance()
 EndFunc
 
 ; Ring a Shrine of Zunraa (0-2) until Zunraa appears, up to 4 tries. The first shrine is always

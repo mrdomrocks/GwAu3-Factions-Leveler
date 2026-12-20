@@ -108,6 +108,61 @@ EndFunc
 
 #EndRegion Templates
 
+#Region Attributes
+
+Global Const $LEVELER_ATTR_DOMINATION = 2
+Global Const $LEVELER_ATTR_INSPIRATION = 3
+
+; Attribute points needed to raise this rank by one. Rank 12 is the cap.
+Func Leveler_AttributeRankCost($a_i_Rank)
+	Switch $a_i_Rank
+		Case 0 To 6
+			Return $a_i_Rank + 1
+		Case 7
+			Return 9
+		Case 8
+			Return 11
+		Case 9
+			Return 13
+		Case 10
+			Return 16
+		Case 11
+			Return 20
+	EndSwitch
+	Return 999
+EndFunc
+
+; Spend unused points into one attribute until the next rank costs more than remains.
+Func Leveler_SpendIntoAttribute($a_i_AttributeID)
+	Local $l_i_Guard
+	For $l_i_Guard = 1 To 12
+		Local $l_i_Unused = Attribute_GetPartyAttributePointInfo(0, "UnusedPoints")
+		Local $l_i_Rank = Attribute_GetPartyAttributeInfo($a_i_AttributeID, 0, "BaseLevel")
+		If $l_i_Rank >= 12 Then Return
+		Local $l_i_Cost = Leveler_AttributeRankCost($l_i_Rank)
+		If $l_i_Unused < $l_i_Cost Then Return
+		Attribute_IncreaseAttribute($a_i_AttributeID, 1, 0)
+		Sleep(120)
+		If Attribute_GetPartyAttributeInfo($a_i_AttributeID, 0, "BaseLevel") <= $l_i_Rank Then Return
+	Next
+EndFunc
+
+; Outposts only. Domination first, because the bought Mesmer skills use it, then the primary.
+Func Leveler_SpendAttributePoints()
+	If Not Leveler_IsOutpost() Then Return True
+	Local $l_i_Unused = Attribute_GetPartyAttributePointInfo(0, "UnusedPoints")
+	If $l_i_Unused <= 0 Then Return True
+	Out("[Skills] Spending " & $l_i_Unused & " unused attribute points")
+	If Leveler_HasSecondaryProfession() Then Leveler_SpendIntoAttribute($LEVELER_ATTR_DOMINATION)
+	Local $l_i_Primary = Attribute_GetProfPrimaryAttribute(Leveler_PrimaryProfession())
+	If $l_i_Primary <> $LEVELER_ATTR_DOMINATION Then Leveler_SpendIntoAttribute($l_i_Primary)
+	If Leveler_HasSecondaryProfession() Then Leveler_SpendIntoAttribute($LEVELER_ATTR_INSPIRATION)
+	Out("[Skills] Unused attribute points left: " & Attribute_GetPartyAttributePointInfo(0, "UnusedPoints"))
+	Return True
+EndFunc
+
+#EndRegion Attributes
+
 #Region Load
 
 ; Zen Daijun through the walk to Kaineng. Michiko changes the bar after this.
@@ -146,7 +201,7 @@ Func Leveler_LoadProfessionSkillBar($a_i_Kind = -1)
 		Out("[Skills] Skipping interrupt template; Cry of Frustration / Power Drain are not learnt yet")
 		Return False
 	EndIf
-	If Not Map_GetInstanceInfo("IsOutpost") Then
+	If Not Leveler_IsOutpost() Then
 		Out("[Skills] Skill template can only be loaded in an outpost")
 		Return False
 	EndIf
@@ -163,7 +218,7 @@ EndFunc
 ; Load the Zen Daijun Mesmer bar for this character's primary. Do not use Skill_LoadSkillBar.
 Func Leveler_LoadZenSkillBar()
 	$g_b_UAIReady = False
-	If Not Map_GetInstanceInfo("IsOutpost") Then Return True
+	If Not Leveler_IsOutpost() Then Return True
 	Local $l_i_Map = Map_GetMapID()
 	Local $l_s_Bar = Leveler_ProfessionSkillBar($LEVELER_BAR_ZEN)
 	If $l_s_Bar = "" Then
@@ -311,9 +366,10 @@ Func Leveler_EquipTrainerSkills($a_b_CloseTrainer = True)
 	Return False
 EndFunc
 
-; In an outpost, load the profession bar and fill any missing trainer skills.
+; In an outpost, spend attribute points, load the profession bar, and fill any missing trainer skills.
 Func Leveler_EquipSkillBar()
-	If Not Map_GetInstanceInfo("IsOutpost") Then Return True
+	If Not Leveler_IsOutpost() Then Return True
+	Leveler_SpendAttributePoints()
 	If Leveler_InterruptSkillsUnlocked() Then
 		Leveler_LoadProfessionSkillBar()
 		If Not Leveler_TrainerSkillsOnBar() Then Leveler_EquipTrainerSkills()
