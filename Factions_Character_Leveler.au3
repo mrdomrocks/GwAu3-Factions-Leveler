@@ -1,6 +1,7 @@
 ; GUI, Start / Pause, and the main bot loop for the Factions character leveler.
-; Factions character steps follow Zaishen Factions completion. The early setup
-; still comes from the Py4GW Factions Character Leveler by Apo and Wick (Divinus).
+; AutoIt conversion of the Py4GW Factions Character Leveler by Apo and Wick (Divinus).
+; The run reaches Kaineng, unlocks Eye of the North, and picks up heroes including Olias.
+; It does not complete the Factions campaign.
 ; Do not use #RequireAdmin. AutoIt always exits to relaunch elevated, and under Wine
 ; that relaunch never shows a window. Native Windows still needs an admin token to
 ; read gw.exe, so Leveler_EnsureAdmin() relaunches only when this is not Wine.
@@ -26,19 +27,6 @@ Leveler_EnsureAdmin()
 #include "Leveler_Henchman.au3"
 #include "Leveler_Party.au3"
 #include "Leveler_Mission.au3"
-#include "Leveler_Msn.au3"
-#include "Factions/VizunahSquare.au3"
-#include "Factions/NahpuiQuarter.au3"
-#include "Factions/TahnnakaiTemple.au3"
-#include "Factions/Arborstone.au3"
-#include "Factions/BoreasSeabed.au3"
-#include "Factions/SunjiangDistrict.au3"
-#include "Factions/EternalGrove.au3"
-#include "Factions/GyalaHatchery.au3"
-#include "Factions/UnwakingWaters.au3"
-#include "Factions/RaisuPalace.au3"
-#include "Factions/ImperialSanctum.au3"
-#include "Leveler_Story.au3"
 #include "Leveler_Craft.au3"
 #include "Leveler_Status.au3"
 #include "Leveler_Steps.au3"
@@ -71,7 +59,7 @@ Next
 #Region GUI
 $g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 640, 480, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
 GUISetBkColor(0xEAEAEA, $g_h_MainGui)
-GUICtrlCreateGroup("Factions Leveler  -  Zaishen completion through Imperial Sanctum", 8, 8, 624, 464)
+GUICtrlCreateGroup("Factions Leveler  -  through remaining secondary professions", 8, 8, 624, 464)
 
 Global $g_h_NameCombo
 If $GC_B_LOAD_LOGGED_CHARS Then

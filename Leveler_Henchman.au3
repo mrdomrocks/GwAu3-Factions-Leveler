@@ -22,15 +22,6 @@ Func Leveler_FormingPartyHenchIDs()
 	Return $l_ai_Hench
 EndFunc
 
-; Towns and mission outposts on the Zaishen Factions completion chain, after Shing Jea.
-Func Leveler_CanthaStoryMap($a_i_Map)
-	Switch $a_i_Map
-		Case $MAP_KAINENG_DOCKS, $MAP_WAJJUN, $MAP_BUKDEK, $MAP_VIZUNAH_LOCAL, $MAP_VIZUNAH_FOREIGN, $MAP_DRAGONS_THROAT, $MAP_NAHPUI, $MAP_SENJI, $MAP_TAHNNAKAI, $MAP_ZIN_KU, $MAP_ARBORSTONE, $MAP_ALTRUMM, $MAP_BOREAS, $MAP_ZOS_SHIVROS, $MAP_RAISU_PAVILION, $MAP_SUNJIANG, $MAP_MAATU, $MAP_HELTZER, $MAP_ETERNAL, $MAP_VASBURG, $MAP_UNWAKING_KURZICK, $MAP_UNWAKING_LUXON, $MAP_HARVEST, $MAP_RAISU, $MAP_CAVALON, $MAP_GYALA, $MAP_LEVIATHAN, $MAP_MAISHANG
-			Return True
-	EndSwitch
-	Return False
-EndFunc
-
 ; Preferred henchman slot list for this map. Slots are 1-based party-window ids.
 Func Leveler_HenchmenForMap($a_i_Map = 0)
 	If $a_i_Map = 0 Then $a_i_Map = Map_GetMapID()
@@ -62,12 +53,6 @@ Func Leveler_HenchmenForMap($a_i_Map = 0)
 		; Talon, Kai Ying, Zho, Lo Sha, Su, Vhang, Professor Gai
 		Local $l_ai_Kc[7] = [2, 10, 4, 8, 7, 9, 12]
 		Return $l_ai_Kc
-	EndIf
-
-	; Mainland story towns and mission outposts list henchmen in party-window order.
-	If Leveler_CanthaStoryMap($a_i_Map) Then
-		Local $l_ai_Story[7] = [1, 2, 3, 4, 5, 6, 7]
-		Return $l_ai_Story
 	EndIf
 
 	; EotN hench order: 1 Devona, 2 Talon, 3 Aidan, 4 Zho, 5 Lina, 6 Mhenlo, 7 Eve, 8 Lo Sha, 9 Cynn, 10 Herta

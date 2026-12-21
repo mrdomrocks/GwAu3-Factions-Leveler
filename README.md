@@ -1,8 +1,8 @@
 # GwAu3 Factions Leveler
 
-Factions character leveler whose steps follow **Zaishen Factions completion**: Minister Cho's Estate and Zen Daijun, then the mainland missions through Imperial Sanctum, including both alliance paths and Gyala Hatchery. The early character setup is still the Py4GW **Factions Character Leveler** by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). Cho and Zen, and the later missions, use Zaishen Runner routes in Normal Mode.
+AutoIt3 conversion of the Py4GW **Factions Character Leveler**. The original widget was developed by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). This script levels a Factions character as far as Kaineng, takes I Feel the Earth Move Under Cantha's Feet, unlocks Eye of the North, and picks up the heroes that route needs, including Olias. It does not complete the Factions campaign.
 
-The early setup coordinates follow `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py`. The completion chain follows the Zaishen mission list and the native primary quests that open each mission.
+Quest coordinates, dialog ids, and step order follow `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py`.
 
 The main script is `Factions_Character_Leveler.au3`. It includes `../../API/_GwAu3.au3` and the Pathfinder plugin.
 
@@ -11,7 +11,6 @@ The main script is `Factions_Character_Leveler.au3`. It includes `../../API/_GwA
 - Original bot: Factions Character Leveler
 - Developed by Apo and Wick (Divinus)
 - Framework: Py4GW / Py4GW Reforged, by Apo (apoguita)
-- Mission routes: Zaishen Runner Factions completion, Normal Mode
 
 ## Run
 
@@ -35,11 +34,7 @@ A character with no progress file is checked from the quest log, map, and gear. 
 
 1. Shing Jea start: secondary, Xunlai, weapon, monastery armor, bags, skills.
 2. Island story: Minister Cho, Lost Treasure, Tengu quests, Seitung armor, Zen Daijun.
-3. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox.
-4. Hit level 10. Shing Jea missions and the island quests usually get there. If the character reaches Kaineng short of 10, the leveler fights in Bukdek Byway until level 10. Welcome to Cantha is for Tyrian and Elonian characters, so a Factions character uses that Kaineng fallback.
-5. At level 10, take I Feel the Earth Move Under Cantha's Feet in Kaineng Center and unlock Eye of the North. The Hall of Monuments pickup adds Gwen, Ogden, and Vekk, and those heroes join the trek north.
-6. Gunnar's Hold, then Kilroy Stonekin's Punch-Out Extravaganza until level 20. An Unwelcome Guest and Punch the Clown are done on the way. Zaishen missions are level-20 content, so the mainland campaign waits until then.
-7. Zaishen Factions completion: Mayhem in the Market (Local Quarter, not Welcome to Cantha), Vizunah Square, Nahpui Quarter, Tahnnakai Temple, Arborstone, Boreas Seabed, Sunjiang District, the Kurzick path through The Eternal Grove and Unwaking Waters, then the Luxon path through Cavalon and Gyala Hatchery, then Raisu Palace and Imperial Sanctum. Befriending the Kurzicks and Befriending the Luxons each need 10,000 unspent faction; the leveler repeats Arborstone or Boreas Seabed until that is in hand.
-8. Then Lion's Arch, Kamadan, Consulate Docks, Olias, and the optional remaining secondaries.
-
-A progress file is matched by step name. An older log that stopped at To Lion's Arch continues at Mayhem in the Market, because the completion chain now sits between level 20 and Lion's Arch.
+3. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox. If the character is still short of level 10, fight in Bukdek Byway until level 10. Welcome to Cantha is for Tyrian and Elonian characters.
+4. At level 10, take I Feel the Earth Move Under Cantha's Feet in Kaineng Center and unlock Eye of the North. Pick up Gwen, Ogden, and Vekk.
+5. Gunnar's Hold and Kilroy Stonekin's Punch-Out Extravaganza until level 20, then Lion's Arch, Kamadan, Consulate Docks, and Olias. Remaining secondaries stay optional.
+6. Mainland Factions missions after Kaineng are left undone.

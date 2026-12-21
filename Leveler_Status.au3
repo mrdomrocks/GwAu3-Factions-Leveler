@@ -542,11 +542,7 @@ Func Leveler_IsPastCureMap($a_i_Map = -1)
 	Switch $a_i_Map
 		Case $MAP_BOREAL, $MAP_TUNNELS, $MAP_ICE_CLIFF, $MAP_EOTN, $MAP_HOM, $MAP_AB, $MAP_NORRHART, _
 				$MAP_GUNNAR, $MAP_KILROY, $MAP_FRONIS, $MAP_LIONS_ARCH, $MAP_LIONS_GATE, $MAP_BEJUNKAN, _
-				$MAP_KAMADAN, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN, _
-				$MAP_VIZUNAH_LOCAL, $MAP_VIZUNAH_MISSION, $MAP_DRAGONS_THROAT, $MAP_NAHPUI, $MAP_SENJI, _
-				$MAP_TAHNNAKAI, $MAP_ZIN_KU, $MAP_ARBORSTONE, $MAP_ALTRUMM, $MAP_BOREAS, $MAP_ZOS_SHIVROS, _
-				$MAP_SUNJIANG, $MAP_MAATU, $MAP_HELTZER, $MAP_ETERNAL, $MAP_VASBURG, $MAP_UNWAKING_KURZICK, _
-				$MAP_UNWAKING_MISSION, $MAP_HARVEST, $MAP_CAVALON, $MAP_GYALA, $MAP_LEVIATHAN, $MAP_RAISU, $MAP_SANCTUM
+				$MAP_KAMADAN, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN
 			Return True
 	EndSwitch
 	Return False
@@ -563,7 +559,6 @@ EndFunc
 ; True when this character is already beyond The Search for a Cure.
 Func Leveler_IsPastSearchCure($a_i_IncomingStep)
 	If Leveler_Quest336Seen() Then Return False
-	If Leveler_StoryStarted() Then Return True
 	If $g_ab_StepDone[$LEVELER_STEP_CURE] Then Return True
 	If Leveler_HasQuest($QUEST_BROTHER_TOSAI) Or Leveler_IsQuestDone($QUEST_BROTHER_TOSAI) Then Return True
 	If $g_b_MoxUnlocked Or $g_b_OliasUnlocked Then Return True
@@ -575,7 +570,6 @@ EndFunc
 ; True when a restart must stay on The Search for a Cure.
 Func Leveler_IsAtSearchCure($a_i_IncomingStep)
 	If Leveler_Quest336Seen() Then Return True
-	If Leveler_StoryStarted() Then Return False
 	If $g_b_CureStepLocked Then Return True
 	If $a_i_IncomingStep = $LEVELER_STEP_CURE Then Return True
 	If Leveler_IsCureAreaMap() And Leveler_MaxArmorPastSeitung() Then Return True
@@ -732,7 +726,6 @@ Func Leveler_StatusCheck()
 	If Not $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] Then $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = Leveler_HasNornbearTracking() And Map_IsMapUnlocked($MAP_GUNNAR) And $l_i_Map <> $MAP_ICE_CLIFF And $l_i_Map <> $MAP_NORRHART And $l_i_Map <> $MAP_EOTN And $l_i_Map <> $MAP_HOM
 	$g_ab_StepDone[$LEVELER_STEP_KILROY] = Leveler_PunchClownDone()
 	$g_ab_StepDone[$LEVELER_STEP_FARM_20] = $l_i_Level >= 20
-	Leveler_MarkStoryProgress()
 	$g_ab_StepDone[$LEVELER_STEP_TO_LA] = $l_b_Lions And $l_i_Map <> $MAP_BEJUNKAN
 	$g_ab_StepDone[$LEVELER_STEP_TO_KAMADAN] = $l_b_Kamadan
 	$g_ab_StepDone[$LEVELER_STEP_TO_DOCKS] = $l_b_Docks
@@ -741,9 +734,6 @@ Func Leveler_StatusCheck()
 	If Not Leveler_HasOliasUnlocked() And (Leveler_HasIncompleteQuest($QUEST_OLIAS) Or Leveler_OliasReadyToTurnIn()) Then
 		Local $l_i_BeforeOlias
 		For $l_i_BeforeOlias = 0 To $LEVELER_STEP_UNLOCK_OLIAS - 1
-			; An older character can have the Olias quest before Imperial Sanctum.
-			; The completion chain still has to run.
-			If $l_i_BeforeOlias >= $LEVELER_STEP_STORY_FIRST And $l_i_BeforeOlias <= $LEVELER_STEP_STORY_LAST And Not Leveler_MissionDone($MAP_SANCTUM) Then ContinueLoop
 			$g_ab_StepDone[$l_i_BeforeOlias] = True
 		Next
 		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_OLIAS] = False
@@ -806,93 +796,29 @@ Func Leveler_ProgressStamp()
 EndFunc
 
 ; Step index from a log line, or -1 for a comment, blank, or unreadable line.
-; The name column wins when it still matches a step. An older "34 To Lion's Arch"
-; now sits after the Zaishen completion chain.
 Func Leveler_ProgressLineStep($a_s_Line)
 	$a_s_Line = StringStripWS($a_s_Line, 3)
 	If $a_s_Line = "" Or StringLeft($a_s_Line, 1) = "#" Then Return -1
 	Local $l_s_Index = $a_s_Line
-	Local $l_s_Name = ""
 	Local $l_i_Tab = StringInStr($a_s_Line, @TAB)
-	If $l_i_Tab > 1 Then
-		$l_s_Index = StringLeft($a_s_Line, $l_i_Tab - 1)
-		Local $l_s_Rest = StringMid($a_s_Line, $l_i_Tab + 1)
-		Local $l_i_Tab2 = StringInStr($l_s_Rest, @TAB)
-		If $l_i_Tab2 > 1 Then
-			$l_s_Name = StringLeft($l_s_Rest, $l_i_Tab2 - 1)
-		Else
-			$l_s_Name = $l_s_Rest
-		EndIf
-	EndIf
+	If $l_i_Tab > 1 Then $l_s_Index = StringLeft($a_s_Line, $l_i_Tab - 1)
 	$l_s_Index = StringStripWS($l_s_Index, 3)
-	$l_s_Name = StringStripWS($l_s_Name, 3)
-	If $l_s_Name <> "" Then
-		Local $l_i_ByName = Leveler_StepIndexByName($l_s_Name)
-		If $l_i_ByName >= 0 Then Return $l_i_ByName
-	EndIf
 	If Not StringIsInt($l_s_Index) Then Return -1
 	Local $l_i_Step = Int($l_s_Index)
 	If $l_i_Step < 0 Or $l_i_Step >= $LEVELER_STEP_COUNT Then Return -1
 	Return $l_i_Step
 EndFunc
 
-Func Leveler_StepIndexByName($a_s_Name)
-	Local $i
-	For $i = 0 To $LEVELER_STEP_COUNT - 1
-		If $g_as_StepNames[$i] = $a_s_Name Then Return $i
-	Next
-	Return -1
-EndFunc
-
 ; Step index from a "# Current step: N" line, or -1.
-; A name after the index wins, so a reordered list still resumes the same step.
 Func Leveler_ProgressLineCurrent($a_s_Line)
 	$a_s_Line = StringStripWS($a_s_Line, 3)
 	Local $l_s_Prefix = "# Current step:"
 	If StringLeft($a_s_Line, StringLen($l_s_Prefix)) <> $l_s_Prefix Then Return -1
-	Local $l_s_Rest = StringStripWS(StringTrimLeft($a_s_Line, StringLen($l_s_Prefix)), 3)
-	Local $l_s_Index = $l_s_Rest
-	Local $l_s_Name = ""
-	Local $l_i_Tab = StringInStr($l_s_Rest, @TAB)
-	If $l_i_Tab > 1 Then
-		$l_s_Index = StringStripWS(StringLeft($l_s_Rest, $l_i_Tab - 1), 3)
-		$l_s_Name = StringStripWS(StringMid($l_s_Rest, $l_i_Tab + 1), 3)
-	EndIf
-	If $l_s_Name <> "" Then
-		Local $l_i_ByName = Leveler_StepIndexByName($l_s_Name)
-		If $l_i_ByName >= 0 Then Return $l_i_ByName
-	EndIf
-	; A bare index is from before the completion chain was inserted. The completed
-	; names decide the resume point, so this line is not a step on the new list.
-	Return -1
-EndFunc
-
-; Longest run of completed steps from the start of the current list.
-; Later names in an older file do not skip the completion chain that now sits before them.
-Func Leveler_ProgressCompletedPrefix($a_s_Name)
-	Local $l_ab_Have[$LEVELER_STEP_COUNT]
-	Local $i
-	For $i = 0 To $LEVELER_STEP_COUNT - 1
-		$l_ab_Have[$i] = False
-	Next
-	If $a_s_Name = "" Then Return -1
-	Local $l_s_Path = Leveler_ProgressFile($a_s_Name)
-	If Not FileExists($l_s_Path) Then Return -1
-	Local $l_h_File = FileOpen($l_s_Path, 256)
-	If $l_h_File = -1 Then Return -1
-	While True
-		Local $l_s_Line = FileReadLine($l_h_File)
-		If @error Then ExitLoop
-		Local $l_i_Step = Leveler_ProgressLineStep($l_s_Line)
-		If $l_i_Step >= 0 Then $l_ab_Have[$l_i_Step] = True
-	WEnd
-	FileClose($l_h_File)
-	Local $l_i_Last = -1
-	For $i = 0 To $LEVELER_STEP_COUNT - 1
-		If Not $l_ab_Have[$i] Then ExitLoop
-		$l_i_Last = $i
-	Next
-	Return $l_i_Last
+	Local $l_s_Index = StringStripWS(StringTrimLeft($a_s_Line, StringLen($l_s_Prefix)), 3)
+	If Not StringIsInt($l_s_Index) Then Return -1
+	Local $l_i_Step = Int($l_s_Index)
+	If $l_i_Step < 0 Or $l_i_Step >= $LEVELER_STEP_COUNT Then Return -1
+	Return $l_i_Step
 EndFunc
 
 ; Load stamps for steps already in the file. Returns the last completed step index, or -1.
@@ -937,7 +863,9 @@ Func Leveler_ReadCurrentStep($a_s_Name)
 EndFunc
 
 Func Leveler_ReadLastCompletedStep($a_s_Name)
-	Return Leveler_ProgressCompletedPrefix($a_s_Name)
+	Local $l_as_Stamp[1]
+	Local $l_i_Current = -1
+	Return Leveler_ReadProgress($a_s_Name, $l_as_Stamp, $l_i_Current)
 EndFunc
 
 ; Rewrite the log so it contains steps 0 through $a_i_LastDone, then the step to run next.
@@ -969,7 +897,7 @@ Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone, $a_b_FromCheck = Fal
 		If $l_s_Stamp = "" Then $l_s_Stamp = Leveler_ProgressStamp()
 		FileWriteLine($l_h_File, $i & @TAB & $g_as_StepNames[$i] & @TAB & $l_s_Stamp)
 	Next
-	FileWriteLine($l_h_File, "# Current step: " & $a_i_Current & @TAB & $g_as_StepNames[$a_i_Current])
+	FileWriteLine($l_h_File, "# Current step: " & $a_i_Current)
 	FileClose($l_h_File)
 	If Not FileMove($l_s_Tmp, $l_s_Path, 1) Then
 		FileCopy($l_s_Tmp, $l_s_Path, 1)
@@ -1060,14 +988,7 @@ Func Leveler_ResumeFromProgress()
 	Local $l_i_Last = -1
 	Local $l_i_Next = 0
 	If $l_b_HaveFile Then
-		$l_i_Last = Leveler_ProgressCompletedPrefix($l_s_Name)
-		Local $l_i_NamedCurrent = Leveler_ReadCurrentStep($l_s_Name)
-		Local $l_i_RewriteCurrent = $l_i_Last + 1
-		If $l_i_NamedCurrent >= 0 Then $l_i_RewriteCurrent = $l_i_NamedCurrent
-		; Rewrite an older index order into the current step names before resuming.
-		If Leveler_WriteProgressThrough($l_s_Name, $l_i_Last, False, $l_i_RewriteCurrent) Then
-			$l_i_Last = Leveler_ProgressCompletedPrefix($l_s_Name)
-		EndIf
+		$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
 		$l_i_Next = $l_i_Last + 1
 		If $l_i_Next < 0 Then $l_i_Next = 0
 		If $l_i_Next > $LEVELER_STEP_DONE Then $l_i_Next = $LEVELER_STEP_DONE

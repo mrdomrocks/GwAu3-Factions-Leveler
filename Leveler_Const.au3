@@ -38,45 +38,13 @@ Global Const $LEVELER_STEP_EOTN_POOL = 30
 Global Const $LEVELER_STEP_TO_GUNNAR = 31
 Global Const $LEVELER_STEP_KILROY = 32
 Global Const $LEVELER_STEP_FARM_20 = 33
-; Zaishen Factions completion, after level 20. Both alliance mission sets, then Imperial Sanctum.
-; Progress files match the name column, so an older "34 To Lion's Arch" resumes at Mayhem in the Market.
-Global Const $LEVELER_STEP_MAYHEM = 34
-Global Const $LEVELER_STEP_VIZUNAH = 35
-Global Const $LEVELER_STEP_ORACLE = 36
-Global Const $LEVELER_STEP_CLOSER = 37
-Global Const $LEVELER_STEP_NAHPUI = 38
-Global Const $LEVELER_STEP_TO_TAHNNAKAI = 39
-Global Const $LEVELER_STEP_TAHNNAKAI = 40
-Global Const $LEVELER_STEP_EMPEROR = 41
-Global Const $LEVELER_STEP_DAUGHTER = 42
-Global Const $LEVELER_STEP_ARBORSTONE = 43
-Global Const $LEVELER_STEP_CONVOCATION = 44
-Global Const $LEVELER_STEP_BOREAS = 45
-Global Const $LEVELER_STEP_CITY = 46
-Global Const $LEVELER_STEP_SEWERS = 47
-Global Const $LEVELER_STEP_SUNJIANG = 48
-Global Const $LEVELER_STEP_HELTZER = 49
-Global Const $LEVELER_STEP_BEFRIEND = 50
-Global Const $LEVELER_STEP_DEFENDERS = 51
-Global Const $LEVELER_STEP_ETERNAL = 52
-Global Const $LEVELER_STEP_WHIRLPOOL = 53
-Global Const $LEVELER_STEP_UNWAKING = 54
-Global Const $LEVELER_STEP_CAVALON = 55
-Global Const $LEVELER_STEP_BEFRIEND_LUXON = 56
-Global Const $LEVELER_STEP_STOLEN_EGGS = 57
-Global Const $LEVELER_STEP_GYALA = 58
-Global Const $LEVELER_STEP_PALACE_QUEST = 59
-Global Const $LEVELER_STEP_RAISU = 60
-Global Const $LEVELER_STEP_SANCTUM = 61
-Global Const $LEVELER_STEP_STORY_FIRST = 34
-Global Const $LEVELER_STEP_STORY_LAST = 61
-Global Const $LEVELER_STEP_TO_LA = 62
-Global Const $LEVELER_STEP_TO_KAMADAN = 63
-Global Const $LEVELER_STEP_TO_DOCKS = 64
-Global Const $LEVELER_STEP_UNLOCK_OLIAS = 65
-Global Const $LEVELER_STEP_UNLOCK_PROFS = 66
-Global Const $LEVELER_STEP_DONE = 67
-Global Const $LEVELER_STEP_COUNT = 68
+Global Const $LEVELER_STEP_TO_LA = 34
+Global Const $LEVELER_STEP_TO_KAMADAN = 35
+Global Const $LEVELER_STEP_TO_DOCKS = 36
+Global Const $LEVELER_STEP_UNLOCK_OLIAS = 37
+Global Const $LEVELER_STEP_UNLOCK_PROFS = 38
+Global Const $LEVELER_STEP_DONE = 39
+Global Const $LEVELER_STEP_COUNT = 40
 
 Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"Exit Monastery Overlook", _
@@ -113,34 +81,6 @@ Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"To Gunnar's Hold", _
 		"Unlock Kilroy Stonekin", _
 		"Farm Until Level 20", _
-		"Quest: Mayhem in the Market", _
-		"Vizunah Square", _
-		"Quest: Finding The Oracle", _
-		"Quest: Closer to the Stars", _
-		"Nahpui Quarter", _
-		"Quest: To Tahnnakai Temple", _
-		"Tahnnakai Temple", _
-		"Quest: A Meeting With the Emperor", _
-		"Quest: The Count's Daughter", _
-		"Arborstone", _
-		"Quest: The Convocation", _
-		"Boreas Seabed", _
-		"Quest: City Under Attack", _
-		"Quest: Battle in the Sewers", _
-		"Sunjiang District", _
-		"Quest: Journey to House zu Heltzer", _
-		"Quest: Befriending the Kurzicks", _
-		"Quest: The Defenders of the Forest", _
-		"The Eternal Grove", _
-		"Quest: Into the Whirlpool", _
-		"Unwaking Waters", _
-		"Quest: Journey to Cavalon", _
-		"Quest: Befriending the Luxons", _
-		"Quest: Stolen Eggs", _
-		"Gyala Hatchery", _
-		"Quest: Taking Back the Palace", _
-		"Raisu Palace", _
-		"Imperial Sanctum", _
 		"To Lion's Arch", _
 		"To Kamadan", _
 		"To Consulate Docks", _
@@ -176,34 +116,6 @@ Global Const $MAP_MARKETPLACE = 303 ; The Marketplace
 Global Const $MAP_BUKDEK = 240 ; Bukdek Byway
 Global Const $MAP_WAJJUN = 239 ; Wajjun Bazaar
 Global Const $MAP_KAINENG = 194 ; Kaineng Center
-Global Const $MAP_SENJI = 51 ; Senji's Corner
-Global Const $MAP_HELTZER = 77 ; House zu Heltzer
-Global Const $MAP_VASBURG = 130 ; Vasburg Armory
-Global Const $MAP_CAVALON = 193 ; Cavalon
-Global Const $MAP_MAISHANG = 199 ; Maishang Hills
-Global Const $MAP_NAHPUI = 216 ; Nahpui Quarter
-Global Const $MAP_TAHNNAKAI = 217 ; Tahnnakai Temple
-Global Const $MAP_ARBORSTONE = 218 ; Arborstone
-Global Const $MAP_BOREAS = 219 ; Boreas Seabed
-Global Const $MAP_SUNJIANG = 220 ; Sunjiang District
-Global Const $MAP_ETERNAL = 222 ; The Eternal Grove
-Global Const $MAP_GYALA = 224 ; Gyala Hatchery (outpost and mission)
-Global Const $MAP_RAISU = 225 ; Raisu Palace
-Global Const $MAP_SANCTUM = 226 ; Imperial Sanctum
-Global Const $MAP_ALTRUMM = 272 ; Altrumm Ruins
-Global Const $MAP_ZOS_SHIVROS = 273 ; Zos Shivros Channel
-Global Const $MAP_DRAGONS_THROAT = 274 ; Dragon's Throat
-Global Const $MAP_HARVEST = 277 ; Harvest Temple
-Global Const $MAP_LEVIATHAN = 279 ; Leviathan Pits
-Global Const $MAP_MAATU = 283 ; Maatu Keep
-Global Const $MAP_ZIN_KU = 284 ; Zin Ku Corridor
-Global Const $MAP_VIZUNAH_LOCAL = 291 ; Vizunah Square (Local Quarter)
-Global Const $MAP_VIZUNAH_FOREIGN = 292 ; Vizunah Square (Foreign Quarter)
-Global Const $MAP_UNWAKING_LUXON = 297 ; Unwaking Waters (Luxon)
-Global Const $MAP_UNWAKING_KURZICK = 298 ; Unwaking Waters (Kurzick)
-Global Const $MAP_RAISU_PAVILION = 301 ; Raisu Pavilion
-Global Const $MAP_UNWAKING_MISSION = 204 ; Unwaking Waters (mission)
-Global Const $MAP_VIZUNAH_MISSION = 215 ; Vizunah Square (mission)
 Global Const $MAP_TUNNELS = 692 ; Tunnels Below Cantha
 Global Const $MAP_BOREAL = 675 ; Boreal Station
 Global Const $MAP_ICE_CLIFF = 499 ; Ice Cliff Chasms
@@ -257,25 +169,6 @@ Global Const $QUEST_PUNCH_EXTRAVAGANZA = 856 ; Kilroy Stonekin's Punch-Out Extra
 Global Const $QUEST_CHAOS_KRYTA = 479 ; Chaos in Kryta
 Global Const $QUEST_SUNSPEARS_CANTHA = 724 ; Sunspears in Cantha
 Global Const $QUEST_OLIAS = 782 ; All for One and One for Justice
-; Native Factions primary quests. Dialogs use 0x800000 + quest id * 256 + button.
-Global Const $QUEST_MAYHEM = 376 ; Mayhem in the Market
-Global Const $QUEST_ORACLE = 356 ; Finding The Oracle
-Global Const $QUEST_CLOSER = 357 ; Closer to the Stars
-Global Const $QUEST_TO_TAHNNAKAI = 350 ; To Tahnnakai Temple
-Global Const $QUEST_EMPEROR = 379 ; A Meeting With the Emperor
-Global Const $QUEST_DAUGHTER = 380 ; The Count's Daughter
-Global Const $QUEST_CONVOCATION = 382 ; The Convocation
-Global Const $QUEST_CITY = 396 ; City Under Attack
-Global Const $QUEST_SEWERS = 397 ; Battle in the Sewers
-Global Const $QUEST_HELTZER = 352 ; Journey to House zu Heltzer
-Global Const $QUEST_BEFRIEND = 374 ; Befriending the Kurzicks
-Global Const $QUEST_DEFENDERS = 378 ; The Defenders of the Forest
-Global Const $QUEST_WHIRLPOOL = 351 ; Into the Whirlpool
-Global Const $QUEST_CAVALON = 353 ; Journey to Cavalon
-Global Const $QUEST_BEFRIEND_LUXON = 375 ; Befriending the Luxons
-Global Const $QUEST_STOLEN_EGGS = 381 ; Stolen Eggs
-Global Const $QUEST_PALACE = 384 ; Taking Back the Palace
-Global Const $FACTION_BEFRIEND = 10000 ; unspent faction for either Befriending quest
 
 #EndRegion Quests
 
