@@ -105,6 +105,8 @@ Func Leveler_ExecuteStep($a_i_Step)
 			$l_b_Ok = Leveler_Step_UnlockKilroy()
 		Case $LEVELER_STEP_FARM_20
 			$l_b_Ok = Leveler_Step_FarmUntil20()
+		Case $LEVELER_STEP_STORY_FIRST To $LEVELER_STEP_STORY_LAST
+			$l_b_Ok = Leveler_Step_FactionsStory($a_i_Step)
 		Case $LEVELER_STEP_TO_LA
 			$l_b_Ok = Leveler_Step_ToLionsArch()
 		Case $LEVELER_STEP_TO_KAMADAN
@@ -2272,10 +2274,45 @@ EndFunc
 #Region Eye Of The North
 ; Boreal Station through the Auspicious Beginnings farm.
 
+; I Feel the Earth Move needs level 10. Shing Jea usually gets there. If Kaineng
+; is reached short of 10, fight in Bukdek Byway until the quest can be taken.
+; Welcome to Cantha is for Tyrian and Elonian characters, so a Factions character
+; uses this Kaineng fallback instead.
+Func Leveler_EnsureLevel10()
+	If Leveler_PlayerLevel() >= 10 Then Return True
+	Out("[Step] Level " & Leveler_PlayerLevel() & " is short of 10. Fighting in Bukdek Byway for the rest.")
+	If Map_GetMapID() <> $MAP_BUKDEK Then
+		If Map_GetMapID() <> $MAP_KAINENG Or Not Map_GetInstanceInfo("IsOutpost") Then
+			If Not Leveler_Travel($MAP_KAINENG) Then Return False
+		EndIf
+		Leveler_PrepareForBattle()
+		If Not Leveler_MoveAndExit(3243, -4911, $MAP_BUKDEK, True) Then Return False
+	Else
+		Leveler_PrepareForBattle()
+	EndIf
+	Local $l_h_Limit = TimerInit()
+	Local $l_af_Farm[2][2] = [[-5803.48, 18951.70], [-10103.00, 16493.00]]
+	Local $l_i_Leg = 0
+	While Leveler_PlayerLevel() < 10 And TimerDiff($l_h_Limit) < 25 * 60000
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $MAP_BUKDEK Then Return False
+		Leveler_MoveTo($l_af_Farm[$l_i_Leg][0], $l_af_Farm[$l_i_Leg][1], True)
+		$l_i_Leg = 1 - $l_i_Leg
+	WEnd
+	If Leveler_PlayerLevel() < 10 Then
+		Out("[Step] Still level " & Leveler_PlayerLevel() & " after the Bukdek Byway fallback.")
+		Return False
+	EndIf
+	Out("[Step] Level " & Leveler_PlayerLevel() & ". Eye of the North can be unlocked.")
+	If Not Leveler_Travel($MAP_KAINENG) Then Return False
+	Return True
+EndFunc
+
 ; Take I Feel the Earth Move and walk the Tunnels to Boreal Station.
 Func Leveler_Step_ToBorealStation()
 	$g_s_CurrentHeader = "To Boreal Station"
 	Out("=== " & $g_s_CurrentHeader & " ===")
+	If Not Leveler_EnsureLevel10() Then Return False
 	If Not Leveler_HasMoxUnlocked() Then
 		Out("[Step] Mox is not unlocked. Finish Unlock Mox before Boreal.")
 		Return False
