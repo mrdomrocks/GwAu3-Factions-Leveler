@@ -454,9 +454,11 @@ Func Leveler_InterruptSkillsUnlocked()
 	Return True
 EndFunc
 
-; True when Kaineng interrupt skills (and Backfire, if Mesmer) are learnt.
+; Py4GW Complete Skills Training buys Leech Signet, and Backfire for a Mesmer.
 Func Leveler_Skills2Unlocked()
-	Return Leveler_InterruptSkillsUnlocked()
+	If Not World_IsSkillLearnt($SKILL_LEECH_SIGNET) Then Return False
+	If Leveler_IsMesmer() And Not World_IsSkillLearnt($SKILL_BACKFIRE) Then Return False
+	Return True
 EndFunc
 
 ; True when Tengu / Threat / Journey / Road is in progress.
@@ -542,7 +544,8 @@ Func Leveler_IsPastCureMap($a_i_Map = -1)
 	Switch $a_i_Map
 		Case $MAP_BOREAL, $MAP_TUNNELS, $MAP_ICE_CLIFF, $MAP_EOTN, $MAP_HOM, $MAP_AB, $MAP_NORRHART, _
 				$MAP_GUNNAR, $MAP_KILROY, $MAP_FRONIS, $MAP_LIONS_ARCH, $MAP_LIONS_GATE, $MAP_BEJUNKAN, _
-				$MAP_KAMADAN, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN
+				$MAP_KAMADAN, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN, _
+				$MAP_LONGEYE, $MAP_BJORA, $MAP_JAGA
 			Return True
 	EndSwitch
 	Return False
@@ -584,8 +587,6 @@ Func Leveler_PinSearchForACure($a_i_IncomingStep)
 		For $l_i_Before = 0 To $LEVELER_STEP_CURE
 			$g_ab_StepDone[$l_i_Before] = True
 		Next
-		Leveler_MarkQuestDone($QUEST_UNWELCOME, True)
-		Leveler_MarkQuestDone($QUEST_MASTERS_BURDEN, True)
 		Return
 	EndIf
 	If Not Leveler_IsAtSearchCure($a_i_IncomingStep) Then Return
@@ -594,8 +595,6 @@ Func Leveler_PinSearchForACure($a_i_IncomingStep)
 		$g_ab_StepDone[$l_i_Before] = True
 	Next
 	$g_ab_StepDone[$LEVELER_STEP_CURE] = False
-	Leveler_MarkQuestDone($QUEST_UNWELCOME, True)
-	Leveler_MarkQuestDone($QUEST_MASTERS_BURDEN, True)
 	Out("Staying on The Search For A Cure. Earlier steps stay closed.")
 EndFunc
 
@@ -659,8 +658,8 @@ Func Leveler_StatusCheck()
 	$g_ab_StepDone[$LEVELER_STEP_ARMOR] = Leveler_ArmorSetEquipped(Leveler_GetMonasteryPieces()) Or $l_b_PastMonArmor
 	$g_ab_StepDone[$LEVELER_STEP_DESTROY] = (Not Leveler_HasStarterArmor() And (Leveler_HasMonasteryArmor() Or $l_b_SeitungArmor)) Or $l_b_PastMonArmor
 	$g_ab_StepDone[$LEVELER_STEP_BAGS] = Leveler_HasExtendedBags()
-	$g_ab_StepDone[$LEVELER_STEP_SKILLS] = Leveler_ZhaoDiSkillsUnlocked() Or Leveler_QuestProgress($QUEST_LOST_TREASURE) Or Leveler_HasLaterQuest()
 	$g_ab_StepDone[$LEVELER_STEP_TO_CHO] = $l_b_RanMusu Or $l_b_Seitung Or ($l_b_Cho And Not Leveler_HasIncompleteQuest($QUEST_FORMAL_INTRO) And Leveler_FormalIntroductionTurnedIn())
+	$g_ab_StepDone[$LEVELER_STEP_SKILLS] = Leveler_ZhaoDiSkillsUnlocked() Or Leveler_QuestProgress($QUEST_LOST_TREASURE) Or Leveler_HasLaterQuest()
 	$g_ab_StepDone[$LEVELER_STEP_CHO_MISSION] = $l_b_RanMusu Or $l_b_Seitung Or $l_b_TsumeiPath
 
 	$g_ab_StepDone[$LEVELER_STEP_ATTR_1] = Leveler_LostTreasureAlreadyDone()
@@ -691,15 +690,15 @@ Func Leveler_StatusCheck()
 		$g_ab_StepDone[$LEVELER_STEP_DESTROY_MON] = (Not Leveler_HasMonasteryArmor()) And ($l_b_SeitungArmor Or $l_b_ZenOp Or $l_b_ToZenPath)
 	EndIf
 	$g_ab_StepDone[$LEVELER_STEP_TO_ZEN] = $l_b_ZenOp Or $l_b_ToZenPath
+	; A character already past Zen does not go back to Shing Jea for the second trainer visit.
+	$g_ab_StepDone[$LEVELER_STEP_SKILLS2] = Leveler_Skills2Unlocked() Or $l_b_Marketplace Or $l_b_Kaineng Or $l_b_Eotn
 	$g_ab_StepDone[$LEVELER_STEP_ZEN_MISSION] = $l_b_Marketplace Or ($l_b_ZenOp And $l_i_Map = $MAP_SEITUNG And Map_GetInstanceInfo("IsOutpost") And Not $l_b_ToZenPath)
 	$g_ab_StepDone[$LEVELER_STEP_TO_MARKET] = (Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_b_Kaineng Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN) And $l_i_Map <> $MAP_KAINENG_DOCKS
-	$g_ab_StepDone[$LEVELER_STEP_BURDEN] = Leveler_MastersBurdenDone()
 	$g_ab_StepDone[$LEVELER_STEP_TO_KC] = $l_b_Kaineng
-	; Michiko in Kaineng Center. Zhao Di Leech Signet (61) must not skip this.
-	$g_ab_StepDone[$LEVELER_STEP_SKILLS2] = Leveler_Skills2Unlocked()
 	$g_ab_StepDone[$LEVELER_STEP_MAX_ARMOR] = Leveler_ArmorSetEquipped(Leveler_GetMaxArmorPieces())
 	$g_ab_StepDone[$LEVELER_STEP_DESTROY_SEITUNG] = $g_ab_StepDone[$LEVELER_STEP_MAX_ARMOR] And Not $l_b_SeitungArmor
 	$g_ab_StepDone[$LEVELER_STEP_CURE] = Leveler_CureStepComplete()
+	$g_ab_StepDone[$LEVELER_STEP_BURDEN] = Leveler_MastersBurdenDone()
 	; Mox: in the party, AddHero works, or this character already reached EotN.
 	$g_ab_StepDone[$LEVELER_STEP_UNLOCK_MOX] = Leveler_HasMoxUnlocked()
 	$g_ab_StepDone[$LEVELER_STEP_TO_BOREAL] = Leveler_HasMoxUnlocked() And (Map_IsMapUnlocked($MAP_BOREAL) Or $l_i_Map = $MAP_BOREAL Or $l_i_Map = $MAP_ICE_CLIFF Or $l_b_Eotn) And $l_i_Map <> $MAP_TUNNELS
@@ -713,6 +712,7 @@ Func Leveler_StatusCheck()
 	EndIf
 	If Leveler_ReachedGunnarsHold() Then
 		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = True
+		$g_ab_StepDone[$LEVELER_STEP_FARM_20] = True
 		$g_ab_StepDone[$LEVELER_STEP_ATTR_2] = True
 		$g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = True
 	ElseIf Leveler_HomHeroesTalked() Then
@@ -722,10 +722,10 @@ Func Leveler_StatusCheck()
 		$g_ab_StepDone[$LEVELER_STEP_TO_EOTN] = True
 		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = True
 	EndIf
+	$g_ab_StepDone[$LEVELER_STEP_FARM_20] = $g_ab_StepDone[$LEVELER_STEP_FARM_20] Or $l_i_Level >= 20
 	If Not $g_ab_StepDone[$LEVELER_STEP_ATTR_2] Then $g_ab_StepDone[$LEVELER_STEP_ATTR_2] = Leveler_UnwelcomeGuestDone()
 	If Not $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] Then $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = Leveler_HasNornbearTracking() And Map_IsMapUnlocked($MAP_GUNNAR) And $l_i_Map <> $MAP_ICE_CLIFF And $l_i_Map <> $MAP_NORRHART And $l_i_Map <> $MAP_EOTN And $l_i_Map <> $MAP_HOM
 	$g_ab_StepDone[$LEVELER_STEP_KILROY] = Leveler_PunchClownDone()
-	$g_ab_StepDone[$LEVELER_STEP_FARM_20] = $l_i_Level >= 20
 	$g_ab_StepDone[$LEVELER_STEP_TO_LA] = $l_b_Lions And $l_i_Map <> $MAP_BEJUNKAN
 	$g_ab_StepDone[$LEVELER_STEP_TO_KAMADAN] = $l_b_Kamadan
 	$g_ab_StepDone[$LEVELER_STEP_TO_DOCKS] = $l_b_Docks
@@ -745,7 +745,17 @@ Func Leveler_StatusCheck()
 	Else
 		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = True
 	EndIf
-	$g_ab_StepDone[$LEVELER_STEP_DONE] = $g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS]
+	Local $l_b_Longeye = Map_IsMapUnlocked($MAP_LONGEYE) Or $l_i_Map = $MAP_LONGEYE
+	Local $l_b_Jaga = Map_IsMapUnlocked($MAP_JAGA) Or $l_i_Map = $MAP_JAGA
+	$g_ab_StepDone[$LEVELER_STEP_UNLOCK_MERCS] = $l_b_Longeye Or $l_b_Jaga
+	If Leveler_NeedsVaettirPath() Then
+		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = $l_b_Longeye And $l_i_Map <> $MAP_NORRHART And $l_i_Map <> $MAP_BJORA
+		$g_ab_StepDone[$LEVELER_STEP_VAETTIR] = $l_b_Jaga
+	Else
+		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = True
+		$g_ab_StepDone[$LEVELER_STEP_VAETTIR] = True
+	EndIf
+	$g_ab_StepDone[$LEVELER_STEP_DONE] = $g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] And $g_ab_StepDone[$LEVELER_STEP_UNLOCK_MERCS] And $g_ab_StepDone[$LEVELER_STEP_VAETTIR]
 
 	; No fill-forward. Account skills, storage pointers, and courtyard unlocks
 	; must not mark the tutorial quests complete on a fresh character.
@@ -821,6 +831,31 @@ Func Leveler_ProgressLineCurrent($a_s_Line)
 	Return $l_i_Step
 EndFunc
 
+; False when the log was written for an earlier step order.
+Func Leveler_ProgressMatchesRoute($a_s_Name)
+	If $a_s_Name = "" Then Return False
+	Local $l_s_Path = Leveler_ProgressFile($a_s_Name)
+	If Not FileExists($l_s_Path) Then Return False
+	Local $l_h_File = FileOpen($l_s_Path, 256)
+	If $l_h_File = -1 Then Return False
+	Local $l_b_Route = False
+	While True
+		Local $l_s_Line = FileReadLine($l_h_File)
+		If @error Then ExitLoop
+		$l_s_Line = StringStripWS($l_s_Line, 3)
+		If $l_s_Line = "# Route: " & $LEVELER_ROUTE_ID Then $l_b_Route = True
+		Local $l_i_Step = Leveler_ProgressLineStep($l_s_Line)
+		If $l_i_Step < 0 Then ContinueLoop
+		Local $l_as_Part = StringSplit($l_s_Line, @TAB)
+		If $l_as_Part[0] >= 2 And $l_as_Part[2] <> $g_as_StepNames[$l_i_Step] Then
+			FileClose($l_h_File)
+			Return False
+		EndIf
+	WEnd
+	FileClose($l_h_File)
+	Return $l_b_Route
+EndFunc
+
 ; Load stamps for steps already in the file. Returns the last completed step index, or -1.
 ; $a_i_Current is the step that was running, or -1 when the file has no current-step line.
 Func Leveler_ReadProgress($a_s_Name, ByRef $a_as_Stamp, ByRef $a_i_Current)
@@ -887,6 +922,7 @@ Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone, $a_b_FromCheck = Fal
 		Return False
 	EndIf
 	FileWriteLine($l_h_File, "# Factions leveler progress")
+	FileWriteLine($l_h_File, "# Route: " & $LEVELER_ROUTE_ID)
 	FileWriteLine($l_h_File, "# Character: " & $a_s_Name)
 	FileWriteLine($l_h_File, "# Each numbered line is a step this script completed.")
 	FileWriteLine($l_h_File, "# Current step is the step that was running. A restart continues there.")
@@ -987,7 +1023,16 @@ Func Leveler_ResumeFromProgress()
 	Local $l_b_HaveFile = $l_s_Name <> "" And FileExists(Leveler_ProgressFile($l_s_Name))
 	Local $l_i_Last = -1
 	Local $l_i_Next = 0
-	If $l_b_HaveFile Then
+	If $l_b_HaveFile And Not Leveler_ProgressMatchesRoute($l_s_Name) Then
+		Out("The progress log uses an earlier step order. Checking the character against the Py4GW route.")
+		$l_i_Next = Leveler_StatusCheck()
+		If $l_i_Next < 0 Then $l_i_Next = 0
+		If $l_i_Next > 0 Then
+			If Leveler_WriteProgressThrough($l_s_Name, $l_i_Next - 1, True) Then
+				$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+			EndIf
+		EndIf
+	ElseIf $l_b_HaveFile Then
 		$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
 		$l_i_Next = $l_i_Last + 1
 		If $l_i_Next < 0 Then $l_i_Next = 0

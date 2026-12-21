@@ -1,7 +1,7 @@
 ; GUI, Start / Pause, and the main bot loop for the Factions character leveler.
 ; AutoIt conversion of the Py4GW Factions Character Leveler by Apo and Wick (Divinus).
-; The run reaches Kaineng, unlocks Eye of the North, and picks up heroes including Olias.
-; It does not complete the Factions campaign.
+; The run follows the Py4GW Factions Character Leveler route.
+; Minister Cho's Estate and Zen Daijun use the ZaishenRunner mission routes.
 ; Do not use #RequireAdmin. AutoIt always exits to relaunch elevated, and under Wine
 ; that relaunch never shows a window. Native Windows still needs an admin token to
 ; read gw.exe, so Leveler_EnsureAdmin() relaunches only when this is not Wine.
@@ -151,11 +151,12 @@ While 1
 	If $g_b_BotCoreInitialized And $g_b_BotRunning And Not $g_b_LevelerPaused Then
 		If $g_b_NeedProgressResume Then
 			; A first-time map setup takes minutes. In town it is done now, not later inside a mission.
-			If Leveler_IsOutpost() Then Leveler_EnsurePathfinder()
+			; Download and set up the Pathfinder maps before the first walk when they are missing.
+			Leveler_EnsurePathfinder()
 			Leveler_ResumeFromProgress()
 			$g_b_NeedProgressResume = False
 		ElseIf $g_i_Step >= $LEVELER_STEP_DONE Then
-			Out("Remaining secondary professions unlocked. Leveler is done.")
+			Out("Py4GW route complete. Leveler is done.")
 			$g_b_BotRunning = False
 			GUICtrlSetData($g_h_StartButton, "Start")
 			GUICtrlSetState($g_h_PauseButton, $GUI_DISABLE)

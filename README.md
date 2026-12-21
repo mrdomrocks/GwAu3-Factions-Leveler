@@ -1,8 +1,8 @@
 # GwAu3 Factions Leveler
 
-AutoIt3 conversion of the Py4GW **Factions Character Leveler**. The original widget was developed by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). This script levels a Factions character as far as Kaineng, takes I Feel the Earth Move Under Cantha's Feet, unlocks Eye of the North, and picks up the heroes that route needs, including Olias. It does not complete the Factions campaign.
+AutoIt3 conversion of the Py4GW **Factions Character Leveler**. The original widget was developed by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). This script follows the Py4GW Factions Character Leveler route through Eye of the North, level 20, Olias, mercenary heroes, and the Vaettir NPC unlock. It does not complete the Factions campaign.
 
-Quest coordinates, dialog ids, and step order follow `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py`.
+Step order follows `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py`. Minister Cho's Estate and Zen Daijun use the mission routes from ZaishenRunner.
 
 The main script is `Factions_Character_Leveler.au3`. It includes `../../API/_GwAu3.au3` and the Pathfinder plugin.
 
@@ -17,7 +17,7 @@ The main script is `Factions_Character_Leveler.au3`. It includes `../../API/_GwA
 1. Launch Guild Wars and log the Factions character in.
 2. Run `Factions_Character_Leveler.au3` with AutoIt3 x86.
    On Windows the script asks for administrator rights so it can read the client. On Linux under Wine it stays in the current process; launch it inside the same Wine prefix as Guild Wars.
-   The first walk loads `API\Plugins\Pathfinder\GWPathfinder.dll`. GWPathfinder v1.1.0 (GwAu3 from 2026-11-09) only loads map files named `<id>_<Name>_<Explorable|Outpost>.json`, so the leveler unpacks `maps.rar` into `maps\` next to the DLL, renames the files per `API\Plugins\Pathfinder\maps-rename.txt`, and deletes `maps.rar`. This runs once, takes about 14 GB, and downloads `maps.rar` first if it is missing. Windows uses tar, 7-Zip, or WinRAR. Wine uses the host's `bsdtar` or `unar`. v1.0.0 reads `maps.rar` as it is.
+   Start loads `API\Plugins\Pathfinder\GWPathfinder.dll`. If the Pathfinder maps are missing, the leveler downloads `maps.rar` into that plugin folder. GWPathfinder v1.1.0 only loads map files named `<id>_<Name>_<Explorable|Outpost>.json`, so the archive is unpacked into `maps\`, renamed per `API\Plugins\Pathfinder\maps-rename.txt`, and then deleted. The newest maps release with a `maps.rar` is used. Release 2.0.3 has none, so the download falls back to 2.0.1. The download is about 1.7 GB and the unpacked maps take about 14 GB. Windows uses tar, 7-Zip, or WinRAR. Wine uses the host's `bsdtar` or `unar`. v1.0.0 reads `maps.rar` as it is.
 3. Pick the character, click Start. The script binds the Guild Wars or Guild Wars Reforged window so key presses reach the client. Refresh reloads the logged-in character list.
 
 Completed steps are written to `Progress\<Character Name>.txt` next to the script, one line per step. The same file stores `# Current step: N` for the step that is running. If the script stops during step 5, that step stays current and the steps before it stay completed, so the next start continues at step 5. Click a row in the Progress list to set a different resume point. That records every step before the one you picked as completed.
@@ -32,9 +32,11 @@ A character with no progress file is checked from the quest log, map, and gear. 
 
 ## Scope
 
-1. Shing Jea start: secondary, Xunlai, weapon, monastery armor, bags, skills.
-2. Island story: Minister Cho, Lost Treasure, Tengu quests, Seitung armor, Zen Daijun.
-3. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox. If the character is still short of level 10, fight in Bukdek Byway until level 10. Welcome to Cantha is for Tyrian and Elonian characters.
-4. At level 10, take I Feel the Earth Move Under Cantha's Feet in Kaineng Center and unlock Eye of the North. Pick up Gwen, Ogden, and Vekk.
-5. Gunnar's Hold and Kilroy Stonekin's Punch-Out Extravaganza until level 20, then Lion's Arch, Kamadan, Consulate Docks, and Olias. Remaining secondaries stay optional.
-6. Mainland Factions missions after Kaineng are left undone.
+1. Shing Jea start: secondary, Xunlai, weapon, monastery armor, starter armor, bags.
+2. Minister Cho's Estate, then the Shing Jea skill trainer, then the Zaishen Minister Cho mission.
+3. Island story: Lost Treasure, Tengu quests, Seitung armor, Zen Daijun, the second trainer visit, then the Zaishen Zen Daijun mission.
+4. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox.
+5. Eye of the North pool and heroes, then Auspicious Beginnings until level 20.
+6. An Unwelcome Guest, Gunnar's Hold, Kilroy Stonekin, Lion's Arch, Kamadan, Consulate Docks, and Olias.
+7. Remaining secondaries stay optional. Mercenary heroes are unlocked at the Great Temple. Assassin and Mesmer characters also unlock Longeye's Edge and the Vaettir NPC.
+8. Mainland Factions missions after Kaineng are left undone.

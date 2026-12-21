@@ -650,7 +650,7 @@ EndFunc
 ; Destination outpost for the step. Prefer an unlocked town over walking there.
 Func Leveler_StepOutpost($a_i_Step)
 	Switch $a_i_Step
-		Case $LEVELER_STEP_PARTY, $LEVELER_STEP_SECONDARY, $LEVELER_STEP_XUNLAI, $LEVELER_STEP_WEAPON, $LEVELER_STEP_ARMOR, $LEVELER_STEP_DESTROY, $LEVELER_STEP_BAGS, $LEVELER_STEP_SKILLS, $LEVELER_STEP_THREAT, $LEVELER_STEP_ROAD
+		Case $LEVELER_STEP_PARTY, $LEVELER_STEP_SECONDARY, $LEVELER_STEP_XUNLAI, $LEVELER_STEP_WEAPON, $LEVELER_STEP_ARMOR, $LEVELER_STEP_DESTROY, $LEVELER_STEP_BAGS, $LEVELER_STEP_SKILLS, $LEVELER_STEP_SKILLS2, $LEVELER_STEP_THREAT, $LEVELER_STEP_ROAD
 			Return $MAP_SHING_JEA
 		Case $LEVELER_STEP_TO_CHO, $LEVELER_STEP_CHO_MISSION
 			If Map_IsMapUnlocked($MAP_CHO_OUTPOST) Then Return $MAP_CHO_OUTPOST
@@ -658,10 +658,7 @@ Func Leveler_StepOutpost($a_i_Step)
 			Return $MAP_CHO_OUTPOST
 		Case $LEVELER_STEP_ATTR_1, $LEVELER_STEP_TENGU
 			Return $MAP_RAN_MUSU
-		Case $LEVELER_STEP_SEITUNG, $LEVELER_STEP_DESTROY_MON
-			Return $MAP_SEITUNG
-		Case $LEVELER_STEP_ATTR_2
-			If Leveler_ReachedGunnarsHold() Or Map_IsMapUnlocked($MAP_GUNNAR) Then Return $MAP_GUNNAR
+		Case $LEVELER_STEP_SEITUNG, $LEVELER_STEP_DESTROY_MON, $LEVELER_STEP_ATTR_2
 			Return $MAP_SEITUNG
 		Case $LEVELER_STEP_TO_ZEN
 			If Map_IsMapUnlocked($MAP_ZEN_OP) Then Return $MAP_ZEN_OP
@@ -680,14 +677,14 @@ Func Leveler_StepOutpost($a_i_Step)
 		Case $LEVELER_STEP_TO_KC
 			If Map_IsMapUnlocked($MAP_KAINENG) Then Return $MAP_KAINENG
 			Return $MAP_MARKETPLACE
-		Case $LEVELER_STEP_SKILLS2, $LEVELER_STEP_MAX_ARMOR, $LEVELER_STEP_DESTROY_SEITUNG, $LEVELER_STEP_CURE, $LEVELER_STEP_UNLOCK_MOX, $LEVELER_STEP_TO_BOREAL
+		Case $LEVELER_STEP_MAX_ARMOR, $LEVELER_STEP_DESTROY_SEITUNG, $LEVELER_STEP_CURE, $LEVELER_STEP_UNLOCK_MOX, $LEVELER_STEP_TO_BOREAL
 			Return $MAP_KAINENG
 		Case $LEVELER_STEP_TO_EOTN
 			If Map_IsMapUnlocked($MAP_EOTN) Then Return $MAP_EOTN
 			Return $MAP_BOREAL
-		Case $LEVELER_STEP_EOTN_POOL, $LEVELER_STEP_TO_GUNNAR
+		Case $LEVELER_STEP_EOTN_POOL, $LEVELER_STEP_FARM_20, $LEVELER_STEP_TO_GUNNAR
 			Return $MAP_EOTN
-		Case $LEVELER_STEP_KILROY, $LEVELER_STEP_FARM_20
+		Case $LEVELER_STEP_KILROY
 			Return $MAP_GUNNAR
 		Case $LEVELER_STEP_TO_LA
 			If Map_IsMapUnlocked($MAP_LIONS_ARCH) Then Return $MAP_LIONS_ARCH
@@ -702,8 +699,15 @@ Func Leveler_StepOutpost($a_i_Step)
 			If Leveler_OliasReadyToTurnIn() Then Return $MAP_KAMADAN
 			If Leveler_HasQuest($QUEST_OLIAS) Then Return $MAP_LIONS_ARCH
 			Return $MAP_DOCKS
-		Case $LEVELER_STEP_UNLOCK_PROFS
+		Case $LEVELER_STEP_UNLOCK_PROFS, $LEVELER_STEP_UNLOCK_MERCS
 			Return $MAP_GTOB
+		Case $LEVELER_STEP_TO_LONGEYE
+			If Map_IsMapUnlocked($MAP_LONGEYE) Then Return $MAP_LONGEYE
+			Return $MAP_GUNNAR
+		Case $LEVELER_STEP_VAETTIR
+			If Map_GetMapID() = $MAP_JAGA Or Map_GetMapID() = $MAP_BJORA Then Return 0
+			If Map_IsMapUnlocked($MAP_LONGEYE) Then Return $MAP_LONGEYE
+			Return $MAP_GUNNAR
 	EndSwitch
 	Return 0
 EndFunc
@@ -765,7 +769,11 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 		Case $LEVELER_STEP_KILROY
 			Return $a_i_Map = $MAP_KILROY
 		Case $LEVELER_STEP_FARM_20
-			Return $a_i_Map = $MAP_GUNNAR Or $a_i_Map = $MAP_FRONIS
+			Return $a_i_Map = $MAP_HOM Or $a_i_Map = $MAP_AB Or $a_i_Map = $MAP_EOTN
+		Case $LEVELER_STEP_TO_LONGEYE
+			Return $a_i_Map = $MAP_NORRHART Or $a_i_Map = $MAP_BJORA Or $a_i_Map = $MAP_LONGEYE
+		Case $LEVELER_STEP_VAETTIR
+			Return $a_i_Map = $MAP_BJORA Or $a_i_Map = $MAP_JAGA Or $a_i_Map = $MAP_LONGEYE
 		Case $LEVELER_STEP_TO_LA
 			If Map_IsMapUnlocked($MAP_LIONS_ARCH) Then Return $a_i_Map = $MAP_LIONS_ARCH
 			Return $a_i_Map = $MAP_BEJUNKAN Or $a_i_Map = $MAP_LIONS_GATE
@@ -1633,6 +1641,41 @@ Func Leveler_HasKeiranBow()
 	If Item_FindItemByModelID($MODEL_KEIRAN_BOW) <> 0 Then Return True
 	If Item_GetInventoryInfo("WeaponSet0WeaponModelID") = $MODEL_KEIRAN_BOW Then Return True
 	If Item_GetInventoryInfo("WeaponSet1WeaponModelID") = $MODEL_KEIRAN_BOW Then Return True
+	Return False
+EndFunc
+
+Func Leveler_EquipKeiranBow()
+	If Not Leveler_HasKeiranBow() Then
+		Out("[Farm] Getting Keiran's Bow from Gwen")
+		If Not Leveler_MoveAndDialog(-6583.00, 6672.00, $DIALOG_KEIRAN_BOW, False) Then Return False
+		Sleep(800)
+	EndIf
+	Local $l_i_Bow = Item_FindItemByModelID($MODEL_KEIRAN_BOW)
+	If $l_i_Bow <> 0 Then Item_EquipItem($l_i_Bow)
+	Sleep(400)
+	Return True
+EndFunc
+
+; Enter Auspicious Beginnings. Py4GW sends the first dialog button plus 0xE.
+Func Leveler_EnterAbQuest()
+	Local $l_i_Attempt
+	For $l_i_Attempt = 1 To 4
+		If Map_GetMapID() = $MAP_AB Then Return True
+		If Not Leveler_InteractNpcAt(-6662.00, 6584.00, False) Then
+			Sleep(400)
+			ContinueLoop
+		EndIf
+		Sleep(700)
+		Local $l_ai_Dialogs[8] = [0x98, 0x8F, 0x97, 0x99, 0x9A, 0x8E, 0x90, 0x81]
+		Local $d
+		For $d = 0 To UBound($l_ai_Dialogs) - 1
+			Ui_Dialog($l_ai_Dialogs[$d])
+			Sleep(600)
+			If Map_GetMapID() <> $MAP_HOM Then ExitLoop
+		Next
+		If Map_WaitMapLoading($MAP_AB, -1, 15000) Then Return True
+	Next
+	Out("[Farm] Failed to enter Auspicious Beginnings")
 	Return False
 EndFunc
 
