@@ -986,13 +986,24 @@ Func Leveler_ChoEscortDead()
 	Return True
 EndFunc
 
+; True once mission objective 408 is on the mission log. ZaishenRunner treats that
+; as the talk with Minister Cho having started the Diseased Minister fight.
+Func Leveler_ChoMinisterObjUp()
+	Local $l_i_Count = Mission_GetObjectiveCount()
+	For $i = 0 To $l_i_Count - 1
+		If Mission_GetObjectiveInfo($i, "ObjectiveID") = $CHO_OBJ_MINISTER Then Return True
+	Next
+	Return False
+EndFunc
+
 ; Talk to Minister Cho (up to 4 tries), skip the cinematic, then kill the Diseased Minister.
-; His death ends the mission. True once the mission instance is left.
+; The talk has started once the cinematic plays, the Diseased Minister is alive, or objective 408 is up.
+; His death ends the mission. True once he has died or the mission instance is left.
 Func Leveler_ChoKillMinister()
 	Local $l_i_Map = Map_GetMapID()
 	For $l_i_Try = 1 To 4
 		If Map_GetMapID() <> $l_i_Map Then Return True
-		If Leveler_GetAgentByModel($MODEL_DISEASED_MINISTER) <> 0 Or Leveler_InCinematic() Then ExitLoop
+		If Leveler_ChoMinisterObjUp() Or Leveler_GetAgentByModel($MODEL_DISEASED_MINISTER) <> 0 Or Leveler_InCinematic() Then ExitLoop
 		If Not Leveler_FightWhileInDanger() Then Return False
 		Out("[Step] Talking to Minister Cho" & ($l_i_Try > 1 ? " (try " & $l_i_Try & " of 4)" : ""))
 		Local $l_i_Npc = Leveler_ResolveTalkNpc($CHO_MINISTER_X, $CHO_MINISTER_Y, $MODEL_MINISTER_CHO)
@@ -1008,7 +1019,7 @@ Func Leveler_ChoKillMinister()
 		Local $l_h_Talk = TimerInit()
 		While TimerDiff($l_h_Talk) < 10000
 			If Map_GetMapID() <> $l_i_Map Or Leveler_InCinematic() Then ExitLoop 2
-			If Leveler_GetAgentByModel($MODEL_DISEASED_MINISTER) <> 0 Then ExitLoop 2
+			If Leveler_ChoMinisterObjUp() Or Leveler_GetAgentByModel($MODEL_DISEASED_MINISTER) <> 0 Then ExitLoop 2
 			Sleep(250)
 		WEnd
 	Next
@@ -1016,6 +1027,7 @@ Func Leveler_ChoKillMinister()
 
 	Out("[Step] Killing the Diseased Minister")
 	Local $l_h_Kill = TimerInit()
+	Local $l_b_Seen = False
 	While TimerDiff($l_h_Kill) < 300000
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Or Not Leveler_InFightInstance() Then Return True
@@ -1032,7 +1044,11 @@ Func Leveler_ChoKillMinister()
 		EndIf
 		Local $l_i_Boss = Leveler_GetAgentByModel($MODEL_DISEASED_MINISTER)
 		If $l_i_Boss <> 0 Then
+			$l_b_Seen = True
 			Map_Move(Agent_GetAgentInfo($l_i_Boss, "X"), Agent_GetAgentInfo($l_i_Boss, "Y"), 0)
+		ElseIf $l_b_Seen Then
+			Out("[Step] The Diseased Minister is dead")
+			Return True
 		ElseIf Agent_GetDistanceToXY($CHO_MINISTER_X, $CHO_MINISTER_Y) > 400 Then
 			Map_Move($CHO_MINISTER_X, $CHO_MINISTER_Y, 0)
 		EndIf
