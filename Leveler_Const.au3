@@ -3,7 +3,8 @@
 ; Step indices, maps, quests, dialogs, models, and runtime state for the Factions leveler.
 
 #Region Steps
-; GUI / dispatcher order from Monastery Overlook through remaining secondaries.
+; GUI / dispatcher order follows Py4GW create_bot_routine.
+; Cho and Zen missions use the ZaishenRunner mission routes.
 Global Const $LEVELER_STEP_OVERLOOK = 0
 Global Const $LEVELER_STEP_PARTY = 1
 Global Const $LEVELER_STEP_SECONDARY = 2
@@ -12,39 +13,43 @@ Global Const $LEVELER_STEP_WEAPON = 4
 Global Const $LEVELER_STEP_ARMOR = 5
 Global Const $LEVELER_STEP_DESTROY = 6
 Global Const $LEVELER_STEP_BAGS = 7
-Global Const $LEVELER_STEP_SKILLS = 8
-Global Const $LEVELER_STEP_TO_CHO = 9
+Global Const $LEVELER_STEP_TO_CHO = 8
+Global Const $LEVELER_STEP_SKILLS = 9
 Global Const $LEVELER_STEP_CHO_MISSION = 10
-Global Const $LEVELER_STEP_ATTR_1 = 11 ; Lost Treasure (historical ATTR name kept for step index stability)
+Global Const $LEVELER_STEP_ATTR_1 = 11 ; Lost Treasure
 Global Const $LEVELER_STEP_TENGU = 12
 Global Const $LEVELER_STEP_THREAT = 13
 Global Const $LEVELER_STEP_ROAD = 14
 Global Const $LEVELER_STEP_SEITUNG = 15
 Global Const $LEVELER_STEP_DESTROY_MON = 16
 Global Const $LEVELER_STEP_TO_ZEN = 17
-Global Const $LEVELER_STEP_ZEN_MISSION = 18
-Global Const $LEVELER_STEP_ATTR_2 = 19 ; An Unwelcome Guest, Seitung Harbor / Zen Daijun
+Global Const $LEVELER_STEP_SKILLS2 = 18
+Global Const $LEVELER_STEP_ZEN_MISSION = 19
 Global Const $LEVELER_STEP_TO_MARKET = 20
-Global Const $LEVELER_STEP_BURDEN = 21
-Global Const $LEVELER_STEP_TO_KC = 22
-Global Const $LEVELER_STEP_SKILLS2 = 23
-Global Const $LEVELER_STEP_MAX_ARMOR = 24
-Global Const $LEVELER_STEP_DESTROY_SEITUNG = 25
-Global Const $LEVELER_STEP_CURE = 26
-Global Const $LEVELER_STEP_UNLOCK_MOX = 27
-Global Const $LEVELER_STEP_TO_BOREAL = 28
-Global Const $LEVELER_STEP_TO_EOTN = 29
-Global Const $LEVELER_STEP_EOTN_POOL = 30
-Global Const $LEVELER_STEP_TO_GUNNAR = 31
-Global Const $LEVELER_STEP_KILROY = 32
-Global Const $LEVELER_STEP_FARM_20 = 33
+Global Const $LEVELER_STEP_TO_KC = 21
+Global Const $LEVELER_STEP_MAX_ARMOR = 22
+Global Const $LEVELER_STEP_DESTROY_SEITUNG = 23
+Global Const $LEVELER_STEP_CURE = 24
+Global Const $LEVELER_STEP_BURDEN = 25
+Global Const $LEVELER_STEP_UNLOCK_MOX = 26
+Global Const $LEVELER_STEP_TO_BOREAL = 27
+Global Const $LEVELER_STEP_TO_EOTN = 28
+Global Const $LEVELER_STEP_EOTN_POOL = 29
+Global Const $LEVELER_STEP_FARM_20 = 30
+Global Const $LEVELER_STEP_ATTR_2 = 31 ; An Unwelcome Guest
+Global Const $LEVELER_STEP_TO_GUNNAR = 32
+Global Const $LEVELER_STEP_KILROY = 33
 Global Const $LEVELER_STEP_TO_LA = 34
 Global Const $LEVELER_STEP_TO_KAMADAN = 35
 Global Const $LEVELER_STEP_TO_DOCKS = 36
 Global Const $LEVELER_STEP_UNLOCK_OLIAS = 37
 Global Const $LEVELER_STEP_UNLOCK_PROFS = 38
-Global Const $LEVELER_STEP_DONE = 39
-Global Const $LEVELER_STEP_COUNT = 40
+Global Const $LEVELER_STEP_UNLOCK_MERCS = 39
+Global Const $LEVELER_STEP_TO_LONGEYE = 40
+Global Const $LEVELER_STEP_VAETTIR = 41
+Global Const $LEVELER_STEP_DONE = 42
+Global Const $LEVELER_STEP_COUNT = 43
+Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen"
 
 Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"Exit Monastery Overlook", _
@@ -55,8 +60,8 @@ Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"Craft Monastery Armor", _
 		"Destroy Starter Armor", _
 		"Extend Inventory", _
-		"Unlock Skills Trainer", _
 		"To Minister Cho's Estate", _
+		"Unlock Skills Trainer", _
 		"Minister Cho's Estate Mission", _
 		"Quest: Lost Treasure", _
 		"Quest: Warning the Tengu", _
@@ -65,27 +70,30 @@ Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"Craft Seitung Armor", _
 		"Destroy Monastery Armor", _
 		"To Zen Daijun", _
-		"Zen Daijun Mission", _
-		"Quest: An Unwelcome Guest", _
-		"To Marketplace", _
-		"Quest: A Master's Burden", _
-		"To Kaineng Center", _
 		"Complete Skills Training", _
+		"Zen Daijun Mission", _
+		"To Marketplace", _
+		"To Kaineng Center", _
 		"Craft Max Armor", _
 		"Destroy Seitung Armor", _
 		"Quest: The Search For A Cure", _
+		"Quest: A Master's Burden", _
 		"Unlock Mox", _
 		"To Boreal Station", _
 		"To Eye of the North", _
 		"Unlock Eye of the North Pool", _
+		"Farm Until Level 20", _
+		"Quest: An Unwelcome Guest", _
 		"To Gunnar's Hold", _
 		"Unlock Kilroy Stonekin", _
-		"Farm Until Level 20", _
 		"To Lion's Arch", _
 		"To Kamadan", _
 		"To Consulate Docks", _
 		"Unlock Olias", _
 		"Unlock Remaining Secondary Professions", _
+		"Unlock Mercenary Heroes", _
+		"To Longeye's Edge", _
+		"Unlock NPC for vaettir farm", _
 		"Done" _
 		]
 Global $g_ab_StepDone[$LEVELER_STEP_COUNT]
@@ -141,6 +149,8 @@ Global Const $PURVEYOR_X = -6937.35
 Global Const $PURVEYOR_Y = -4997.84
 Global Const $DIALOG_PURVEYOR_KITS = 0x8D
 Global Const $MAP_LONGEYE = 650 ; Longeye's Ledge
+Global Const $MAP_BJORA = 482 ; Bjora Marches
+Global Const $MAP_JAGA = 546 ; Jaga Moraine
 
 #EndRegion Maps
 
@@ -318,6 +328,8 @@ Global Const $DIALOG_PROF_ASSASSIN = 0x784
 Global Const $DIALOG_PROF_RIT = 0x884
 Global Const $DIALOG_PROF_PARA = 0x984
 Global Const $DIALOG_PROF_DERV = 0xA84
+Global Const $DIALOG_MERC_HEROES = 0x800004
+Global Const $DIALOG_AB_OFFSET = 0xE
 
 #EndRegion Unlocks
 
@@ -370,6 +382,7 @@ Global Const $MODEL_GTOB_TRAINER = 201
 Global Const $MODEL_BRASS_KNUCKLES = 24897
 ; Michiko [Skills] in Kaineng Center — end of the street path from spawn.
 Global Const $MODEL_MICHIKO = 3295
+Global Const $MODEL_MERC_NPC = 225
 Global Const $MICHIKO_KAINENG_X = 413.00
 Global Const $MICHIKO_KAINENG_Y = 1312.00
 
@@ -389,6 +402,7 @@ Global Const $SKILL_SIGNET_OF_DISRUPTION = 860
 Global Const $SKILL_CRY_OF_FRUSTRATION = 57
 Global Const $SKILL_POWER_DRAIN = 25
 Global Const $SKILL_SPIRIT_RIFT = 910
+Global Const $SKILL_BACKFIRE = 54
 
 ; Weapon / armor gold.
 Global Const $MODEL_CLAIRVOYANT_STAFF = 11647

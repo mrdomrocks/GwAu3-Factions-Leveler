@@ -29,19 +29,30 @@ Func Leveler_EnsurePathfinder()
 	Local $l_s_Version = Leveler_PathfinderVersion($l_h_Dll)
 	$g_b_LevelerPathfinderInstance = Leveler_PathfinderTakesInstance($l_s_Version)
 
+	Local $l_s_Dir = StringLeft($DLL_PATH, StringInStr($DLL_PATH, "\", 0, -1) - 1)
 	If $g_b_LevelerPathfinderInstance Then
 		; The DLL picks maps.rar or maps\ when it loads, so it is unloaded while the maps are set up.
 		; Not loaded without maps: it would say every map is there and then find no path.
 		DllClose($l_h_Dll)
-		Local $l_s_Dir = StringLeft($DLL_PATH, StringInStr($DLL_PATH, "\", 0, -1) - 1)
-		; Setup downloads and unpacks for minutes with no fighting, so an explorable or mission walks directly.
-		If Not Leveler_PathfinderMapsReady($l_s_Dir) And Not Leveler_IsOutpost() Then
-			If Not $g_b_LevelerPathfinderDeferred Then Out("[Move] Pathfinder maps are not set up yet. They are set up in the next outpost; walking directly until then.")
+		; A missing archive is downloaded here. A fight instance waits, so the unpack does not start mid-combat.
+		If Not Leveler_PathfinderMapsReady($l_s_Dir) And Leveler_InFightInstance() Then
+			If Not $g_b_LevelerPathfinderDeferred Then Out("[Move] Pathfinder maps are missing. They are downloaded after this fight; walking directly until then.")
 			$g_b_LevelerPathfinderDeferred = True
 			Return False
 		EndIf
 		$g_b_LevelerPathfinderDeferred = False
 		If Not Leveler_PathfinderGetMaps($l_s_Dir) Then Return False
+		$l_h_Dll = DllOpen($DLL_PATH)
+		If $l_h_Dll = -1 Then Return Leveler_PathfinderGiveUp("GWPathfinder.dll failed to load")
+	ElseIf Not FileExists($l_s_Dir & "\maps.rar") Then
+		If Leveler_InFightInstance() Then
+			If Not $g_b_LevelerPathfinderDeferred Then Out("[Move] Pathfinder maps.rar is missing. It is downloaded after this fight.")
+			$g_b_LevelerPathfinderDeferred = True
+			DllClose($l_h_Dll)
+			Return False
+		EndIf
+		DllClose($l_h_Dll)
+		If Not Leveler_PathfinderDownload($l_s_Dir) Then Return False
 		$l_h_Dll = DllOpen($DLL_PATH)
 		If $l_h_Dll = -1 Then Return Leveler_PathfinderGiveUp("GWPathfinder.dll failed to load")
 	EndIf
@@ -218,25 +229,33 @@ EndFunc
 Func Leveler_PathfinderDownload($a_s_Dir)
 	Out("[Move] Looking for the Pathfinder maps on GitHub...")
 	Local $l_s_Json = BinaryToString(InetRead("https://api.github.com/repos/" & $g_sPathfinder_MapsRepo & "/releases?per_page=20", 1), 4)
-	If $l_s_Json = "" Then Return Leveler_PathfinderGiveUp("couldn't reach GitHub")
-	; Releases come newest first; each one's tag, then its files
-	Local $l_a_Releases = StringSplit($l_s_Json, '"tag_name"', 1)
-	For $l_i = 2 To $l_a_Releases[0]
-		Local $l_a_Tag = StringRegExp($l_a_Releases[$l_i], '^\s*:\s*"([^"]+)"', 1)
-		If @error Then ContinueLoop
-		Local $l_a_Url = StringRegExp($l_a_Releases[$l_i], '"browser_download_url"\s*:\s*"([^"]*/maps\.rar)"', 1)
-		If @error Then ContinueLoop
-		Out("[Move] Downloading the Pathfinder maps " & $l_a_Tag[0] & " (one time, about 1.7 GB)...")
-		If Not Pathfinder_DownloadMaps($a_s_Dir & "\maps.rar", $l_a_Url[0]) Then
-			FileDelete($a_s_Dir & "\maps.rar")
-			Return Leveler_PathfinderGiveUp("the download failed")
-		EndIf
-		Local $l_h_Ver = FileOpen($a_s_Dir & "\maps.version", 2)
-		FileWrite($l_h_Ver, $l_a_Tag[0])
-		FileClose($l_h_Ver)
-		Return True
-	Next
-	Return Leveler_PathfinderGiveUp("no release of the maps repository has a maps.rar")
+	If $l_s_Json <> "" Then
+		; Releases come newest first; each one's tag, then its files
+		Local $l_a_Releases = StringSplit($l_s_Json, '"tag_name"', 1)
+		For $l_i = 2 To $l_a_Releases[0]
+			Local $l_a_Tag = StringRegExp($l_a_Releases[$l_i], '^\s*:\s*"([^"]+)"', 1)
+			If @error Then ContinueLoop
+			Local $l_a_Url = StringRegExp($l_a_Releases[$l_i], '"browser_download_url"\s*:\s*"([^"]*/maps\.rar)"', 1)
+			If @error Then ContinueLoop
+			If Leveler_PathfinderFetchMaps($a_s_Dir, $l_a_Tag[0], $l_a_Url[0]) Then Return True
+			Return False
+		Next
+	EndIf
+	; Release 2.0.3 has no maps.rar. 2.0.1 is the newest archive the plugin can load.
+	Out("[Move] GitHub release list had no maps.rar. Downloading the 2.0.1 archive.")
+	Return Leveler_PathfinderFetchMaps($a_s_Dir, "2.0.1", "https://github.com/GwAu3-Projects/GwPathfinder-Maps/releases/download/2.0.1/maps.rar")
+EndFunc
+
+Func Leveler_PathfinderFetchMaps($a_s_Dir, $a_s_Tag, $a_s_Url)
+	Out("[Move] Downloading the Pathfinder maps " & $a_s_Tag & " (one time, about 1.7 GB)...")
+	If Not Pathfinder_DownloadMaps($a_s_Dir & "\maps.rar", $a_s_Url) Then
+		FileDelete($a_s_Dir & "\maps.rar")
+		Return Leveler_PathfinderGiveUp("the download failed")
+	EndIf
+	Local $l_h_Ver = FileOpen($a_s_Dir & "\maps.version", 2)
+	FileWrite($l_h_Ver, $a_s_Tag)
+	FileClose($l_h_Ver)
+	Return True
 EndFunc
 
 ; Unpacks to a temp folder, moved in when complete. tar (Win10 1803+), else 7-Zip, else WinRAR.

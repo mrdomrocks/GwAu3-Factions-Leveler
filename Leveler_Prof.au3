@@ -168,7 +168,7 @@ EndFunc
 ; Zen Daijun through the walk to Kaineng. Michiko changes the bar after this.
 Func Leveler_UsesZenSkillBar()
 	If Leveler_InterruptSkillsUnlocked() Then Return False
-	If $g_i_Step >= $LEVELER_STEP_ZEN_MISSION And $g_i_Step < $LEVELER_STEP_SKILLS2 Then Return True
+	If $g_i_Step >= $LEVELER_STEP_ZEN_MISSION And $g_i_Step <= $LEVELER_STEP_TO_KC Then Return True
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map = $MAP_ZEN_OP Or $l_i_Map = $MAP_ZEN_EXP Then Return True
 	If $l_i_Map = $MAP_MARKETPLACE Or $l_i_Map = $MAP_KAINENG_DOCKS Then Return True
