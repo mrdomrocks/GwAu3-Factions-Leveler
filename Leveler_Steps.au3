@@ -833,6 +833,7 @@ Func Leveler_Step_ChosMission()
 	While $g_i_ChoLeg < $l_i_Points
 		If Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $l_i_Map Then ExitLoop
+		If Leveler_ChoEscortDead() Then Return False
 		If Not Leveler_PrepareCombatAI() Then Return False
 		Local $l_f_X = $g_af_ChoRoute[$g_i_ChoLeg][0]
 		Local $l_f_Y = $g_af_ChoRoute[$g_i_ChoLeg][1]
@@ -850,6 +851,7 @@ Func Leveler_Step_ChosMission()
 		If Not Leveler_ChoCoverTogo() Then Return False
 		$g_i_ChoLeg += 1
 	WEnd
+	If Map_GetMapID() <> $MAP_RAN_MUSU And Leveler_ChoEscortDead() Then Return False
 	If Map_GetMapID() <> $MAP_RAN_MUSU And Not Leveler_ChoKillMinister() Then Return False
 	If Map_GetMapID() <> $MAP_RAN_MUSU Then
 		If Not Leveler_WaitMissionOutpost(120000) Then Return False
@@ -961,6 +963,29 @@ Func Leveler_ChoDoor($a_f_X, $a_f_Y, $a_i_Door)
 	Return True
 EndFunc
 
+; Dead living agent of this model within range of the player.
+Func Leveler_DeadModelNear($a_i_Model, $a_f_Range = 20000)
+	Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+	Local $l_i_Max = Agent_GetMaxAgents()
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "PlayerNumber") <> $a_i_Model Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		If Agent_GetDistanceToXY($l_f_X, $l_f_Y, $i) <= $a_f_Range Then Return True
+	Next
+	Return False
+EndFunc
+
+; ZaishenRunner fails Minister Cho's Estate when Master Togo or Yijo Tahn is dead.
+; Leave the mission so the step can enter again.
+Func Leveler_ChoEscortDead()
+	If Not Leveler_DeadModelNear($MODEL_TOGO_CHO) And Not Leveler_DeadModelNear($MODEL_CHO_YIJO) Then Return False
+	Out("[Step] Master Togo or Yijo Tahn died; Minister Cho's Estate failed")
+	If Leveler_InFightInstance() Then Leveler_RecoverWipe()
+	Return True
+EndFunc
+
 ; Talk to Minister Cho (up to 4 tries), skip the cinematic, then kill the Diseased Minister.
 ; His death ends the mission. True once the mission instance is left.
 Func Leveler_ChoKillMinister()
@@ -994,6 +1019,7 @@ Func Leveler_ChoKillMinister()
 	While TimerDiff($l_h_Kill) < 300000
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Or Not Leveler_InFightInstance() Then Return True
+		If Leveler_ChoEscortDead() Then Return False
 		If Leveler_InCinematic() Then
 			Cinematic_SkipCinematic()
 			Sleep(500)
@@ -1835,24 +1861,28 @@ Func Leveler_ZenMissionOver($a_i_Map, $a_b_CinematicEnds = False)
 EndFunc
 
 ; Ring a Shrine of Zunraa (0-2) until Zunraa appears, up to 4 tries. The first shrine is always
-; rung; later ones only when Zunraa has died. A shrine not in sight is skipped.
+; rung; later ones only when Zunraa has died. The shrine is gadget 2890. A shrine not in sight
+; is skipped. Each retry fights, walks up to the shrine, and rings the same gadget again.
 Func Leveler_ZenRingShrine($a_i_Shrine)
 	If $a_i_Shrine > 0 And Leveler_GetAgentByModel($MODEL_ZUNRAA) <> 0 Then Return True
 	If $a_i_Shrine > 0 Then Out("[Step] Zunraa is dead; calling him again")
 	Local $l_f_X = $g_af_ZenShrines[$a_i_Shrine][0]
 	Local $l_f_Y = $g_af_ZenShrines[$a_i_Shrine][1]
+	If Not Leveler_FightWhileInDanger() Then Return False
+	Local $l_i_Shrine = Leveler_GetNearestGadgetAt($l_f_X, $l_f_Y, 1000, $ZEN_SHRINE_GADGET)
+	If $l_i_Shrine = 0 Then
+		Out("[Step] Can't see Shrine of Zunraa " & ($a_i_Shrine + 1) & "; carrying on")
+		Return True
+	EndIf
 	For $l_i_Try = 1 To 4
-		If Not Leveler_FightWhileInDanger() Then Return False
 		If $l_i_Try = 1 Then
 			Out("[Step] Ringing Shrine of Zunraa " & ($a_i_Shrine + 1))
 		Else
-			Out("[Step] No Zunraa yet; ringing Shrine of Zunraa " & ($a_i_Shrine + 1) & " again (try " & $l_i_Try & " of 4)")
-		EndIf
-		If Agent_GetDistanceToXY($l_f_X, $l_f_Y) > 600 Then Leveler_MoveTo($l_f_X, $l_f_Y, True)
-		Local $l_i_Shrine = Leveler_GetNearestGadgetAt($l_f_X, $l_f_Y, 1000)
-		If $l_i_Shrine = 0 Then
-			Out("[Step] Can't see Shrine of Zunraa " & ($a_i_Shrine + 1) & "; carrying on")
-			Return True
+			Out("[Step] No Zunraa yet; up to Shrine of Zunraa " & ($a_i_Shrine + 1) & " and ringing it again (try " & $l_i_Try & " of 4)")
+			If Not Leveler_FightWhileInDanger() Then Return False
+			If Not Leveler_MoveTo($l_f_X, $l_f_Y, True) Then
+				If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+			EndIf
 		EndIf
 		Agent_GoSignpost($l_i_Shrine)
 		Local $l_h_Wait = TimerInit()
