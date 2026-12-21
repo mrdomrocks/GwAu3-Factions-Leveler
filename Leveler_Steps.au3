@@ -989,11 +989,23 @@ EndFunc
 ; True once mission objective 408 is on the mission log. ZaishenRunner treats that
 ; as the talk with Minister Cho having started the Diseased Minister fight.
 Func Leveler_ChoMinisterObjUp()
+	Return Leveler_ChoMinisterObjState() >= 0
+EndFunc
+
+; True once objective 408 has ZaishenRunner's completed bit.
+Func Leveler_ChoMinisterObjDone()
+	Local $l_i_State = Leveler_ChoMinisterObjState()
+	If $l_i_State < 0 Then Return False
+	Return BitAND($l_i_State, $CHO_OBJ_DONE) <> 0
+EndFunc
+
+; State of objective 408, or -1 when that objective is not up.
+Func Leveler_ChoMinisterObjState()
 	Local $l_i_Count = Mission_GetObjectiveCount()
 	For $i = 0 To $l_i_Count - 1
-		If Mission_GetObjectiveInfo($i, "ObjectiveID") = $CHO_OBJ_MINISTER Then Return True
+		If Mission_GetObjectiveInfo($i, "ObjectiveID") = $CHO_OBJ_MINISTER Then Return Mission_GetObjectiveInfo($i, "State")
 	Next
-	Return False
+	Return -1
 EndFunc
 
 ; Talk to Minister Cho (up to 4 tries), skip the cinematic, then kill the Diseased Minister.
@@ -1031,6 +1043,7 @@ Func Leveler_ChoKillMinister()
 	While TimerDiff($l_h_Kill) < 300000
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Or Not Leveler_InFightInstance() Then Return True
+		If Leveler_ChoMinisterObjDone() Then Return True
 		If Leveler_ChoEscortDead() Then Return False
 		If Leveler_InCinematic() Then
 			Cinematic_SkipCinematic()
@@ -1055,7 +1068,7 @@ Func Leveler_ChoKillMinister()
 		Sleep(300)
 	WEnd
 	Out("[Step] The Diseased Minister fight timed out")
-	Return Map_GetMapID() <> $l_i_Map
+	Return Map_GetMapID() <> $l_i_Map Or Leveler_ChoMinisterObjDone()
 EndFunc
 
 ; Wait until Raitahn Nem is present for Lost Treasure.

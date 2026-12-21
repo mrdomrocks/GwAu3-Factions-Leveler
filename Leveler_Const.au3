@@ -423,6 +423,7 @@ Global Const $MODEL_CHO_YIJO = 3133
 Global Const $MODEL_MINISTER_CHO = 3292
 Global Const $MODEL_DISEASED_MINISTER = 3835
 Global Const $CHO_OBJ_MINISTER = 408 ; "Defeat the afflicted minister", up after talking to Minister Cho
+Global Const $CHO_OBJ_DONE = 2 ; ZaishenRunner's completed bit on a mission objective state
 Global Const $CHO_MINISTER_X = -17031
 Global Const $CHO_MINISTER_Y = 2448
 Global Const $CHO_TOGO_FOES = 1000 ; foes this near Togo while we are further off: go back to him
