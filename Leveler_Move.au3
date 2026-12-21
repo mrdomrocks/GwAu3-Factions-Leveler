@@ -1235,7 +1235,8 @@ Func Leveler_GetNearestGadget($a_f_Range = 400)
 EndFunc
 
 ; Nearest gadget or signpost within range of a point.
-Func Leveler_GetNearestGadgetAt($a_f_X, $a_f_Y, $a_f_Range = 400)
+; $a_i_GadgetID 0 accepts any gadget. A non-zero id keeps only that gadget.
+Func Leveler_GetNearestGadgetAt($a_f_X, $a_f_Y, $a_f_Range = 400, $a_i_GadgetID = 0)
 	Local $l_i_Best = 0
 	Local $l_f_Best = $a_f_Range
 	Local $l_i_Max = Agent_GetMaxAgents()
@@ -1243,6 +1244,7 @@ Func Leveler_GetNearestGadgetAt($a_f_X, $a_f_Y, $a_f_Range = 400)
 	For $i = 1 To $l_i_Max - 1
 		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
 		If Not Agent_GetAgentInfo($i, "IsGadgetType") Then ContinueLoop
+		If $a_i_GadgetID <> 0 And Agent_GetAgentInfo($i, "GadgetID") <> $a_i_GadgetID Then ContinueLoop
 		Local $l_f_Dist = Agent_GetDistanceToXY($a_f_X, $a_f_Y, $i)
 		If $l_f_Dist < $l_f_Best Then
 			$l_f_Best = $l_f_Dist

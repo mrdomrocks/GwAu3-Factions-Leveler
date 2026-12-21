@@ -1,5 +1,7 @@
 ; GUI, Start / Pause, and the main bot loop for the Factions character leveler.
 ; AutoIt conversion of the Py4GW Factions Character Leveler by Apo and Wick (Divinus).
+; The run reaches Kaineng, unlocks Eye of the North, and picks up heroes including Olias.
+; It does not complete the Factions campaign.
 ; Do not use #RequireAdmin. AutoIt always exits to relaunch elevated, and under Wine
 ; that relaunch never shows a window. Native Windows still needs an admin token to
 ; read gw.exe, so Leveler_EnsureAdmin() relaunches only when this is not Wine.

@@ -1,6 +1,6 @@
 # GwAu3 Factions Leveler
 
-AutoIt3 conversion of the Py4GW **Factions Character Leveler**. The original widget was developed by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). This script is a complete conversion of that route into GwAu3: Shing Jea through the post-20 unlocks, ending at the optional Great Temple secondary-profession trainers.
+AutoIt3 conversion of the Py4GW **Factions Character Leveler**. The original widget was developed by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). This script levels a Factions character as far as Kaineng, takes I Feel the Earth Move Under Cantha's Feet, unlocks Eye of the North, and picks up the heroes that route needs, including Olias. It does not complete the Factions campaign.
 
 Quest coordinates, dialog ids, and step order follow `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py`.
 
@@ -34,6 +34,7 @@ A character with no progress file is checked from the quest log, map, and gear. 
 
 1. Shing Jea start: secondary, Xunlai, weapon, monastery armor, bags, skills.
 2. Island story: Minister Cho, Lost Treasure, Tengu quests, Seitung armor, Zen Daijun.
-3. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox.
-4. Eye of the North unlock, then Punch-Out Extravaganza to level 20. At level 20 the character leaves the instance and continues.
-5. Post-20: An Unwelcome Guest, Gunnar's Hold, Punch the Clown, Lion's Arch, Kamadan, Consulate Docks, Olias, and the optional remaining secondaries.
+3. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox. If the character is still short of level 10, fight in Bukdek Byway until level 10. Welcome to Cantha is for Tyrian and Elonian characters.
+4. At level 10, take I Feel the Earth Move Under Cantha's Feet in Kaineng Center and unlock Eye of the North. Pick up Gwen, Ogden, and Vekk.
+5. Gunnar's Hold and Kilroy Stonekin's Punch-Out Extravaganza until level 20, then Lion's Arch, Kamadan, Consulate Docks, and Olias. Remaining secondaries stay optional.
+6. Mainland Factions missions after Kaineng are left undone.

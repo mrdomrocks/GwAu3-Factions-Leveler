@@ -465,6 +465,7 @@ Global Const $g_af_ChoRoute[130][3] = [ _
 Global Const $MODEL_AFFLICTED_YIJO = 3831
 Global Const $MODEL_AFFLICTED_XENG_JO = 3834
 Global Const $MODEL_AFFLICTED_KANA = 3832
+Global Const $ZEN_SHRINE_GADGET = 2890 ; Shrine of Zunraa
 Global Const $ZEN_BOSS_MS = 300000
 Global Const $g_af_ZenShrines[3][2] = [[11665, 11386], [9632, 8058], [4754, 1451]]
 ; Model, x, y where each temple boss died in the recorded run. Kana's death ends the mission.
