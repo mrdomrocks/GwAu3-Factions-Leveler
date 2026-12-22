@@ -566,6 +566,8 @@ Global $g_b_ConnectionLost = False
 Global $g_i_ZenBarLoadedMap = 0
 ; Next Minister Cho's Estate waypoint in this mission instance. 0 when the mission is entered.
 Global $g_i_ChoLeg = 0
+; True after the one Sunqua Vale Master Togo dialog has been sent this run.
+Global $g_b_FormalTogoSpoken = False
 ; Next Zen Daijun waypoint in this mission instance. 0 when the mission is entered.
 Global $g_i_ZenLeg = 0
 ; One-time recovery after a completed Lost Treasure restart: path Cho -> Ran Musu -> Tengu.

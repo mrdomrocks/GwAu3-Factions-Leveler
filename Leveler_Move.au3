@@ -1047,10 +1047,7 @@ Func Leveler_FollowTogo($a_i_Timeout = 180000)
 		$l_f_LastX = $l_f_X
 		$l_f_LastY = $l_f_Y
 
-		If $l_f_Dist > 180 Then
-			Map_Move($l_f_X, $l_f_Y, 0)
-			If $l_f_Dist > 450 Then Agent_GoNPC($l_i_Togo)
-		EndIf
+		If $l_f_Dist > 180 Then Map_Move($l_f_X, $l_f_Y, 0)
 
 		Local $l_f_Zui = Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y, $l_i_Togo)
 		If $l_f_Zui < 400 And $l_f_Dist < 350 Then

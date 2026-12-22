@@ -639,8 +639,10 @@ Func Leveler_BuyKainengInterrupts()
 	Return Leveler_EquipTrainerSkills()
 EndFunc
 
-; Speak to Master Togo and wait until A Formal Introduction leaves the meet objective.
+; Speak to Master Togo once. One dialog, then the escort can start.
 Func Leveler_SpeakToMasterTogo()
+	If $g_b_FormalTogoSpoken Or Not Leveler_FormalMeetTogoPending() Then Return True
+
 	Local $l_i_Togo = Leveler_FindMasterTogo()
 	If $l_i_Togo = 0 Then
 		Out("[Step] Walking to Master Togo at " & Round($TOGO_SUNQUA_X) & ", " & Round($TOGO_SUNQUA_Y))
@@ -664,26 +666,19 @@ Func Leveler_SpeakToMasterTogo()
 		If Not Leveler_MoveTo($l_f_TogoX, $l_f_TogoY, False) Then Return False
 	EndIf
 
-	Local $l_i_Try
-	For $l_i_Try = 1 To 3
-		If Not Leveler_FormalMeetTogoPending() Then Return True
-		Out("[Step] Speaking to Master Togo. Dialog must finish before the path continues.")
-		$l_i_Togo = Leveler_FindMasterTogo($l_f_TogoX, $l_f_TogoY)
-		If $l_i_Togo = 0 Then
-			Out("[Step] Master Togo left before the dialog finished")
-			Return False
-		EndIf
-		If Not Leveler_TalkAndDialog($l_i_Togo, $DIALOG_FORMAL_TOGO_TALK) Then Return False
-		Sleep(400)
-		Ui_Dialog($DIALOG_FORMAL_STEP)
-		If Leveler_WaitFormalMeetTogoDone(8000) Then
-			Out("[Step] Master Togo dialog finished. Formal Introduction: " & Leveler_FormalObjectiveText())
-			Return True
-		EndIf
-		Out("[Step] Master Togo dialog is not finished. Formal Introduction still says: " & Leveler_FormalObjectiveText())
-	Next
-	Out("[Step] Master Togo dialog did not finish. Staying in Sunqua Vale.")
-	Return False
+	$l_i_Togo = Leveler_FindMasterTogo($l_f_TogoX, $l_f_TogoY)
+	If $l_i_Togo = 0 Then
+		Out("[Step] Master Togo left before the dialog finished")
+		Return False
+	EndIf
+	If Not Leveler_FormalMeetTogoPending() Then Return True
+
+	Out("[Step] Sending one Master Togo dialog.")
+	If Not Leveler_TalkAndDialog($l_i_Togo, $DIALOG_FORMAL_TOGO_TALK) Then Return False
+	$g_b_FormalTogoSpoken = True
+	Leveler_WaitFormalTogoDialogDone($l_f_TogoX, $l_f_TogoY, 8000)
+	Out("[Step] Master Togo dialog sent. Following Master Togo. Formal Introduction: " & Leveler_FormalObjectiveText())
+	Return True
 EndFunc
 
 ; Talk to Zui in Sunqua Vale for Formal Introduction.
@@ -722,31 +717,30 @@ Func Leveler_TalkToGuardsmanZui()
 	Return Leveler_HandInFormalAtKayao()
 EndFunc
 
-; Speak to Master Togo in Sunqua Vale, then follow him to Guardsman Zui.
-; Pathing to Zui starts only after the Master Togo dialog has finished.
+; Speak to Master Togo once in Sunqua Vale, then follow him to Guardsman Zui.
 Func Leveler_TalkToSunquaTogo()
-	If Leveler_FormalMeetTogoPending() Then
-		Out("[Step] Formal Introduction still needs Master Togo. Speaking to him before any further path.")
+	If Not $g_b_FormalTogoSpoken And Leveler_FormalMeetTogoPending() Then
+		Out("[Step] Formal Introduction still needs Master Togo. Speaking to him once before following.")
 		If Not Leveler_SpeakToMasterTogo() Then Return False
-	Else
-		Out("[Step] Master Togo dialog is already finished. Going to Guardsman Zui.")
+	ElseIf Not Leveler_FormalMeetTogoPending() Then
+		$g_b_FormalTogoSpoken = True
 	EndIf
-	If Leveler_FormalMeetTogoPending() Then
-		Out("[Step] Formal Introduction still says to meet Master Togo. Not pathing on.")
+	If Not $g_b_FormalTogoSpoken And Leveler_FormalMeetTogoPending() Then
+		Out("[Step] Master Togo has not been spoken to. Not pathing on.")
 		Return False
 	EndIf
 
 	If Map_GetMapID() = $MAP_SUNQUA_VALE Then
 		If Leveler_FindMasterTogo() <> 0 Then
+			Out("[Step] Following Master Togo to Guardsman Zui.")
 			If Not Leveler_FollowTogo() Then Return False
+		Else
+			; Togo is gone. Walk the Sunqua points, then talk to Guardsman Zui.
+			If Not Leveler_MoveTo(16182.62, -7841.86, False) Then Return False
+			If Not Leveler_MoveTo(6611.58, 15847.51, False) Then Return False
 		EndIf
 	EndIf
-	If Map_GetMapID() = $MAP_SUNQUA_VALE Then
-		; Py4GW walks these Sunqua points before Guardsman Zui.
-		If Not Leveler_MoveTo(16182.62, -7841.86, False) Then Return False
-		If Not Leveler_MoveTo(6611.58, 15847.51, False) Then Return False
-		Return Leveler_TalkToGuardsmanZui()
-	EndIf
+	If Map_GetMapID() = $MAP_SUNQUA_VALE Then Return Leveler_TalkToGuardsmanZui()
 	If Map_GetMapID() <> $MAP_CHO_OUTPOST Then
 		If Not Map_WaitMapLoading($MAP_CHO_OUTPOST) Then Return False
 	EndIf

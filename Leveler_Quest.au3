@@ -543,4 +543,20 @@ Func Leveler_WaitFormalMeetTogoDone($a_i_Timeout = 8000)
 	Return Not Leveler_FormalMeetTogoPending()
 EndFunc
 
+; After the one dialog, wait until the quest advances or Master Togo starts the escort.
+Func Leveler_WaitFormalTogoDialogDone($a_f_StartX, $a_f_StartY, $a_i_Timeout = 8000)
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Then Return False
+		If Not Leveler_FormalMeetTogoPending() Then Return True
+		Local $l_i_Togo = Leveler_FindMasterTogo($a_f_StartX, $a_f_StartY)
+		If $l_i_Togo <> 0 Then
+			Local $l_f_Moved = Sqrt((Agent_GetAgentInfo($l_i_Togo, "X") - $a_f_StartX) ^ 2 + (Agent_GetAgentInfo($l_i_Togo, "Y") - $a_f_StartY) ^ 2)
+			If $l_f_Moved > 150 Then Return True
+		EndIf
+		Sleep(250)
+	WEnd
+	Return True
+EndFunc
+
 #EndRegion Resume
