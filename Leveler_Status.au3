@@ -761,6 +761,8 @@ Func Leveler_StatusCheck()
 	; must not mark the tutorial quests complete on a fresh character.
 	; Cure pin is last so An Unwelcome Guest cannot reopen after the other rules.
 	Leveler_PinSearchForACure($l_i_IncomingStep)
+	; Later map unlocks must not skip the Small Equipment Pack.
+	If Not Leveler_HasExtendedBags() Then $g_ab_StepDone[$LEVELER_STEP_BAGS] = False
 	Return Leveler_FirstIncompleteStep()
 EndFunc
 
@@ -1052,6 +1054,14 @@ Func Leveler_ResumeFromProgress()
 				$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
 			EndIf
 			$l_i_Next = $l_i_Current
+		EndIf
+		; A character that already bought the belt pouch still needs the Small Equipment Pack.
+		If $l_i_Next > $LEVELER_STEP_BAGS And Not Leveler_HasExtendedBags() Then
+			Out("Extend Inventory is not finished. The Small Equipment Pack is not equipped.")
+			If Leveler_WriteProgressThrough($l_s_Name, $LEVELER_STEP_BAGS - 1, False, $LEVELER_STEP_BAGS) Then
+				$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+			EndIf
+			$l_i_Next = $LEVELER_STEP_BAGS
 		EndIf
 	Else
 		If $l_s_Name = "" Then

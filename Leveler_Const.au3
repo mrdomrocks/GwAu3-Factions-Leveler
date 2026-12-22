@@ -390,6 +390,12 @@ Global Const $MICHIKO_KAINENG_Y = 1312.00
 Global Const $MODEL_BAG = 35
 Global Const $MODEL_BELT_POUCH = 34
 Global Const $MODEL_BELT_POUCH_REWARD = 33
+; Small Equipment Pack. Merchant price is 2500.
+Global Const $MODEL_SMALL_EQUIPMENT_PACK = 31221
+Global Const $SMALL_EQUIPMENT_PACK_GOLD = 2500
+Global Const $MODEL_LIGHT_EQUIPMENT_PACK = 31222
+Global Const $MODEL_LARGE_EQUIPMENT_PACK = 31223
+Global Const $MODEL_HEAVY_EQUIPMENT_PACK = 31224
 
 #EndRegion NPC Models
 
