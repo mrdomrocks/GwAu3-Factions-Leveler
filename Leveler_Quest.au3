@@ -364,6 +364,17 @@ EndFunc
 #EndRegion Quest State
 
 #Region Resume
+; Sunqua Vale and the other route explorables can keep instance Type 0.
+; Those map ids are never outposts, so a Type 0 read must still cache and fight.
+Func Leveler_MapKeepsFightWhenTypeZero($a_i_Map = 0)
+	If $a_i_Map = 0 Then $a_i_Map = Map_GetMapID()
+	Switch $a_i_Map
+		Case $MAP_MONASTERY_OVERLOOK, $MAP_SUNQUA_VALE, $MAP_LINNOK, $MAP_CHO_EXPLORABLE, $MAP_CHO_MISSION, $MAP_KINYA, $MAP_PANJIANG, $MAP_SAOSHANG, $MAP_JAYA, $MAP_HAIJU, $MAP_ZEN_EXP, $MAP_ZEN_MISSION, $MAP_BUKDEK, $MAP_TUNNELS, $MAP_ICE_CLIFF, $MAP_BLOODSTONE_FEN, $MAP_BJORA, $MAP_JAGA
+			Return True
+	EndSwitch
+	Return False
+EndFunc
+
 ; Instance Type can stay 0 inside a mission. Character context still marks the zone.
 Func Leveler_InFightInstance()
 	If Map_GetInstanceInfo("IsLoading") Then Return False
@@ -371,6 +382,7 @@ Func Leveler_InFightInstance()
 	If Leveler_IsPunchoutMap() Then Return True
 	If Number(Map_GetCharacterInfo("IsExplorable")) <> 0 Then Return True
 	If Number(Map_GetCharacterInfo("CurrentMapType")) = 1 Then Return True
+	If Leveler_MapKeepsFightWhenTypeZero() Then Return True
 	Return False
 EndFunc
 
