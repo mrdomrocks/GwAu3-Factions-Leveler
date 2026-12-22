@@ -187,7 +187,10 @@ Func Leveler_ExecuteStep($a_i_Step)
 		EndIf
 		Local $l_i_QuestID = Leveler_StepQuestID($a_i_Step)
 		If $l_i_QuestID <> 0 And Leveler_QuestNeedsHandIn($l_i_QuestID) Then
-			If Leveler_IsQuestDone($l_i_QuestID) Then
+			If $l_i_QuestID = $QUEST_FORMING_A_PARTY Then
+				Out("[Step] Forming A Party still needs Ludo's reward in Sunqua Vale. Staying on this step.")
+				Return False
+			ElseIf Leveler_IsQuestDone($l_i_QuestID) Then
 				Out("[Step] Quest #" & $l_i_QuestID & " complete dialog was not available. Moving on.")
 			ElseIf $a_i_Step = $LEVELER_STEP_UNLOCK_OLIAS And Leveler_HasOliasUnlocked() Then
 				; Hero unlock is enough even if the quest is still in the log.
@@ -330,7 +333,16 @@ Func Leveler_Step_FormingAParty()
 			; Henchmen can only be invited in outposts. If the party is already full, hand in;
 			; otherwise return to Shing Jea, form the party, and re-enter Sunqua.
 			If Leveler_HasFormingPartyHenchmen() Then
+				Out("[Step] In Sunqua Vale at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ". Handing Forming A Party in to Ludo.")
+				If Not Leveler_WaitForQuestInLog($QUEST_FORMING_A_PARTY, 5000) And Not Leveler_FormingPartyAlreadyHandedIn() Then
+					Out("[Step] Forming A Party is not in the log yet. Staying on this step.")
+					Return False
+				EndIf
 				If Not Leveler_QuestLoop($QUEST_FORMING_A_PARTY, 19673.00, -6982.00, $DIALOG_FORMING_COMPLETE, "complete") Then Return False
+				If Leveler_QuestNeedsHandIn($QUEST_FORMING_A_PARTY) Then
+					Out("[Step] Forming A Party is still in the log after Ludo. Staying on this step.")
+					Return False
+				EndIf
 				Return True
 			EndIf
 			Out("[Step] Party is incomplete in Sunqua. Returning to Shing Jea to invite henchmen 2, 5, 1.")
@@ -359,7 +371,16 @@ Func Leveler_Step_FormingAParty()
 	EndIf
 	If Leveler_SkipIfQuestDone($QUEST_FORMING_A_PARTY, "Forming A Party") Then Return True
 	If Not Leveler_MoveAndExit(-14961, 11453, $MAP_SUNQUA_VALE, True) Then Return False
+	Out("[Step] In Sunqua Vale at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ". Handing Forming A Party in to Ludo.")
+	If Not Leveler_WaitForQuestInLog($QUEST_FORMING_A_PARTY, 5000) And Not Leveler_FormingPartyAlreadyHandedIn() Then
+		Out("[Step] Forming A Party is not in the log yet after entering Sunqua Vale. Staying on this step.")
+		Return False
+	EndIf
 	If Not Leveler_QuestLoop($QUEST_FORMING_A_PARTY, 19673.00, -6982.00, $DIALOG_FORMING_COMPLETE, "complete") Then Return False
+	If Leveler_QuestNeedsHandIn($QUEST_FORMING_A_PARTY) Then
+		Out("[Step] Forming A Party is still in the log after Ludo. Staying on this step.")
+		Return False
+	EndIf
 	Return True
 EndFunc
 
@@ -624,6 +645,21 @@ Func Leveler_NearSunquaTogoStart()
 	Return Agent_GetDistanceToXY($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y) < 800
 EndFunc
 
+; True while Master Togo is still waiting at the Sunqua Vale gate.
+; Player distance is not enough: a reload can put the character off the start tile
+; before the talk, and skipping then walks to Guardsman Zui without meeting Togo.
+Func Leveler_SunquaTogoTalkPending()
+	If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return False
+	Local $l_i_Togo = Leveler_GetTogo($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y)
+	Local $l_b_IsTogo = False
+	If $l_i_Togo <> 0 Then
+		If Leveler_IsTogoModel(Agent_GetAgentInfo($l_i_Togo, "PlayerNumber")) Then $l_b_IsTogo = True
+		If StringInStr(Agent_GetAgentInfo($l_i_Togo, "Name"), "Togo") Then $l_b_IsTogo = True
+	EndIf
+	If Not $l_b_IsTogo Then Return Leveler_NearSunquaTogoStart() Or Agent_GetDistanceToXY($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y) < 2500
+	Return Agent_GetDistanceToXY($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y, $l_i_Togo) < 600
+EndFunc
+
 ; Talk to Zui in Sunqua Vale for Formal Introduction.
 Func Leveler_TalkToGuardsmanZui()
 	If Not Leveler_MoveTo($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y, False) Then Return False
@@ -662,14 +698,19 @@ EndFunc
 
 ; Talk to Togo in Sunqua Vale for Formal Introduction.
 Func Leveler_TalkToSunquaTogo()
-	If Not Leveler_NearSunquaTogoStart() Then
+	If Not Leveler_SunquaTogoTalkPending() Then
 		Out("[Step] Togo start talk already done; going to Guardsman Zui")
 		Return Leveler_TalkToGuardsmanZui()
 	EndIf
 	Out("[Step] Talking to Master Togo in Sunqua Vale at " & Round($TOGO_SUNQUA_X) & ", " & Round($TOGO_SUNQUA_Y))
 	If Not Leveler_MoveTo($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y, False) Then Return False
 	Local $l_i_Togo = Leveler_GetTogo($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y)
-	If $l_i_Togo = 0 Then
+	Local $l_b_IsTogo = False
+	If $l_i_Togo <> 0 Then
+		If Leveler_IsTogoModel(Agent_GetAgentInfo($l_i_Togo, "PlayerNumber")) Then $l_b_IsTogo = True
+		If StringInStr(Agent_GetAgentInfo($l_i_Togo, "Name"), "Togo") Then $l_b_IsTogo = True
+	EndIf
+	If Not $l_b_IsTogo Then
 		Out("[Step] Master Togo not found in Sunqua Vale")
 		Return False
 	EndIf
@@ -768,8 +809,8 @@ Func Leveler_Step_ToChosEstate()
 	EndIf
 	If Map_GetMapID() = $MAP_SUNQUA_VALE Then
 		Leveler_SetPacifist()
-		If Not Leveler_NearSunquaTogoStart() Then
-			Out("[Step] Not at Togo start; skipping Togo and going to Guardsman Zui")
+		If Not Leveler_SunquaTogoTalkPending() Then
+			Out("[Step] Master Togo is not at the Sunqua Vale gate; going to Guardsman Zui")
 			Return Leveler_TalkToGuardsmanZui()
 		EndIf
 		Return Leveler_TalkToSunquaTogo()

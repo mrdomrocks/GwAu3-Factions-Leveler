@@ -13,6 +13,12 @@ Func Leveler_QuestLoop($a_i_QuestID, $a_f_X, $a_f_Y, $a_i_Dialog, $a_s_Mode = "a
 	; For complete: distinguish "never started" from "just handed in and left the log".
 	Local $l_b_HadQuest = Leveler_HasQuest($a_i_QuestID) Or Leveler_QuestReadyForReward($a_i_QuestID)
 
+	; A map load can hide the quest log for a moment. Do not treat that gap as a hand-in.
+	If $a_s_Mode = "complete" And $a_i_QuestID <> 0 And Not $l_b_HadQuest Then
+		Leveler_WaitForQuestInLog($a_i_QuestID, 4000)
+		$l_b_HadQuest = Leveler_HasQuest($a_i_QuestID) Or Leveler_QuestReadyForReward($a_i_QuestID)
+	EndIf
+
 	If Leveler_QuestAlreadyDone($a_i_QuestID, $a_s_Mode) Then
 		If $a_s_Mode = "accept" And $a_i_QuestID <> 0 Then Ui_ActiveQuest($a_i_QuestID)
 		If $a_s_Mode = "complete" And $a_i_QuestID <> 0 Then Leveler_MarkQuestDone($a_i_QuestID)
@@ -21,7 +27,22 @@ Func Leveler_QuestLoop($a_i_QuestID, $a_f_X, $a_f_Y, $a_i_Dialog, $a_s_Mode = "a
 	EndIf
 
 	If $a_s_Mode = "complete" And $a_i_QuestID <> 0 And Not Leveler_HasQuest($a_i_QuestID) And $a_i_QuestID <> $QUEST_SECONDARY Then
-		Return Leveler_FinishIfCompleteUnavailable($a_i_QuestID, $a_i_NpcModel)
+		; #440 is still open until Ludo takes it. A blank log on the Sunqua load is not a hand-in.
+		If $a_i_QuestID = $QUEST_FORMING_A_PARTY And Not Leveler_FormingPartyAlreadyHandedIn() Then
+			Leveler_WaitForQuestInLog($a_i_QuestID, 4000)
+			If Leveler_HasQuest($a_i_QuestID) Then
+				$l_b_HadQuest = True
+			ElseIf Not Leveler_FormingPartyAlreadyHandedIn() Then
+				Out("[Quest] Forming A Party is not in the log yet. Not treating #440 as handed in.")
+				Return False
+			EndIf
+		EndIf
+		If Not Leveler_HasQuest($a_i_QuestID) Then
+			If Leveler_FinishIfCompleteUnavailable($a_i_QuestID, $a_i_NpcModel) Then Return True
+			; The quest came back while the log was settling. Talk it through.
+			If Not Leveler_HasQuest($a_i_QuestID) Then Return False
+			$l_b_HadQuest = True
+		EndIf
 	EndIf
 
 	; Do not set a quest active or request its info until it is in the log.
@@ -39,7 +60,12 @@ Func Leveler_QuestLoop($a_i_QuestID, $a_f_X, $a_f_Y, $a_i_Dialog, $a_s_Mode = "a
 		If Leveler_IsWiped() Then Return False
 		; Step dialogs must actually be sent. "No marker on the nearest NPC" is not success
 		; before we have walked to the quest NPC.
-		If $a_s_Mode <> "step" And Leveler_QuestActionSucceeded($a_i_QuestID, $a_s_Mode, $a_i_NpcModel, $l_i_StartMap, $l_b_HadQuest) Then ExitLoop
+		; A complete still in the log has to be talked through. A quest-log flicker is not a hand-in.
+		If $a_s_Mode = "complete" And $l_b_HadQuest And Not $l_b_Talked Then
+			; Walk and talk below.
+		ElseIf $a_s_Mode <> "step" And Leveler_QuestActionSucceeded($a_i_QuestID, $a_s_Mode, $a_i_NpcModel, $l_i_StartMap, $l_b_HadQuest) Then
+			ExitLoop
+		EndIf
 		If $a_s_Mode = "step" And $l_i_Attempt > 1 And Leveler_QuestActionSucceeded($a_i_QuestID, $a_s_Mode, $a_i_NpcModel, $l_i_StartMap, $l_b_HadQuest) Then ExitLoop
 		If $a_s_Mode = "step" And $a_i_QuestID <> 0 And Quest_GetQuestInfo($a_i_QuestID, "IsCompleted") Then ExitLoop
 
@@ -89,11 +115,15 @@ Func Leveler_QuestTalk($a_f_X, $a_f_Y, $a_i_QuestID, $a_s_Mode, $a_i_Dialog, $a_
 	EndIf
 	If Map_GetMapID() <> $l_i_StartMap Then Return True
 
-	Local $l_i_Npc = Leveler_ResolveTalkNpc($a_f_X, $a_f_Y, $a_i_NpcModel)
+	Local $l_i_Npc = 0
+	; Forming A Party is handed in to Ludo. Togo is not the reward NPC for #440.
+	If $a_i_QuestID = $QUEST_FORMING_A_PARTY Then $l_i_Npc = Leveler_GetAgentByName("Ludo")
+	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_ResolveTalkNpc($a_f_X, $a_f_Y, $a_i_NpcModel)
 	If $l_i_Npc = 0 Then
 		Out("[Quest] No NPC near " & Round($a_f_X) & ", " & Round($a_f_Y))
 		Return False
 	EndIf
+	Out("[Quest] Talking to " & Agent_GetAgentInfo($l_i_Npc, "Name") & " for #" & $a_i_QuestID & " " & $a_s_Mode)
 
 	Agent_ChangeTarget($l_i_Npc)
 	Sleep(150)
@@ -208,6 +238,8 @@ Func Leveler_QuestActionSucceeded($a_i_QuestID, $a_s_Mode, $a_i_NpcModel, $a_i_S
 			If $a_i_QuestID = $QUEST_SECONDARY Then Return Leveler_SecondaryRewardTaken()
 			If $a_i_QuestID = $QUEST_FORMAL_INTRO Then Return Leveler_FormalIntroductionTurnedIn()
 			If Leveler_QuestNeedsHandIn($a_i_QuestID) Then Return False
+			; One missing read after a map load is not a hand-in.
+			If Not Leveler_QuestLeftLog($a_i_QuestID) Then Return False
 			If Leveler_IsQuestDone($a_i_QuestID) Or Leveler_QuestFinished($a_i_QuestID) Then Return True
 			; Hand-in removed it from the log during this QuestLoop.
 			Return $a_b_HadQuest
@@ -423,11 +455,49 @@ Func Leveler_FormingPartyNotOffered()
 	Return True
 EndFunc
 
+; True when Forming A Party is actually finished, not merely missing from a loading log.
+Func Leveler_FormingPartyAlreadyHandedIn()
+	If Leveler_QuestNeedsHandIn($QUEST_FORMING_A_PARTY) Then Return False
+	If Leveler_IsQuestDone($QUEST_FORMING_A_PARTY) Then Return True
+	If Leveler_QuestFinished($QUEST_FORMING_A_PARTY) Then Return True
+	If Leveler_HasFormalOrLater() Then Return True
+	Return False
+EndFunc
+
+; True when this quest stays out of the log across a short recheck.
+Func Leveler_QuestLeftLog($a_i_QuestID)
+	If $a_i_QuestID = 0 Then Return False
+	If Leveler_QuestNeedsHandIn($a_i_QuestID) Then Return False
+	Sleep(400)
+	If Leveler_QuestNeedsHandIn($a_i_QuestID) Then Return False
+	Return True
+EndFunc
+
+; Wait until this quest is readable in the log, or the timeout ends.
+Func Leveler_WaitForQuestInLog($a_i_QuestID, $a_i_Timeout = 4000)
+	If $a_i_QuestID = 0 Then Return False
+	If Leveler_HasQuest($a_i_QuestID) Or Leveler_QuestReadyForReward($a_i_QuestID) Then Return True
+	Local $l_h_Wait = TimerInit()
+	While TimerDiff($l_h_Wait) < $a_i_Timeout
+		If $g_b_LevelerPaused Then Return False
+		Sleep(200)
+		If Leveler_HasQuest($a_i_QuestID) Or Leveler_QuestReadyForReward($a_i_QuestID) Then Return True
+	WEnd
+	Return Leveler_HasQuest($a_i_QuestID) Or Leveler_QuestReadyForReward($a_i_QuestID)
+EndFunc
+
 ; After talking and sending complete: no reward dialog means the quest is already handed in.
 ; A quest still in the log is not handed in, even when the NPC has no marker.
+; Recheck first: the log can be blank for a moment after zoning into Sunqua Vale.
 Func Leveler_FinishIfCompleteUnavailable($a_i_QuestID, $a_i_NpcModel = 0)
 	If $a_i_QuestID = $QUEST_SECONDARY Then Return Leveler_SecondaryRewardTaken()
 	If $a_i_QuestID = $QUEST_FORMAL_INTRO Then Return Leveler_FormalIntroductionTurnedIn()
+	Local $i
+	For $i = 1 To 8
+		If Leveler_QuestReadyForReward($a_i_QuestID) Then Return False
+		If Leveler_QuestNeedsHandIn($a_i_QuestID) Then Return False
+		Sleep(250)
+	Next
 	If Leveler_QuestReadyForReward($a_i_QuestID) Then Return False
 	If Leveler_QuestNeedsHandIn($a_i_QuestID) Then Return False
 	Leveler_MarkQuestDone($a_i_QuestID, True)
