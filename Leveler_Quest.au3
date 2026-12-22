@@ -505,4 +505,59 @@ Func Leveler_FinishIfCompleteUnavailable($a_i_QuestID, $a_i_NpcModel = 0)
 	Return True
 EndFunc
 
+; Formal Introduction objective text. Decode can come back empty on the first read.
+Func Leveler_FormalObjectiveText()
+	If Not Leveler_QuestInLog($QUEST_FORMAL_INTRO) Then Return ""
+	Local $l_s_Text = ""
+	Local $i
+	For $i = 1 To 4
+		$l_s_Text = Quest_GetQuestInfo($QUEST_FORMAL_INTRO, "Objectives")
+		If $l_s_Text <> "" And $l_s_Text <> "0" Then Return $l_s_Text
+		Sleep(200)
+	Next
+	Return ""
+EndFunc
+
+; True while A Formal Introduction still says to meet Master Togo.
+; The objectives string keeps the finished Meet line after the dialog, so a later
+; objective means the meeting is done. An empty read stays pending.
+Func Leveler_FormalMeetTogoPending()
+	If Not Leveler_QuestInLog($QUEST_FORMAL_INTRO) Then Return False
+	If Leveler_QuestReadyForReward($QUEST_FORMAL_INTRO) Then Return False
+	Local $l_s_Text = Leveler_FormalObjectiveText()
+	If $l_s_Text = "" Then Return True
+	If StringInStr($l_s_Text, "Accompany Master Togo") Then Return False
+	If StringInStr($l_s_Text, "Guardsman Zui") Then Return False
+	If StringInStr($l_s_Text, "Guardsman Kayao") Then Return False
+	If StringInStr($l_s_Text, "Meet Master Togo") Then Return True
+	Return True
+EndFunc
+
+; Wait until the Master Togo dialog has advanced A Formal Introduction.
+Func Leveler_WaitFormalMeetTogoDone($a_i_Timeout = 8000)
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Then Return False
+		If Not Leveler_FormalMeetTogoPending() Then Return True
+		Sleep(250)
+	WEnd
+	Return Not Leveler_FormalMeetTogoPending()
+EndFunc
+
+; After the one dialog, wait until the quest advances or Master Togo starts the escort.
+Func Leveler_WaitFormalTogoDialogDone($a_f_StartX, $a_f_StartY, $a_i_Timeout = 8000)
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Then Return False
+		If Not Leveler_FormalMeetTogoPending() Then Return True
+		Local $l_i_Togo = Leveler_FindMasterTogo($a_f_StartX, $a_f_StartY)
+		If $l_i_Togo <> 0 Then
+			Local $l_f_Moved = Sqrt((Agent_GetAgentInfo($l_i_Togo, "X") - $a_f_StartX) ^ 2 + (Agent_GetAgentInfo($l_i_Togo, "Y") - $a_f_StartY) ^ 2)
+			If $l_f_Moved > 150 Then Return True
+		EndIf
+		Sleep(250)
+	WEnd
+	Return True
+EndFunc
+
 #EndRegion Resume

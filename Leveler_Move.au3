@@ -652,9 +652,14 @@ Func Leveler_StepOutpost($a_i_Step)
 	Switch $a_i_Step
 		Case $LEVELER_STEP_PARTY, $LEVELER_STEP_SECONDARY, $LEVELER_STEP_XUNLAI, $LEVELER_STEP_WEAPON, $LEVELER_STEP_ARMOR, $LEVELER_STEP_DESTROY, $LEVELER_STEP_BAGS, $LEVELER_STEP_SKILLS, $LEVELER_STEP_SKILLS2, $LEVELER_STEP_THREAT, $LEVELER_STEP_ROAD
 			Return $MAP_SHING_JEA
-		Case $LEVELER_STEP_TO_CHO, $LEVELER_STEP_CHO_MISSION
+		Case $LEVELER_STEP_TO_CHO
+			; Cho unlocks on the first visit. Until Kayao can take the reward, stay on the Sunqua walk and speak to Master Togo.
+			If Leveler_FormalIntroductionTurnedIn() Or Leveler_QuestReadyForReward($QUEST_FORMAL_INTRO) Then
+				If Map_IsMapUnlocked($MAP_CHO_OUTPOST) Then Return $MAP_CHO_OUTPOST
+			EndIf
+			Return $MAP_SHING_JEA
+		Case $LEVELER_STEP_CHO_MISSION
 			If Map_IsMapUnlocked($MAP_CHO_OUTPOST) Then Return $MAP_CHO_OUTPOST
-			If $a_i_Step = $LEVELER_STEP_TO_CHO Then Return $MAP_SHING_JEA
 			Return $MAP_CHO_OUTPOST
 		Case $LEVELER_STEP_ATTR_1, $LEVELER_STEP_TENGU
 			Return $MAP_RAN_MUSU
@@ -725,8 +730,10 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 		Case $LEVELER_STEP_SECONDARY
 			Return $a_i_Map = $MAP_LINNOK
 		Case $LEVELER_STEP_TO_CHO
-			If Map_IsMapUnlocked($MAP_CHO_OUTPOST) Then Return $a_i_Map = $MAP_CHO_OUTPOST
-			Return $a_i_Map = $MAP_SHING_JEA Or $a_i_Map = $MAP_SUNQUA_VALE
+			If Leveler_FormalIntroductionTurnedIn() Or Leveler_QuestReadyForReward($QUEST_FORMAL_INTRO) Then
+				Return $a_i_Map = $MAP_CHO_OUTPOST Or $a_i_Map = $MAP_SUNQUA_VALE
+			EndIf
+			Return $a_i_Map = $MAP_SHING_JEA Or $a_i_Map = $MAP_SUNQUA_VALE Or $a_i_Map = $MAP_CHO_OUTPOST
 		Case $LEVELER_STEP_CHO_MISSION
 			Return $a_i_Map = $MAP_CHO_OUTPOST Or $a_i_Map = $MAP_CHO_MISSION Or $a_i_Map = $MAP_RAN_MUSU Or $a_i_Map = $MAP_SUNQUA_VALE Or $a_i_Map = $MAP_CHO_EXPLORABLE
 		Case $LEVELER_STEP_ATTR_1
@@ -913,8 +920,55 @@ Func Leveler_GetTogo($a_f_NearX = 0, $a_f_NearY = 0)
 		EndIf
 	Next
 	If $l_i_Best <> 0 Then Return $l_i_Best
-	If $a_f_NearX <> 0 Or $a_f_NearY <> 0 Then Return Leveler_GetNearestNPCAt($a_f_NearX, $a_f_NearY, 700)
 	Return 0
+EndFunc
+
+; True when this agent is Master Togo. The Sunqua escort is not a town NPC.
+Func Leveler_AgentIsMasterTogo($a_i_Agent)
+	If $a_i_Agent = 0 Then Return False
+	If Agent_GetAgentPtr($a_i_Agent) = 0 Then Return False
+	If Agent_GetAgentInfo($a_i_Agent, "IsDead") Then Return False
+	If Leveler_IsTogoModel(Agent_GetAgentInfo($a_i_Agent, "PlayerNumber")) Then Return True
+	If StringInStr(Agent_GetAgentInfo($a_i_Agent, "Name"), "Togo") Then Return True
+	Return False
+EndFunc
+
+; Master Togo by name or model. Does not fall back to a nearby stranger.
+Func Leveler_FindMasterTogo($a_f_NearX = 0, $a_f_NearY = 0)
+	Local $l_i_Best = 0
+	Local $l_f_Best = 999999
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $l_i_Me = Agent_GetMyID()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If $i = $l_i_Me Then ContinueLoop
+		If Not Leveler_AgentIsMasterTogo($i) Then ContinueLoop
+		If $a_f_NearX = 0 And $a_f_NearY = 0 Then Return $i
+		Local $l_f_Dist = Agent_GetDistanceToXY($a_f_NearX, $a_f_NearY, $i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+; Log living agents near a point when Master Togo was not identified.
+Func Leveler_LogAgentsNear($a_f_X, $a_f_Y, $a_f_Range = 1200)
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $l_i_Me = Agent_GetMyID()
+	Local $l_i_Shown = 0
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If $i = $l_i_Me Then ContinueLoop
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($a_f_X, $a_f_Y, $i)
+		If $l_f_Dist > $a_f_Range Then ContinueLoop
+		Out("[Step] Nearby agent " & Agent_GetAgentInfo($i, "Name") & " model " & Agent_GetAgentInfo($i, "PlayerNumber") & " at " & Round(Agent_GetAgentInfo($i, "X")) & ", " & Round(Agent_GetAgentInfo($i, "Y")))
+		$l_i_Shown += 1
+		If $l_i_Shown >= 8 Then ExitLoop
+	Next
 EndFunc
 
 ; Model ID of the Togo agent currently on this map, or 0.
@@ -965,7 +1019,7 @@ Func Leveler_FollowTogo($a_i_Timeout = 180000)
 	Local $l_h_Timer = TimerInit()
 	Local $l_f_LastX = $TOGO_SUNQUA_X
 	Local $l_f_LastY = $TOGO_SUNQUA_Y
-	Local $l_i_Togo = Leveler_GetTogo($l_f_LastX, $l_f_LastY)
+	Local $l_i_Togo = Leveler_FindMasterTogo($l_f_LastX, $l_f_LastY)
 	If $l_i_Togo <> 0 Then
 		$l_f_LastX = Agent_GetAgentInfo($l_i_Togo, "X")
 		$l_f_LastY = Agent_GetAgentInfo($l_i_Togo, "Y")
@@ -980,7 +1034,7 @@ Func Leveler_FollowTogo($a_i_Timeout = 180000)
 			Return True
 		EndIf
 
-		$l_i_Togo = Leveler_GetTogo($l_f_LastX, $l_f_LastY)
+		$l_i_Togo = Leveler_FindMasterTogo($l_f_LastX, $l_f_LastY)
 		If $l_i_Togo = 0 Then
 			Map_Move($l_f_LastX, $l_f_LastY, 0)
 			Sleep(400)
@@ -993,10 +1047,7 @@ Func Leveler_FollowTogo($a_i_Timeout = 180000)
 		$l_f_LastX = $l_f_X
 		$l_f_LastY = $l_f_Y
 
-		If $l_f_Dist > 180 Then
-			Map_Move($l_f_X, $l_f_Y, 0)
-			If $l_f_Dist > 450 Then Agent_GoNPC($l_i_Togo)
-		EndIf
+		If $l_f_Dist > 180 Then Map_Move($l_f_X, $l_f_Y, 0)
 
 		Local $l_f_Zui = Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y, $l_i_Togo)
 		If $l_f_Zui < 400 And $l_f_Dist < 350 Then

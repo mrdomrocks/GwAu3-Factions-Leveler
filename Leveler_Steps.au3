@@ -639,25 +639,46 @@ Func Leveler_BuyKainengInterrupts()
 	Return Leveler_EquipTrainerSkills()
 EndFunc
 
-; True when standing at Togo's Sunqua Vale start point.
-Func Leveler_NearSunquaTogoStart()
-	If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return False
-	Return Agent_GetDistanceToXY($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y) < 800
-EndFunc
+; Speak to Master Togo once. One dialog, then the escort can start.
+Func Leveler_SpeakToMasterTogo()
+	If $g_b_FormalTogoSpoken Or Not Leveler_FormalMeetTogoPending() Then Return True
 
-; True while Master Togo is still waiting at the Sunqua Vale gate.
-; Player distance is not enough: a reload can put the character off the start tile
-; before the talk, and skipping then walks to Guardsman Zui without meeting Togo.
-Func Leveler_SunquaTogoTalkPending()
-	If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return False
-	Local $l_i_Togo = Leveler_GetTogo($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y)
-	Local $l_b_IsTogo = False
-	If $l_i_Togo <> 0 Then
-		If Leveler_IsTogoModel(Agent_GetAgentInfo($l_i_Togo, "PlayerNumber")) Then $l_b_IsTogo = True
-		If StringInStr(Agent_GetAgentInfo($l_i_Togo, "Name"), "Togo") Then $l_b_IsTogo = True
+	Local $l_i_Togo = Leveler_FindMasterTogo()
+	If $l_i_Togo = 0 Then
+		Out("[Step] Walking to Master Togo at " & Round($TOGO_SUNQUA_X) & ", " & Round($TOGO_SUNQUA_Y))
+		If Not Leveler_MoveTo($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y, False) Then Return False
+		$l_i_Togo = Leveler_FindMasterTogo($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y)
 	EndIf
-	If Not $l_b_IsTogo Then Return Leveler_NearSunquaTogoStart() Or Agent_GetDistanceToXY($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y) < 2500
-	Return Agent_GetDistanceToXY($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y, $l_i_Togo) < 600
+	If $l_i_Togo = 0 Then
+		Sleep(500)
+		$l_i_Togo = Leveler_FindMasterTogo()
+	EndIf
+	If $l_i_Togo = 0 Then
+		Out("[Step] Master Togo not found in Sunqua Vale")
+		Leveler_LogAgentsNear($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y, 2500)
+		Return False
+	EndIf
+
+	Local $l_f_TogoX = Agent_GetAgentInfo($l_i_Togo, "X")
+	Local $l_f_TogoY = Agent_GetAgentInfo($l_i_Togo, "Y")
+	Out("[Step] Master Togo is " & Agent_GetAgentInfo($l_i_Togo, "Name") & " model " & Agent_GetAgentInfo($l_i_Togo, "PlayerNumber") & " at " & Round($l_f_TogoX) & ", " & Round($l_f_TogoY))
+	If Agent_GetDistance($l_i_Togo) > 250 Then
+		If Not Leveler_MoveTo($l_f_TogoX, $l_f_TogoY, False) Then Return False
+	EndIf
+
+	$l_i_Togo = Leveler_FindMasterTogo($l_f_TogoX, $l_f_TogoY)
+	If $l_i_Togo = 0 Then
+		Out("[Step] Master Togo left before the dialog finished")
+		Return False
+	EndIf
+	If Not Leveler_FormalMeetTogoPending() Then Return True
+
+	Out("[Step] Sending one Master Togo dialog.")
+	If Not Leveler_TalkAndDialog($l_i_Togo, $DIALOG_FORMAL_TOGO_TALK) Then Return False
+	$g_b_FormalTogoSpoken = True
+	Leveler_WaitFormalTogoDialogDone($l_f_TogoX, $l_f_TogoY, 8000)
+	Out("[Step] Master Togo dialog sent. Following Master Togo. Formal Introduction: " & Leveler_FormalObjectiveText())
+	Return True
 EndFunc
 
 ; Talk to Zui in Sunqua Vale for Formal Introduction.
@@ -696,38 +717,30 @@ Func Leveler_TalkToGuardsmanZui()
 	Return Leveler_HandInFormalAtKayao()
 EndFunc
 
-; Talk to Togo in Sunqua Vale for Formal Introduction.
+; Speak to Master Togo once in Sunqua Vale, then follow him to Guardsman Zui.
 Func Leveler_TalkToSunquaTogo()
-	If Not Leveler_SunquaTogoTalkPending() Then
-		Out("[Step] Togo start talk already done; going to Guardsman Zui")
-		Return Leveler_TalkToGuardsmanZui()
+	If Not $g_b_FormalTogoSpoken And Leveler_FormalMeetTogoPending() Then
+		Out("[Step] Formal Introduction still needs Master Togo. Speaking to him once before following.")
+		If Not Leveler_SpeakToMasterTogo() Then Return False
+	ElseIf Not Leveler_FormalMeetTogoPending() Then
+		$g_b_FormalTogoSpoken = True
 	EndIf
-	Out("[Step] Talking to Master Togo in Sunqua Vale at " & Round($TOGO_SUNQUA_X) & ", " & Round($TOGO_SUNQUA_Y))
-	If Not Leveler_MoveTo($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y, False) Then Return False
-	Local $l_i_Togo = Leveler_GetTogo($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y)
-	Local $l_b_IsTogo = False
-	If $l_i_Togo <> 0 Then
-		If Leveler_IsTogoModel(Agent_GetAgentInfo($l_i_Togo, "PlayerNumber")) Then $l_b_IsTogo = True
-		If StringInStr(Agent_GetAgentInfo($l_i_Togo, "Name"), "Togo") Then $l_b_IsTogo = True
-	EndIf
-	If Not $l_b_IsTogo Then
-		Out("[Step] Master Togo not found in Sunqua Vale")
+	If Not $g_b_FormalTogoSpoken And Leveler_FormalMeetTogoPending() Then
+		Out("[Step] Master Togo has not been spoken to. Not pathing on.")
 		Return False
 	EndIf
-	Out("[Step] Sending Togo dialogs 0x15 and 0x813E04")
-	If Not Leveler_TalkAndDialog($l_i_Togo, $DIALOG_FORMAL_TOGO_TALK) Then Return False
-	Sleep(400)
-	Ui_Dialog($DIALOG_FORMAL_STEP)
-	Sleep(1500)
+
 	If Map_GetMapID() = $MAP_SUNQUA_VALE Then
-		If Not Leveler_FollowTogo() Then Return False
+		If Leveler_FindMasterTogo() <> 0 Then
+			Out("[Step] Following Master Togo to Guardsman Zui.")
+			If Not Leveler_FollowTogo() Then Return False
+		Else
+			; Togo is gone. Walk the Sunqua points, then talk to Guardsman Zui.
+			If Not Leveler_MoveTo(16182.62, -7841.86, False) Then Return False
+			If Not Leveler_MoveTo(6611.58, 15847.51, False) Then Return False
+		EndIf
 	EndIf
-	If Map_GetMapID() = $MAP_SUNQUA_VALE Then
-		; Py4GW walks these Sunqua points before Guardsman Zui.
-		If Not Leveler_MoveTo(16182.62, -7841.86, False) Then Return False
-		If Not Leveler_MoveTo(6611.58, 15847.51, False) Then Return False
-		Return Leveler_TalkToGuardsmanZui()
-	EndIf
+	If Map_GetMapID() = $MAP_SUNQUA_VALE Then Return Leveler_TalkToGuardsmanZui()
 	If Map_GetMapID() <> $MAP_CHO_OUTPOST Then
 		If Not Map_WaitMapLoading($MAP_CHO_OUTPOST) Then Return False
 	EndIf
@@ -797,22 +810,26 @@ Func Leveler_Step_ToChosEstate()
 	$g_s_CurrentHeader = "To Minister Cho's Estate"
 	Out("=== " & $g_s_CurrentHeader & " ===")
 	If Not Leveler_WaitUntilMapReady() Then Return False
-	If Map_IsMapUnlocked($MAP_CHO_OUTPOST) Then
-		If Map_GetMapID() <> $MAP_CHO_OUTPOST Or Not Map_GetInstanceInfo("IsOutpost") Then
-			Out("[Step] Cho's Estate is unlocked. Map-traveling instead of walking Sunqua.")
-			If Not Leveler_Travel($MAP_CHO_OUTPOST) Then Return False
+	; Map travel is only safe after the Sunqua escort. An unlocked Cho map must not skip Master Togo.
+	If Leveler_QuestReadyForReward($QUEST_FORMAL_INTRO) Or Leveler_FormalIntroductionTurnedIn() Then
+		If Map_IsMapUnlocked($MAP_CHO_OUTPOST) Then
+			If Map_GetMapID() <> $MAP_CHO_OUTPOST Or Not Map_GetInstanceInfo("IsOutpost") Then
+				Out("[Step] Formal Introduction is ready for Kayao. Map-traveling to Minister Cho's Estate.")
+				If Not Leveler_Travel($MAP_CHO_OUTPOST) Then Return False
+			EndIf
+			Return Leveler_HandInFormalAtKayao(False)
 		EndIf
-		Return Leveler_HandInFormalAtKayao(False)
 	EndIf
 	If Map_GetMapID() = $MAP_CHO_OUTPOST And Map_GetInstanceInfo("IsOutpost") Then
-		Return Leveler_HandInFormalAtKayao(False)
+		If Leveler_FormalMeetTogoPending() Then
+			Out("[Step] Formal Introduction still needs Master Togo. Returning to Shing Jea Monastery.")
+			If Not Leveler_Travel($MAP_SHING_JEA) Then Return False
+		Else
+			Return Leveler_HandInFormalAtKayao(False)
+		EndIf
 	EndIf
 	If Map_GetMapID() = $MAP_SUNQUA_VALE Then
 		Leveler_SetPacifist()
-		If Not Leveler_SunquaTogoTalkPending() Then
-			Out("[Step] Master Togo is not at the Sunqua Vale gate; going to Guardsman Zui")
-			Return Leveler_TalkToGuardsmanZui()
-		EndIf
 		Return Leveler_TalkToSunquaTogo()
 	EndIf
 
