@@ -336,23 +336,44 @@ Func Leveler_CacheUtilityAIForMap($a_i_MapID)
 	Return True
 EndFunc
 
+; Comma-separated live skill ids, for a cache failure log.
+Func Leveler_LiveSkillIds()
+	Local $l_s_Ids = ""
+	Local $i
+	For $i = 1 To 8
+		If $i > 1 Then $l_s_Ids &= ","
+		$l_s_Ids &= Skill_GetSkillbarInfo($i, "SkillID")
+	Next
+	Return $l_s_Ids
+EndFunc
+
+; True when the skillbar pointer is readable and every slot is empty.
+; A new Factions character has no skills on Monastery Overlook, and the starter
+; template stays empty until the Zhao Di skills are equipped.
+Func Leveler_LiveSkillBarEmpty()
+	If Not Leveler_RebindSkillbarPtr() Then Return False
+	Local $i
+	For $i = 1 To 8
+		If Skill_GetSkillbarInfo($i, "SkillID") <> 0 Then Return False
+	Next
+	Return True
+EndFunc
+
 ; True when every live skill id is in the static cache and has a BestTarget name.
 Func Leveler_SkillCacheMatchesBar()
 	If Not Leveler_RebindSkillbarPtr() Then Return False
 	Local $i
-	Local $l_b_Any = False
 	For $i = 1 To 8
 		Local $l_i_Live = Skill_GetSkillbarInfo($i, "SkillID")
 		If $l_i_Live = 0 Then ContinueLoop
-		$l_b_Any = True
 		If UAI_GetStaticSkillInfo($i, $GC_UAI_STATIC_SKILL_SkillID) <> $l_i_Live Then Return False
 		If $g_as_BestTargetCache[$i] = "" Or $g_as_CanUseCache[$i] = "" Then
 			; An unmapped skill has no handler. The two signets are bound by the leveler.
 			If $l_i_Live = $SKILL_SIGNET_OF_DISRUPTION Or $l_i_Live = $SKILL_LEECH_SIGNET Then Return False
 		EndIf
 	Next
-	; A knocked-down bar can read empty. Keep the last cache instead of treating that as a miss.
-	If Not $l_b_Any Then Return $g_b_UAIReady
+	; No live skills is a match. A new character has an empty bar, and a knockdown
+	; can clear the live ids. The previous static cache stays until a skill returns.
 	Return True
 EndFunc
 
@@ -378,7 +399,9 @@ Func Leveler_CacheSkillBarNow()
 		EndIf
 		Sleep(250)
 	Next
-	Out("[Combat] Live skill bar was not cached. Type " & Map_GetInstanceInfo("Type") & " charExplorable " & Map_GetCharacterInfo("IsExplorable") & " mapType " & Map_GetCharacterInfo("CurrentMapType"))
+	Local $l_s_Bar = "skillbar missing"
+	If Leveler_RebindSkillbarPtr() Then $l_s_Bar = Leveler_LiveSkillIds()
+	Out("[Combat] Live skill bar was not cached. Type " & Map_GetInstanceInfo("Type") & " charExplorable " & Map_GetCharacterInfo("IsExplorable") & " mapType " & Map_GetCharacterInfo("CurrentMapType") & " bar " & $l_s_Bar)
 	Return False
 EndFunc
 
@@ -391,6 +414,7 @@ Func Leveler_LogSkillCache()
 		$l_s_Ids &= UAI_GetStaticSkillInfo($i, $GC_UAI_STATIC_SKILL_SkillID)
 	Next
 	Out("[Combat] Cached skill bar on map " & Map_GetMapID() & " type " & Map_GetInstanceInfo("Type") & ": " & $l_s_Ids)
+	If Leveler_LiveSkillBarEmpty() Then Out("[Combat] Skill bar is empty. Continuing until skills are equipped.")
 EndFunc
 
 ; Turn combat mode off so pathing does not fight.
