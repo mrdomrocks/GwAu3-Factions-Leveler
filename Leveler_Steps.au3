@@ -532,12 +532,12 @@ Func Leveler_Step_DestroyStarter()
 	Return Leveler_DestroyStarterArmorAndJunk()
 EndFunc
 
-; Buy a bag and belt pouch.
+; Buy a bag, belt pouch, and Small Equipment Pack.
 Func Leveler_Step_ExtendInventory()
 	$g_s_CurrentHeader = "Extend Inventory"
 	Out("=== " & $g_s_CurrentHeader & " ===")
 	If Leveler_HasExtendedBags() Then
-		Out("[Step] Belt Pouch is equipped; inventory already extended")
+		Out("[Step] Belt Pouch and equipment pack are equipped; inventory already extended")
 		Return True
 	EndIf
 	If Not Leveler_Travel($MAP_SHING_JEA) Then Return False
