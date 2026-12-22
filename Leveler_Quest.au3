@@ -505,4 +505,42 @@ Func Leveler_FinishIfCompleteUnavailable($a_i_QuestID, $a_i_NpcModel = 0)
 	Return True
 EndFunc
 
+; Formal Introduction objective text. Decode can come back empty on the first read.
+Func Leveler_FormalObjectiveText()
+	If Not Leveler_QuestInLog($QUEST_FORMAL_INTRO) Then Return ""
+	Local $l_s_Text = ""
+	Local $i
+	For $i = 1 To 4
+		$l_s_Text = Quest_GetQuestInfo($QUEST_FORMAL_INTRO, "Objectives")
+		If $l_s_Text <> "" And $l_s_Text <> "0" Then Return $l_s_Text
+		Sleep(200)
+	Next
+	Return ""
+EndFunc
+
+; True while A Formal Introduction still says to meet Master Togo.
+; An empty objective read stays pending. Distance from the gate does not clear the meeting.
+Func Leveler_FormalMeetTogoPending()
+	If Not Leveler_QuestInLog($QUEST_FORMAL_INTRO) Then Return False
+	If Leveler_QuestReadyForReward($QUEST_FORMAL_INTRO) Then Return False
+	Local $l_s_Text = Leveler_FormalObjectiveText()
+	If $l_s_Text = "" Then Return True
+	If StringInStr($l_s_Text, "Meet Master Togo") Then Return True
+	If StringInStr($l_s_Text, "Accompany Master Togo") Then Return False
+	If StringInStr($l_s_Text, "Guardsman Zui") Then Return False
+	If StringInStr($l_s_Text, "Guardsman Kayao") Then Return False
+	Return True
+EndFunc
+
+; Wait until the Master Togo dialog has advanced A Formal Introduction.
+Func Leveler_WaitFormalMeetTogoDone($a_i_Timeout = 8000)
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Then Return False
+		If Not Leveler_FormalMeetTogoPending() Then Return True
+		Sleep(250)
+	WEnd
+	Return Not Leveler_FormalMeetTogoPending()
+EndFunc
+
 #EndRegion Resume
