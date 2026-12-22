@@ -519,16 +519,17 @@ Func Leveler_FormalObjectiveText()
 EndFunc
 
 ; True while A Formal Introduction still says to meet Master Togo.
-; An empty objective read stays pending. Distance from the gate does not clear the meeting.
+; The objectives string keeps the finished Meet line after the dialog, so a later
+; objective means the meeting is done. An empty read stays pending.
 Func Leveler_FormalMeetTogoPending()
 	If Not Leveler_QuestInLog($QUEST_FORMAL_INTRO) Then Return False
 	If Leveler_QuestReadyForReward($QUEST_FORMAL_INTRO) Then Return False
 	Local $l_s_Text = Leveler_FormalObjectiveText()
 	If $l_s_Text = "" Then Return True
-	If StringInStr($l_s_Text, "Meet Master Togo") Then Return True
 	If StringInStr($l_s_Text, "Accompany Master Togo") Then Return False
 	If StringInStr($l_s_Text, "Guardsman Zui") Then Return False
 	If StringInStr($l_s_Text, "Guardsman Kayao") Then Return False
+	If StringInStr($l_s_Text, "Meet Master Togo") Then Return True
 	Return True
 EndFunc
 
