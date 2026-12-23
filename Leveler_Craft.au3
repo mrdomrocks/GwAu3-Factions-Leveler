@@ -1210,16 +1210,38 @@ Func Leveler_GetMaxArmorMatNeeds($a_b_Common, ByRef $a_ai_Models, ByRef $a_ai_Co
 	$a_ai_Counts = $l_ai_C
 EndFunc
 
+; Open Xunlai and move max-armor mats into bags. The merchant buy then covers only the shortfall.
+Func Leveler_TakeMaxArmorMatsFromStorage()
+	Out("[Craft] Checking Xunlai storage for max armor materials")
+	If Not Leveler_OpenXunlaiStorage() Then
+		Out("[Craft] Could not open Xunlai storage before buying max armor materials")
+		Return False
+	EndIf
+	Local $l_ai_CommonM, $l_ai_CommonC, $l_ai_RareM, $l_ai_RareC
+	Leveler_GetMaxArmorMatNeeds(True, $l_ai_CommonM, $l_ai_CommonC)
+	Leveler_GetMaxArmorMatNeeds(False, $l_ai_RareM, $l_ai_RareC)
+	Local $i
+	For $i = 0 To UBound($l_ai_CommonM) - 1
+		Leveler_WithdrawStorageModel($l_ai_CommonM[$i], $l_ai_CommonC[$i])
+	Next
+	For $i = 0 To UBound($l_ai_RareM) - 1
+		Leveler_WithdrawStorageModel($l_ai_RareM[$i], $l_ai_RareC[$i])
+	Next
+	Return True
+EndFunc
+
 ; Buy the common or rare mats for Kaineng max armor.
+; Storage is checked first. Only the amount still missing from bags is bought.
 Func Leveler_BuyMaxArmorMaterials($a_b_Common)
 	Local $l_ai_Models, $l_ai_Counts
 	Leveler_GetMaxArmorMatNeeds($a_b_Common, $l_ai_Models, $l_ai_Counts)
 	For $i = 0 To UBound($l_ai_Models) - 1
 		Local $l_i_Need = $l_ai_Counts[$i]
+		Leveler_WithdrawStorageModel($l_ai_Models[$i], $l_i_Need)
 		Local $l_i_Have = Leveler_CountModel($l_ai_Models[$i], False)
 		Local $l_i_Short = $l_i_Need - $l_i_Have
 		If $l_i_Short <= 0 Then
-			Out("[Craft] Inventory already has " & $l_i_Have & "x model " & $l_ai_Models[$i])
+			Out("[Craft] Bags have " & $l_i_Have & "x model " & $l_ai_Models[$i] & " after the storage check")
 			ContinueLoop
 		EndIf
 		Local $l_i_Buy = $l_i_Short

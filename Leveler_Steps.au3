@@ -2102,6 +2102,10 @@ Func Leveler_Step_CraftMaxArmor()
 	If Not Leveler_Travel($MAP_KAINENG) Then Return False
 	Leveler_SetPacifist()
 	If Not Leveler_InterruptSkillsUnlocked() Then Leveler_BuyKainengInterrupts()
+	; Storage pointers stay empty until the chest is opened. Do this before the merchant.
+	If Not Leveler_TakeMaxArmorMatsFromStorage() Then Return False
+	If Not Leveler_Travel($MAP_KAINENG) Then Return False
+	Leveler_SetPacifist()
 	If Not Leveler_MoveTo(1592.00, -796.00, False) Then Return False
 	Item_WithdrawGold(20000)
 	Sleep(400)
