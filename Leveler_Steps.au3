@@ -1830,12 +1830,12 @@ Func Leveler_Step_ZenDaijunMission()
 		If Not Leveler_WaitUntilMapReady() Then Return False
 		; Stage 1: spend points. Do not reload the bar immediately before Enter Challenge.
 		Leveler_SpendAttributePoints()
-		Out("[Step] Add henchmen, then enter Zen Daijun")
+		Out("[Step] Add henchmen, then leave Zen Daijun and map travel back")
 		If Not Leveler_PrepareMissionParty() Then Return False
-		; Test: skip the portal walk and enter the mission from this outpost instance.
-		; Stage 2: portal round-trip. Party packets plus Enter Challenge in this instance 007.
-		; If Not Leveler_SettlePartyForMission($MAP_ZEN_OP) Then Return False
-		; Stage 3: native Ui_EnterChallenge. Do not add or remove henchmen after the portal.
+		; Stage 2: walk out, wait 30 seconds, map travel back, wait 30 seconds.
+		; Party packets plus Enter Challenge in the same instance crashes the client with 007.
+		If Not Leveler_SettleZenPartyForMission() Then Return False
+		; Stage 3: native Ui_EnterChallenge. Do not add or remove henchmen after the map travel.
 		If Not Leveler_EnterMission("Zen Daijun", $MAP_ZEN_OP) Then Return False
 	EndIf
 	If Not Leveler_WaitUntilMapReady() Then Return False

@@ -1,7 +1,8 @@
 #include-once
 
 ; Ui_EnterChallenge for Cho / Zen (native Canthan), and the wait for the next outpost after a mission.
-; Caller adds henchmen, walks out the portal and back, then Leveler_EnterMission.
+; Cho adds henchmen, walks out the portal and back, then Leveler_EnterMission.
+; Zen adds henchmen, walks out, waits 30 seconds, map travels back, waits 30 seconds, then enters.
 ; Enter Challenge in the same instance that just changed the party crashes the client with 007.
 
 #Region Mission
@@ -307,6 +308,57 @@ Func Leveler_SettlePartyForMission($a_i_Outpost)
 		Return False
 	EndIf
 	Return Leveler_ReturnToMissionOutpost($a_i_Outpost)
+EndFunc
+
+; Hold still after a Zen zone. Pause or a dropped client ends the wait.
+Func Leveler_WaitMissionSettle($a_i_Ms = 30000)
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Ms
+		If $g_b_LevelerPaused Then Return False
+		If Leveler_ClientDisconnected() Then
+			$g_b_ConnectionLost = True
+			If Not Leveler_WaitUntilMapReady() Then Return False
+		EndIf
+		Sleep(250)
+	WEnd
+	Return Leveler_WaitUntilMapReady()
+EndFunc
+
+; Zen: walk out to Haiju, wait, map travel back, wait. Do not walk the portal back in.
+Func Leveler_SettleZenPartyForMission()
+	If Leveler_InMissionInstance($MAP_ZEN_OP) Then Return True
+	If Map_GetMapID() <> $MAP_ZEN_OP Or Not Leveler_IsOutpost() Then
+		If Leveler_MissionPortalMap($MAP_ZEN_OP, Map_GetMapID()) Then
+			If Not Leveler_ReturnToMissionOutpost($MAP_ZEN_OP) Then Return False
+		Else
+			If Not Leveler_Travel($MAP_ZEN_OP) Then Return False
+		EndIf
+	EndIf
+	If Map_GetMapID() <> $MAP_ZEN_OP Or Not Leveler_IsOutpost() Then
+		Out("[Step] Not in Zen Daijun outpost before walking out (map " & Map_GetMapID() & ")")
+		Return False
+	EndIf
+
+	Out("[Step] Party stays as it is. Walking out of Zen Daijun")
+	If Not Leveler_LeaveViaPortal($MAP_ZEN_OP) Then Return False
+	If Leveler_InMissionInstance($MAP_ZEN_OP) Then Return True
+	If Not Leveler_InFightInstance() Then
+		Out("[Step] Portal did not reach an explorable (map " & Map_GetMapID() & ", type " & Map_GetInstanceInfo("Type") & ")")
+		Return False
+	EndIf
+	If Not Leveler_WaitUntilMapReady() Then Return False
+	Out("[Step] Waiting 30 seconds outside Zen Daijun")
+	If Not Leveler_WaitMissionSettle(30000) Then Return False
+
+	Out("[Step] Map travel back into Zen Daijun")
+	If Not Leveler_Travel($MAP_ZEN_OP) Then Return False
+	If Map_GetMapID() <> $MAP_ZEN_OP Or Not Leveler_IsOutpost() Then
+		Out("[Step] Map travel did not reach Zen Daijun outpost (map " & Map_GetMapID() & ", type " & Map_GetInstanceInfo("Type") & ")")
+		Return False
+	EndIf
+	Out("[Step] Waiting 30 seconds in Zen Daijun before the mission")
+	If Not Leveler_WaitMissionSettle(30000) Then Return False
+	Return Map_GetMapID() = $MAP_ZEN_OP And Leveler_IsOutpost()
 EndFunc
 
 #EndRegion Mission
