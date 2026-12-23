@@ -2,7 +2,7 @@
 
 ; Ui_EnterChallenge for Cho / Zen (native Canthan), and the wait for the next outpost after a mission.
 ; Cho adds henchmen, walks out the portal and back, then Leveler_EnterMission.
-; Zen adds henchmen, walks out, waits 30 seconds, map travels back, waits 30 seconds, then enters.
+; Zen adds henchmen, walks out, map travels back, waits 30 seconds, then enters.
 ; Enter Challenge in the same instance that just changed the party crashes the client with 007.
 
 #Region Mission
@@ -324,7 +324,7 @@ Func Leveler_WaitMissionSettle($a_i_Ms = 30000)
 	Return Leveler_WaitUntilMapReady()
 EndFunc
 
-; Zen: walk out to Haiju, wait, map travel back, wait. Do not walk the portal back in.
+; Zen: walk out to Haiju, map travel back, wait. Do not walk the portal back in.
 Func Leveler_SettleZenPartyForMission()
 	If Leveler_InMissionInstance($MAP_ZEN_OP) Then Return True
 	If Map_GetMapID() <> $MAP_ZEN_OP Or Not Leveler_IsOutpost() Then
@@ -347,8 +347,6 @@ Func Leveler_SettleZenPartyForMission()
 		Return False
 	EndIf
 	If Not Leveler_WaitUntilMapReady() Then Return False
-	Out("[Step] Waiting 30 seconds outside Zen Daijun")
-	If Not Leveler_WaitMissionSettle(30000) Then Return False
 
 	Out("[Step] Map travel back into Zen Daijun")
 	If Not Leveler_Travel($MAP_ZEN_OP) Then Return False

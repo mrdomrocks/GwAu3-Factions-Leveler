@@ -1832,7 +1832,7 @@ Func Leveler_Step_ZenDaijunMission()
 		Leveler_SpendAttributePoints()
 		Out("[Step] Add henchmen, then leave Zen Daijun and map travel back")
 		If Not Leveler_PrepareMissionParty() Then Return False
-		; Stage 2: walk out, wait 30 seconds, map travel back, wait 30 seconds.
+		; Stage 2: walk out, map travel back, wait 30 seconds.
 		; Party packets plus Enter Challenge in the same instance crashes the client with 007.
 		If Not Leveler_SettleZenPartyForMission() Then Return False
 		; Stage 3: native Ui_EnterChallenge. Do not add or remove henchmen after the map travel.
