@@ -302,12 +302,14 @@ Func Leveler_CureStepComplete()
 	Return False
 EndFunc
 
-; A Master's Burden (#349). Max armor equipped means this character is already past it.
+; A Master's Burden (#349). This step runs after max armor, so armor on the
+; character does not mean the quest is finished. An open quest still needs the
+; Marketplace trip and the Kaineng Docks hand-in.
 Func Leveler_MastersBurdenDone()
-	If Leveler_ArmorSetEquipped(Leveler_GetMaxArmorPieces()) Then Return True
 	If Leveler_HasIncompleteQuest($QUEST_MASTERS_BURDEN) Then Return False
 	; Quest log bit only. Leveler_QuestFinished(#349) calls this function.
 	If Quest_GetQuestInfo($QUEST_MASTERS_BURDEN, "IsCompleted") Then Return True
+	If Leveler_ArmorSetEquipped(Leveler_GetMaxArmorPieces()) Then Return True
 	If Leveler_MoxOrOliasAvailable() Then Return True
 	If $g_ab_QuestDone[$LEVELER_Q_BURDEN] Then Return True
 	Return False
