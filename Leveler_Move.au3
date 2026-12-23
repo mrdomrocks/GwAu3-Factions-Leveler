@@ -1632,6 +1632,23 @@ Func Leveler_WaitCinematic($a_i_StartTimeout = 8000, $a_i_PlayTimeout = 240000)
 	Sleep(500)
 	Return True
 EndFunc
+
+; After a mission fight, keep sending skip until the end cinematic ends or the map changes.
+; The Lost Boy cinematic after the Diseased Minister can stay on screen while the
+; cinematic flag already reads clear, so this does not wait on that flag.
+Func Leveler_SkipEndCinematic($a_i_StartMap, $a_i_Timeout = 120000)
+	Out("[Move] Fight complete. Skipping the end cinematic.")
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Then Return False
+		If Map_GetMapID() <> $a_i_StartMap Then Return True
+		If Map_GetInstanceInfo("IsLoading") Then Return True
+		Cinematic_SkipCinematic()
+		Sleep(250)
+	WEnd
+	Out("[Move] End cinematic skip wait finished on map " & Map_GetMapID())
+	Return True
+EndFunc
 #EndRegion Cinematic
 
 #Region Scrying Pool

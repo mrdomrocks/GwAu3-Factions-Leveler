@@ -1054,9 +1054,16 @@ Func Leveler_ChoKillMinister()
 	Local $l_b_Seen = False
 	While TimerDiff($l_h_Kill) < 300000
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
-		If Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Or Not Leveler_InFightInstance() Then Return True
-		If Leveler_ChoMinisterObjDone() Then Return True
+		If Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Then Return True
+		If Not Leveler_InFightInstance() Then
+			If Leveler_ChoMinisterObjDone() Or $l_b_Seen Then Return Leveler_SkipEndCinematic($l_i_Map)
+			Return True
+		EndIf
 		If Leveler_ChoEscortDead() Then Return False
+		If Leveler_ChoMinisterObjDone() Then
+			Out("[Step] The Diseased Minister fight is complete")
+			Return Leveler_SkipEndCinematic($l_i_Map)
+		EndIf
 		If Leveler_SkipCinematic() Then
 			Sleep(250)
 			ContinueLoop
@@ -1072,14 +1079,15 @@ Func Leveler_ChoKillMinister()
 			Map_Move(Agent_GetAgentInfo($l_i_Boss, "X"), Agent_GetAgentInfo($l_i_Boss, "Y"), 0)
 		ElseIf $l_b_Seen Then
 			Out("[Step] The Diseased Minister is dead")
-			Return True
+			Return Leveler_SkipEndCinematic($l_i_Map)
 		ElseIf Agent_GetDistanceToXY($CHO_MINISTER_X, $CHO_MINISTER_Y) > 400 Then
 			Map_Move($CHO_MINISTER_X, $CHO_MINISTER_Y, 0)
 		EndIf
 		Sleep(300)
 	WEnd
 	Out("[Step] The Diseased Minister fight timed out")
-	Return Map_GetMapID() <> $l_i_Map Or Leveler_ChoMinisterObjDone()
+	If Leveler_ChoMinisterObjDone() Or $l_b_Seen Then Return Leveler_SkipEndCinematic($l_i_Map)
+	Return Map_GetMapID() <> $l_i_Map
 EndFunc
 
 ; Wait until Raitahn Nem is present for Lost Treasure.
