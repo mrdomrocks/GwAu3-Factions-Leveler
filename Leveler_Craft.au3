@@ -85,6 +85,32 @@ Func Leveler_OpenXunlaiStorage()
 	Return True
 EndFunc
 
+; Open the Kaineng Center chest so max armor can read storage mats and gold.
+Func Leveler_OpenKainengXunlaiStorage()
+	If Not Leveler_XunlaiUnlocked() Then
+		Out("[Craft] Xunlai is not unlocked; cannot open storage")
+		Return False
+	EndIf
+	If Map_GetMapID() <> $MAP_KAINENG Then
+		If Not Leveler_Travel($MAP_KAINENG) Then Return False
+	EndIf
+	Out("[Craft] Opening Kaineng Xunlai storage")
+	If Not Leveler_MoveAndDialog($XUNLAI_KAINENG_X, $XUNLAI_KAINENG_Y, $DIALOG_GENERIC_TALK, False, $MODEL_XUNLAI) Then Return False
+	Local $l_i_Xunlai = Leveler_GetAgentByModel($MODEL_XUNLAI)
+	If $l_i_Xunlai <> 0 Then
+		Agent_GoNPC($l_i_Xunlai)
+		Sleep(800)
+	EndIf
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < 5000
+		If $g_b_LevelerPaused Then Return False
+		If Leveler_HasStorageAccess() Then ExitLoop
+		If Item_GetBagPtr($GC_I_INVENTORY_MATERIAL_STORAGE) <> 0 Then ExitLoop
+		Sleep(200)
+	WEnd
+	Return True
+EndFunc
+
 ; Pull gold onto the character. Item_WithdrawGold is a no-op when GoldStorage reads 0.
 Func Leveler_EnsureCharacterGold($a_i_Need)
 	Local $l_i_Char = Item_GetInventoryInfo("GoldCharacter")
@@ -1210,11 +1236,11 @@ Func Leveler_GetMaxArmorMatNeeds($a_b_Common, ByRef $a_ai_Models, ByRef $a_ai_Co
 	$a_ai_Counts = $l_ai_C
 EndFunc
 
-; Open Xunlai and move max-armor mats into bags. The merchant buy then covers only the shortfall.
+; Open the Kaineng chest, move max-armor mats into bags, and withdraw gold for the traders.
 Func Leveler_TakeMaxArmorMatsFromStorage()
-	Out("[Craft] Checking Xunlai storage for max armor materials")
-	If Not Leveler_OpenXunlaiStorage() Then
-		Out("[Craft] Could not open Xunlai storage before buying max armor materials")
+	Out("[Craft] Checking Kaineng Xunlai storage for max armor materials and gold")
+	If Not Leveler_OpenKainengXunlaiStorage() Then
+		Out("[Craft] Could not open Kaineng Xunlai storage before buying max armor materials")
 		Return False
 	EndIf
 	Local $l_ai_CommonM, $l_ai_CommonC, $l_ai_RareM, $l_ai_RareC
@@ -1227,6 +1253,10 @@ Func Leveler_TakeMaxArmorMatsFromStorage()
 	For $i = 0 To UBound($l_ai_RareM) - 1
 		Leveler_WithdrawStorageModel($l_ai_RareM[$i], $l_ai_RareC[$i])
 	Next
+	Out("[Craft] Storage gold before withdraw: " & Item_GetInventoryInfo("GoldStorage"))
+	Item_WithdrawGold(20000)
+	Sleep(400)
+	Out("[Craft] Gold after withdraw: " & Item_GetInventoryInfo("GoldCharacter"))
 	Return True
 EndFunc
 
