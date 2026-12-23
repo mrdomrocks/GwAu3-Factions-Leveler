@@ -2,6 +2,37 @@
 
 ; Pathfinder, travel, NPC talk, combat waits, punch-out, and wipe recover.
 
+; Eye of the North is map 642, or map 821 while the event outpost is active.
+Func Leveler_IsEotnMap($a_i_Map = -1)
+	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
+	Return $a_i_Map = $MAP_EOTN Or $a_i_Map = $MAP_EOTN_EVENT
+EndFunc
+
+Func Leveler_EotnUnlocked()
+	Return Map_IsMapUnlocked($MAP_EOTN) Or Map_IsMapUnlocked($MAP_EOTN_EVENT)
+EndFunc
+
+; Prefer the event outpost when the character is there or that map is unlocked.
+Func Leveler_EotnMapId()
+	Local $l_i_Map = Map_GetMapID()
+	If $l_i_Map = $MAP_EOTN_EVENT Then Return $MAP_EOTN_EVENT
+	If $l_i_Map = $MAP_EOTN Then Return $MAP_EOTN
+	If Map_IsMapUnlocked($MAP_EOTN_EVENT) Then Return $MAP_EOTN_EVENT
+	Return $MAP_EOTN
+EndFunc
+
+; Wait until either Eye of the North outpost has loaded.
+Func Leveler_WaitForEotn($a_i_Timeout = 45000)
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If Leveler_IsEotnMap() And Not Map_GetInstanceInfo("IsLoading") Then Return Leveler_WaitUntilMapReady()
+		Sleep(200)
+	WEnd
+	If Leveler_IsEotnMap() Then Return Leveler_WaitUntilMapReady()
+	Out("[Move] Timed out waiting for Eye of the North (still " & Map_GetMapID() & ")")
+	Return False
+EndFunc
+
 #Region Movement
 ; Mesh walk / Map_MoveLayer wrappers and portal exits.
 ; Bridges need the mesh layer of each waypoint. Rebuilding the route, or finishing on layer 0, walks back off the bridge.
@@ -447,7 +478,7 @@ Func Leveler_ExitEotnToIceCliff()
 	If Map_GetMapID() = $MAP_HOM Then
 		If Not Leveler_Travel($MAP_EOTN) Then Return False
 	EndIf
-	If Map_GetMapID() <> $MAP_EOTN Then
+	If Not Leveler_IsEotnMap() Then
 		If Not Leveler_Travel($MAP_EOTN) Then Return False
 	EndIf
 	Out("[Step] Leaving Eye of the North for Ice Cliff Chasms")
@@ -544,14 +575,16 @@ EndFunc
 ; Walk to a portal coordinate and wait for the destination map.
 Func Leveler_MoveAndExit($a_f_X, $a_f_Y, $a_i_MapID, $a_b_Combat = False)
 	Local $l_i_StartMap = Map_GetMapID()
+	Local $l_b_EotnDest = Leveler_IsEotnMap($a_i_MapID)
+	If $l_b_EotnDest And Leveler_IsEotnMap($l_i_StartMap) Then Return True
 	If $l_i_StartMap = $a_i_MapID Then Return True
 
 	Out("[Move] Exit to map " & $a_i_MapID & " via " & Round($a_f_X) & ", " & Round($a_f_Y))
 	If Not Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat) Then
-		If Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitUntilMapReady()
+		If ($l_b_EotnDest And Leveler_IsEotnMap()) Or Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitUntilMapReady()
 		Out("[Move] Did not reach the portal at " & Round($a_f_X) & ", " & Round($a_f_Y))
 	EndIf
-	If Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitUntilMapReady()
+	If ($l_b_EotnDest And Leveler_IsEotnMap()) Or Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitUntilMapReady()
 
 	; Step past the portal on the plane we are already on. Stopping on the coordinate
 	; is what turns the character around at a bridge exit.
@@ -576,7 +609,8 @@ Func Leveler_MoveAndExit($a_f_X, $a_f_Y, $a_i_MapID, $a_b_Combat = False)
 		EndIf
 		Sleep(400)
 	Next
-	If Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitUntilMapReady()
+	If ($l_b_EotnDest And Leveler_IsEotnMap()) Or Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitUntilMapReady()
+	If $l_b_EotnDest Then Return Leveler_WaitForEotn()
 	If Not Map_WaitMapLoading($a_i_MapID) Then
 		Out("[Move] Timed out waiting for map " & $a_i_MapID & " (still " & Map_GetMapID() & ")")
 		Return False
@@ -634,7 +668,9 @@ EndFunc
 ; $a_b_Rezone True = leave and re-enter the outpost so we spawn at the portal
 ; instead of pathing across town from the last NPC (bag merchant, crafter, ...).
 Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
-	If Map_GetMapID() = $a_i_MapID And Leveler_IsOutpost() Then
+	Local $l_b_EotnDest = Leveler_IsEotnMap($a_i_MapID)
+	If $l_b_EotnDest Then $a_i_MapID = Leveler_EotnMapId()
+	If (($l_b_EotnDest And Leveler_IsEotnMap()) Or Map_GetMapID() = $a_i_MapID) And Leveler_IsOutpost() Then
 		If Not $a_b_Rezone Then Return True
 		Out("[Move] Rezoning map " & $a_i_MapID & " to reset position")
 		If Map_RndTravel($a_i_MapID, True, True) Then Return True
@@ -645,7 +681,14 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 		Out("[Move] Leaving explorable map " & Map_GetMapID() & " to travel to " & $a_i_MapID)
 		If Map_TravelTo($a_i_MapID) Then
 			If Not Leveler_WaitUntilMapReady() Then Return False
-			If Map_GetMapID() = $a_i_MapID Then Return True
+			If ($l_b_EotnDest And Leveler_IsEotnMap()) Or Map_GetMapID() = $a_i_MapID Then Return True
+		EndIf
+		If $l_b_EotnDest And $a_i_MapID = $MAP_EOTN_EVENT And Map_TravelTo($MAP_EOTN) Then
+			If Not Leveler_WaitUntilMapReady() Then Return False
+			If Leveler_IsEotnMap() Then Return True
+		ElseIf $l_b_EotnDest And $a_i_MapID = $MAP_EOTN And Map_TravelTo($MAP_EOTN_EVENT) Then
+			If Not Leveler_WaitUntilMapReady() Then Return False
+			If Leveler_IsEotnMap() Then Return True
 		EndIf
 		Chat_SendChat("resign", "/")
 		Sleep(1200)
@@ -655,8 +698,22 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 		If Not Leveler_WaitUntilMapReady() Then Return False
 	EndIf
 	Out("[Move] Travel to map " & $a_i_MapID)
-	If Not Map_TravelTo($a_i_MapID) Then Return False
-	Return Leveler_WaitUntilMapReady() And Map_GetMapID() = $a_i_MapID
+	If Not Map_TravelTo($a_i_MapID) Then
+		If $l_b_EotnDest And $a_i_MapID = $MAP_EOTN_EVENT Then
+			Out("[Move] Eye of the North event map " & $MAP_EOTN_EVENT & " did not accept travel. Trying map " & $MAP_EOTN & ".")
+			$a_i_MapID = $MAP_EOTN
+			If Not Map_TravelTo($a_i_MapID) Then Return False
+		ElseIf $l_b_EotnDest And $a_i_MapID = $MAP_EOTN Then
+			Out("[Move] Eye of the North map " & $MAP_EOTN & " did not accept travel. Trying event map " & $MAP_EOTN_EVENT & ".")
+			$a_i_MapID = $MAP_EOTN_EVENT
+			If Not Map_TravelTo($a_i_MapID) Then Return False
+		Else
+			Return False
+		EndIf
+	EndIf
+	If Not Leveler_WaitUntilMapReady() Then Return False
+	If $l_b_EotnDest Then Return Leveler_IsEotnMap()
+	Return Map_GetMapID() = $a_i_MapID
 EndFunc
 
 ; Destination outpost for the step. Prefer an unlocked town over walking there.
@@ -692,10 +749,10 @@ Func Leveler_StepOutpost($a_i_Step)
 		Case $LEVELER_STEP_MAX_ARMOR, $LEVELER_STEP_DESTROY_SEITUNG, $LEVELER_STEP_CURE, $LEVELER_STEP_UNLOCK_MOX, $LEVELER_STEP_TO_BOREAL
 			Return $MAP_KAINENG
 		Case $LEVELER_STEP_TO_EOTN
-			If Map_IsMapUnlocked($MAP_EOTN) Then Return $MAP_EOTN
+			If Leveler_EotnUnlocked() Then Return Leveler_EotnMapId()
 			Return $MAP_BOREAL
 		Case $LEVELER_STEP_EOTN_POOL, $LEVELER_STEP_FARM_20, $LEVELER_STEP_TO_GUNNAR
-			Return $MAP_EOTN
+			Return Leveler_EotnMapId()
 		Case $LEVELER_STEP_KILROY
 			Return $MAP_GUNNAR
 		Case $LEVELER_STEP_TO_LA
@@ -770,10 +827,10 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 		Case $LEVELER_STEP_UNLOCK_MOX, $LEVELER_STEP_TO_BOREAL
 			Return $a_i_Map = $MAP_TUNNELS
 		Case $LEVELER_STEP_TO_EOTN
-			If Map_IsMapUnlocked($MAP_EOTN) Then Return $a_i_Map = $MAP_EOTN Or $a_i_Map = $MAP_HOM
+			If Leveler_EotnUnlocked() Then Return Leveler_IsEotnMap($a_i_Map) Or $a_i_Map = $MAP_HOM
 			Return $a_i_Map = $MAP_ICE_CLIFF
 		Case $LEVELER_STEP_EOTN_POOL
-			If Leveler_HomHeroesTalked() Then Return $a_i_Map = $MAP_EOTN Or $a_i_Map = $MAP_ICE_CLIFF Or $a_i_Map = $MAP_NORRHART Or $a_i_Map = $MAP_GUNNAR
+			If Leveler_HomHeroesTalked() Then Return Leveler_IsEotnMap($a_i_Map) Or $a_i_Map = $MAP_ICE_CLIFF Or $a_i_Map = $MAP_NORRHART Or $a_i_Map = $MAP_GUNNAR
 			Return $a_i_Map = $MAP_HOM
 		Case $LEVELER_STEP_ATTR_2
 			Return $a_i_Map = $MAP_ZEN_EXP
@@ -782,7 +839,7 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 		Case $LEVELER_STEP_KILROY
 			Return $a_i_Map = $MAP_KILROY
 		Case $LEVELER_STEP_FARM_20
-			Return $a_i_Map = $MAP_HOM Or $a_i_Map = $MAP_AB Or $a_i_Map = $MAP_EOTN
+			Return $a_i_Map = $MAP_HOM Or $a_i_Map = $MAP_AB Or Leveler_IsEotnMap($a_i_Map)
 		Case $LEVELER_STEP_TO_LONGEYE
 			Return $a_i_Map = $MAP_NORRHART Or $a_i_Map = $MAP_BJORA Or $a_i_Map = $MAP_LONGEYE
 		Case $LEVELER_STEP_VAETTIR
@@ -811,18 +868,23 @@ Func Leveler_EnsureStepOutpost($a_i_Step)
 	Local $l_i_Map = Map_GetMapID()
 	Local $l_i_Outpost = Leveler_StepOutpost($a_i_Step)
 	If $l_i_Outpost = 0 Then Return True
-	If $l_i_Map = $l_i_Outpost And Leveler_IsOutpost() Then Return True
+	If (($l_i_Map = $l_i_Outpost) Or (Leveler_IsEotnMap($l_i_Map) And Leveler_IsEotnMap($l_i_Outpost))) And Leveler_IsOutpost() Then Return True
 	If $l_i_Map = $l_i_Outpost And Leveler_InFightInstance() Then Return True
 	If Leveler_StepAllowsMap($a_i_Step, $l_i_Map) Then Return True
 	If $g_b_ExplorableResume And Not Leveler_IsOutpost() And Leveler_StepHasActiveQuest($a_i_Step) And Leveler_StepAllowsMap($a_i_Step, $l_i_Map) Then
 		Out("[Move] Restart recovery: quest is in the log on map " & $l_i_Map & ". Resuming '" & $g_as_StepNames[$a_i_Step] & "' from here.")
 		Return True
 	EndIf
-	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And ($l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM) And $l_i_Outpost <> $MAP_EOTN And $l_i_Outpost <> $MAP_HOM Then
+	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And (Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM) And Not Leveler_IsEotnMap($l_i_Outpost) And $l_i_Outpost <> $MAP_HOM Then
 		Out("[Move] Against the Destroyers is in the log. Not map-traveling to " & $l_i_Outpost & " for '" & $g_as_StepNames[$a_i_Step] & "'.")
 		Return True
 	EndIf
-	If Not Map_IsMapUnlocked($l_i_Outpost) Then
+	If Leveler_IsEotnMap($l_i_Outpost) Then
+		If Not Leveler_EotnUnlocked() Then
+			Out("[Move] Need Eye of the North for '" & $g_as_StepNames[$a_i_Step] & "' but it is not unlocked yet")
+			Return True
+		EndIf
+	ElseIf Not Map_IsMapUnlocked($l_i_Outpost) Then
 		Out("[Move] Need map " & $l_i_Outpost & " for '" & $g_as_StepNames[$a_i_Step] & "' but it is not unlocked yet")
 		Return True
 	EndIf
@@ -831,7 +893,12 @@ Func Leveler_EnsureStepOutpost($a_i_Step)
 		Out("[Move] Map travel to " & $l_i_Outpost & " failed")
 		Return False
 	EndIf
-	If Map_GetMapID() <> $l_i_Outpost Then
+	If Leveler_IsEotnMap($l_i_Outpost) Then
+		If Not Leveler_IsEotnMap() Then
+			Out("[Move] Map travel did not arrive at Eye of the North (now " & Map_GetMapID() & ")")
+			Return False
+		EndIf
+	ElseIf Map_GetMapID() <> $l_i_Outpost Then
 		Out("[Move] Map travel did not arrive at " & $l_i_Outpost & " (now " & Map_GetMapID() & ")")
 		Return False
 	EndIf

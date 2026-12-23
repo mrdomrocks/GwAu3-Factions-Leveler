@@ -481,8 +481,8 @@ Func Leveler_PastMonasteryArmor()
 	If Leveler_IsQuestDone($QUEST_ROAD_LESS) Then Return True
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map = $MAP_SEITUNG Or $l_i_Map = $MAP_SAOSHANG Or $l_i_Map = $MAP_JAYA Or $l_i_Map = $MAP_HAIJU Or $l_i_Map = $MAP_ZEN_OP Then Return True
-	If $l_i_Map = $MAP_KAINENG Or $l_i_Map = $MAP_MARKETPLACE Or $l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_BOREAL Then Return True
-	If Map_IsMapUnlocked($MAP_KAINENG) Or Map_IsMapUnlocked($MAP_EOTN) Or Map_IsMapUnlocked($MAP_MARKETPLACE) Then Return True
+	If $l_i_Map = $MAP_KAINENG Or $l_i_Map = $MAP_MARKETPLACE Or Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_BOREAL Then Return True
+	If Map_IsMapUnlocked($MAP_KAINENG) Or Leveler_EotnUnlocked() Or Map_IsMapUnlocked($MAP_MARKETPLACE) Then Return True
 	Return False
 EndFunc
 
@@ -543,7 +543,7 @@ EndFunc
 Func Leveler_IsPastCureMap($a_i_Map = -1)
 	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
 	Switch $a_i_Map
-		Case $MAP_BOREAL, $MAP_TUNNELS, $MAP_ICE_CLIFF, $MAP_EOTN, $MAP_HOM, $MAP_AB, $MAP_NORRHART, _
+		Case $MAP_BOREAL, $MAP_TUNNELS, $MAP_ICE_CLIFF, $MAP_EOTN, $MAP_EOTN_EVENT, $MAP_HOM, $MAP_AB, $MAP_NORRHART, _
 				$MAP_GUNNAR, $MAP_KILROY, $MAP_FRONIS, $MAP_LIONS_ARCH, $MAP_LIONS_GATE, $MAP_BEJUNKAN, _
 				$MAP_KAMADAN, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN, _
 				$MAP_LONGEYE, $MAP_BJORA, $MAP_JAGA
@@ -631,7 +631,7 @@ Func Leveler_StatusCheck()
 	Local $l_b_Marketplace = Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_i_Map = $MAP_KAINENG_DOCKS Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN Or $l_i_Map = $MAP_KAINENG
 	Local $l_b_Kaineng = Map_IsMapUnlocked($MAP_KAINENG) Or $l_i_Map = $MAP_KAINENG
 	Local $l_b_MaxArmor = Leveler_HasMaxArmor()
-	Local $l_b_Eotn = Map_IsMapUnlocked($MAP_EOTN) Or $l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_AB
+	Local $l_b_Eotn = Leveler_EotnUnlocked() Or Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_AB
 	Local $l_i_Level = Leveler_PlayerLevel()
 	Local $l_b_Gunnar = Map_IsMapUnlocked($MAP_GUNNAR) Or $l_i_Map = $MAP_GUNNAR Or $l_i_Map = $MAP_NORRHART
 	Local $l_b_Lions = Map_IsMapUnlocked($MAP_LIONS_ARCH) Or $l_i_Map = $MAP_LIONS_ARCH Or $l_i_Map = $MAP_LIONS_GATE
@@ -706,7 +706,7 @@ Func Leveler_StatusCheck()
 	$g_ab_StepDone[$LEVELER_STEP_TO_EOTN] = $l_b_Eotn And $l_i_Map <> $MAP_ICE_CLIFF
 	$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = Leveler_EotnPoolReady()
 	; Live EotN: Against the Destroyers in the log means Hall of Monuments next.
-	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And Not Leveler_HasNornbearTracking() And ($l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM) Then
+	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And Not Leveler_HasNornbearTracking() And (Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM) Then
 		$g_ab_StepDone[$LEVELER_STEP_TO_EOTN] = True
 		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = False
 		Out("Against the Destroyers is in the log. Next is Hall of Monuments.")
@@ -723,7 +723,7 @@ Func Leveler_StatusCheck()
 	EndIf
 	$g_ab_StepDone[$LEVELER_STEP_FARM_20] = $g_ab_StepDone[$LEVELER_STEP_FARM_20] Or $l_i_Level >= 20
 	If Not $g_ab_StepDone[$LEVELER_STEP_ATTR_2] Then $g_ab_StepDone[$LEVELER_STEP_ATTR_2] = Leveler_UnwelcomeGuestDone()
-	If Not $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] Then $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = Leveler_HasNornbearTracking() And Map_IsMapUnlocked($MAP_GUNNAR) And $l_i_Map <> $MAP_ICE_CLIFF And $l_i_Map <> $MAP_NORRHART And $l_i_Map <> $MAP_EOTN And $l_i_Map <> $MAP_HOM
+	If Not $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] Then $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = Leveler_HasNornbearTracking() And Map_IsMapUnlocked($MAP_GUNNAR) And $l_i_Map <> $MAP_ICE_CLIFF And $l_i_Map <> $MAP_NORRHART And Not Leveler_IsEotnMap($l_i_Map) And $l_i_Map <> $MAP_HOM
 	$g_ab_StepDone[$LEVELER_STEP_KILROY] = Leveler_PunchClownDone()
 	$g_ab_StepDone[$LEVELER_STEP_TO_LA] = $l_b_Lions And $l_i_Map <> $MAP_BEJUNKAN
 	$g_ab_StepDone[$LEVELER_STEP_TO_KAMADAN] = $l_b_Kamadan
