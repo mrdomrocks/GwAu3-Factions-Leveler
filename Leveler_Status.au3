@@ -359,7 +359,7 @@ Func Leveler_ReachedGunnarsHold()
 		Return True
 	EndIf
 	; After leaving Gunnar (Lion's Arch / Kamadan / Olias), keep the sticky so
-	; An Unwelcome Guest does not rewind to Seitung Harbor on Refresh.
+	; the Gunnar and pool steps stay closed on Refresh.
 	If $l_i_Map = $MAP_LIONS_ARCH Or $l_i_Map = $MAP_LIONS_GATE Or $l_i_Map = $MAP_BEJUNKAN Then
 		$g_b_ReachedGunnar = True
 		Return True
@@ -391,15 +391,14 @@ Func Leveler_EotnPoolReady()
 	Return False
 EndFunc
 
-; An Unwelcome Guest is handed in, or the character is already past Seitung.
+; An Unwelcome Guest is handed in, or the character is already past Lion's Arch.
+; Gunnar's Hold and Tracking the Nornbear come before this quest, so they do not close it.
 Func Leveler_UnwelcomeGuestDone()
 	If Leveler_HasIncompleteQuest($QUEST_UNWELCOME) Then Return False
-	If Leveler_ReachedGunnarsHold() Then Return True
-	If Leveler_HasNornbearTracking() Then Return True
 	If Leveler_IsQuestDone($QUEST_UNWELCOME) Then Return True
 	If Leveler_QuestFinished($QUEST_UNWELCOME) Then Return True
-	; Already past Gunnar / Kryta. Do not rewind to Seitung Harbor for Zunraa.
-	If Map_IsMapUnlocked($MAP_GUNNAR) Or Map_IsMapUnlocked($MAP_LIONS_ARCH) Or Map_IsMapUnlocked($MAP_KAMADAN) Then Return True
+	; Already in Kryta or Cantha after Lion's Arch. Do not rewind to Seitung Harbor for Zunraa.
+	If Map_IsMapUnlocked($MAP_LIONS_ARCH) Or Map_IsMapUnlocked($MAP_KAMADAN) Then Return True
 	Return False
 EndFunc
 
@@ -706,7 +705,7 @@ Func Leveler_StatusCheck()
 	$g_ab_StepDone[$LEVELER_STEP_TO_BOREAL] = Leveler_HasMoxUnlocked() And (Map_IsMapUnlocked($MAP_BOREAL) Or $l_i_Map = $MAP_BOREAL Or $l_i_Map = $MAP_ICE_CLIFF Or $l_b_Eotn) And $l_i_Map <> $MAP_TUNNELS
 	$g_ab_StepDone[$LEVELER_STEP_TO_EOTN] = $l_b_Eotn And $l_i_Map <> $MAP_ICE_CLIFF
 	$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = Leveler_EotnPoolReady()
-	; Live EotN: Against the Destroyers in the log means Hall of Monuments next, not Seitung Unwelcome Guest.
+	; Live EotN: Against the Destroyers in the log means Hall of Monuments next.
 	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And Not Leveler_HasNornbearTracking() And ($l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM) Then
 		$g_ab_StepDone[$LEVELER_STEP_TO_EOTN] = True
 		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = False
@@ -714,8 +713,6 @@ Func Leveler_StatusCheck()
 	EndIf
 	If Leveler_ReachedGunnarsHold() Then
 		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = True
-		$g_ab_StepDone[$LEVELER_STEP_FARM_20] = True
-		$g_ab_StepDone[$LEVELER_STEP_ATTR_2] = True
 		$g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = True
 	ElseIf Leveler_HomHeroesTalked() Then
 		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = True

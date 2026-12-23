@@ -97,14 +97,14 @@ Func Leveler_ExecuteStep($a_i_Step)
 			$l_b_Ok = Leveler_Step_ToEyeOfTheNorth()
 		Case $LEVELER_STEP_EOTN_POOL
 			$l_b_Ok = Leveler_Step_UnlockEotnPool()
-		Case $LEVELER_STEP_FARM_20
-			$l_b_Ok = Leveler_Step_FarmUntil20()
-		Case $LEVELER_STEP_ATTR_2
-			$l_b_Ok = Leveler_Step_AnUnwelcomeGuest()
 		Case $LEVELER_STEP_TO_GUNNAR
 			$l_b_Ok = Leveler_Step_ToGunnarsHold()
 		Case $LEVELER_STEP_KILROY
 			$l_b_Ok = Leveler_Step_UnlockKilroy()
+		Case $LEVELER_STEP_FARM_20
+			$l_b_Ok = Leveler_Step_FarmUntil20()
+		Case $LEVELER_STEP_ATTR_2
+			$l_b_Ok = Leveler_Step_AnUnwelcomeGuest()
 		Case $LEVELER_STEP_TO_LA
 			$l_b_Ok = Leveler_Step_ToLionsArch()
 		Case $LEVELER_STEP_TO_KAMADAN
@@ -193,7 +193,7 @@ Func Leveler_ExecuteStep($a_i_Step)
 				; Hero unlock is enough even if the quest is still in the log.
 			ElseIf $a_i_Step = $LEVELER_STEP_EOTN_POOL And (Leveler_HomHeroesTalked() Or Leveler_HasNornbearTracking()) Then
 				; Hall dialogs, or Tracking the Nornbear in the log, finish Unlock Eye of the North.
-			ElseIf Not (Leveler_ReachedGunnarsHold() And ($a_i_Step = $LEVELER_STEP_EOTN_POOL Or $a_i_Step = $LEVELER_STEP_ATTR_2 Or $a_i_Step = $LEVELER_STEP_TO_GUNNAR)) Then
+			ElseIf Not (Leveler_ReachedGunnarsHold() And ($a_i_Step = $LEVELER_STEP_EOTN_POOL Or $a_i_Step = $LEVELER_STEP_TO_GUNNAR)) Then
 				Out("[Step] Quest #" & $l_i_QuestID & " still needs its complete dialog. Staying on '" & $g_as_StepNames[$a_i_Step] & "'.")
 				Return False
 			EndIf
@@ -3059,7 +3059,7 @@ EndFunc
 #EndRegion Eye Of The North
 
 #Region Post 20
-; An Unwelcome Guest through remaining secondaries.
+; Gunnar's Hold, Kilroy, the level 20 farm, An Unwelcome Guest, and the later unlocks.
 
 ; Walk Seitung Harbor to Zunraa's shrine.
 Func Leveler_SeitungZunraaPath()
@@ -3081,9 +3081,9 @@ Func Leveler_Step_AnUnwelcomeGuest()
 	Out("=== " & $g_s_CurrentHeader & " ===")
 	$g_b_FarmMode = False
 	$g_b_KilroyMode = False
-	If Leveler_ReachedGunnarsHold() Then
-		Out("[Step] Character has entered Gunnar's Hold. An Unwelcome Guest is complete.")
-		Return True
+	If Leveler_PlayerLevel() < 20 And Not Leveler_UnwelcomeGuestDone() Then
+		Out("[Step] An Unwelcome Guest waits until level 20.")
+		Return False
 	EndIf
 	If Leveler_HasIncompleteQuest($QUEST_OLIAS) Or Leveler_OliasReadyToTurnIn() Then
 		Out("[Step] Olias is in the log. Not returning to Seitung Harbor for An Unwelcome Guest.")

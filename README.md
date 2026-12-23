@@ -1,8 +1,8 @@
 # GwAu3 Factions Leveler
 
-AutoIt3 conversion of the Py4GW **Factions Character Leveler**. The original widget was developed by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). This script follows the Py4GW Factions Character Leveler route through Eye of the North, level 20, Olias, mercenary heroes, and the Vaettir NPC unlock. It does not complete the Factions campaign.
+AutoIt3 conversion of the Py4GW **Factions Character Leveler**. The original widget was developed by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). This script follows the Py4GW Factions Character Leveler route through Eye of the North, Olias, mercenary heroes, and the Vaettir NPC unlock. It does not complete the Factions campaign.
 
-Step order follows `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py`. Minister Cho's Estate and Zen Daijun use the mission routes from ZaishenRunner.
+Step order follows `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py` through the Eye of the North pool. After the pool the route is Gunnar's Hold, Kilroy Stonekin, the level 20 farm, then An Unwelcome Guest. Minister Cho's Estate and Zen Daijun use the mission routes from ZaishenRunner.
 
 The main script is `Factions_Character_Leveler.au3`. It includes `../../API/_GwAu3.au3` and the Pathfinder plugin.
 
@@ -36,7 +36,7 @@ A character with no progress file is checked from the quest log, map, and gear. 
 2. Minister Cho's Estate, then the Shing Jea skill trainer, then the Zaishen Minister Cho mission.
 3. Island story: Lost Treasure, Tengu quests, Seitung armor, Zen Daijun, the second trainer visit, then the Zaishen Zen Daijun mission.
 4. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox.
-5. Eye of the North pool and heroes, then Auspicious Beginnings until level 20.
-6. An Unwelcome Guest, Gunnar's Hold, Kilroy Stonekin, Lion's Arch, Kamadan, Consulate Docks, and Olias.
+5. Eye of the North pool and heroes, then Gunnar's Hold, Kilroy Stonekin, and Auspicious Beginnings until level 20.
+6. An Unwelcome Guest after level 20, then Lion's Arch, Kamadan, Consulate Docks, and Olias.
 7. Remaining secondaries stay optional. Mercenary heroes are unlocked at the Great Temple. Assassin and Mesmer characters also unlock Longeye's Edge and the Vaettir NPC.
 8. Mainland Factions missions after Kaineng are left undone.
