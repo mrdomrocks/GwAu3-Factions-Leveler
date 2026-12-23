@@ -2287,20 +2287,97 @@ Func Leveler_Step_AMastersBurden()
 	If Not Leveler_MoveTo(5329.09, 7626.73, True) Then Return False
 	If Not Leveler_MoveTo(4145.20, 6584.09, True) Then Return False
 	If Not Leveler_MoveTo(-1663.82, 7113.72, True) Then Return False
-	If Not Leveler_QuestLoop($QUEST_MASTERS_BURDEN, -1893.00, 6922.00, $DIALOG_BURDEN_STEP2, "step", $MODEL_BROTHER_TOSAI) Then Return False
+	If Not Leveler_MastersBurdenSpeakTogo() Then Return False
 	If Not Leveler_MoveTo(4207.15, 6226.59, True) Then Return False
 	If Not Leveler_MoveTo(4944.20, 3398.03, True) Then Return False
 	If Not Leveler_MoveTo(4401.08, 618.24, True) Then Return False
 	If Not Leveler_MoveTo(5802.95, -2295.56, True) Then Return False
 	If Not Leveler_MoveTo(4671.93, -5007.46, True) Then Return False
-	If Not Leveler_MoveTo(10774.00, -6636.00, True) Then Return False
-	If Not Leveler_QuestLoop($QUEST_MASTERS_BURDEN, 10774.00, -6636.00, $DIALOG_BURDEN_STEP2, "step", $MODEL_BURDEN_NPC) Then Return False
+	If Not Leveler_MoveTo($JIA_WAJJUN_X, $JIA_WAJJUN_Y, True) Then Return False
+	If Not Leveler_MastersBurdenSpeakJia() Then Return False
+	If Not Leveler_QuestReadyForReward($QUEST_MASTERS_BURDEN) Then
+		Out("[Step] A Master's Burden is not ready for reward. Jia has not been spoken to.")
+		Return False
+	EndIf
 
 	Return Leveler_MastersBurdenHandIn()
 EndFunc
 
+; Speak with Master Togo in Wajjun. Brother Tosai is a later quest.
+Func Leveler_MastersBurdenSpeakTogo()
+	If Leveler_QuestReadyForReward($QUEST_MASTERS_BURDEN) Then Return True
+	Local $l_i_Attempt
+	For $l_i_Attempt = 1 To 8
+		If $g_b_LevelerPaused Then Return False
+		If Leveler_IsWiped() Then Return False
+		If Leveler_QuestReadyForReward($QUEST_MASTERS_BURDEN) Then Return True
+		If Leveler_HasQuest($QUEST_MASTERS_BURDEN) Then
+			Quest_RequestInfos($QUEST_MASTERS_BURDEN)
+			Sleep(200)
+		EndIf
+		Local $l_i_Togo = Leveler_GetBurdenTogo()
+		If $l_i_Togo = 0 Then
+			Out("[Step] Master Togo is not at " & Round($TOGO_WAJJUN_X) & ", " & Round($TOGO_WAJJUN_Y))
+			If Not Leveler_MoveTo($TOGO_WAJJUN_X, $TOGO_WAJJUN_Y, True) Then Return False
+			Sleep(400)
+			ContinueLoop
+		EndIf
+		If Not Agent_GetAgentInfo($l_i_Togo, "HasQuest") Then
+			Out("[Step] Master Togo has no quest marker for A Master's Burden")
+			Return True
+		EndIf
+		If Not Leveler_TalkAgentQuest($l_i_Togo, $QUEST_MASTERS_BURDEN, $DIALOG_BURDEN_STEP2, "step") Then
+			Sleep(500)
+			ContinueLoop
+		EndIf
+		If Leveler_HasQuest($QUEST_MASTERS_BURDEN) Then Quest_RequestInfos($QUEST_MASTERS_BURDEN)
+		Sleep(400)
+		$l_i_Togo = Leveler_GetBurdenTogo()
+		If $l_i_Togo = 0 Or Not Agent_GetAgentInfo($l_i_Togo, "HasQuest") Then Return True
+	Next
+	Out("[Step] Master Togo still has the A Master's Burden marker")
+	Return False
+EndFunc
+
+; Speak with Jia. A Canthan Peasant with the same model is not her.
+Func Leveler_MastersBurdenSpeakJia()
+	If Leveler_QuestReadyForReward($QUEST_MASTERS_BURDEN) Then Return True
+	Local $l_i_Attempt
+	For $l_i_Attempt = 1 To 8
+		If $g_b_LevelerPaused Then Return False
+		If Leveler_IsWiped() Then Return False
+		If Leveler_QuestReadyForReward($QUEST_MASTERS_BURDEN) Then Return True
+		Local $l_i_Jia = Leveler_GetJia()
+		If $l_i_Jia = 0 Then
+			Out("[Step] Jia is not near " & Round($JIA_WAJJUN_X) & ", " & Round($JIA_WAJJUN_Y))
+			Local $l_f_X = $JIA_WAJJUN_X
+			Local $l_f_Y = $JIA_WAJJUN_Y
+			Leveler_FillQuestMarker($QUEST_MASTERS_BURDEN, $l_f_X, $l_f_Y)
+			If Not Leveler_MoveTo($l_f_X, $l_f_Y, True) Then Return False
+			Sleep(400)
+			ContinueLoop
+		EndIf
+		If Not Leveler_TalkAgentQuest($l_i_Jia, $QUEST_MASTERS_BURDEN, $DIALOG_BURDEN_STEP2, "step") Then
+			Sleep(500)
+			ContinueLoop
+		EndIf
+		If Leveler_HasQuest($QUEST_MASTERS_BURDEN) Then Quest_RequestInfos($QUEST_MASTERS_BURDEN)
+		Sleep(600)
+		If Leveler_QuestReadyForReward($QUEST_MASTERS_BURDEN) Then
+			Out("[Step] Spoke with Jia. A Master's Burden is ready for reward.")
+			Return True
+		EndIf
+	Next
+	Out("[Step] Jia did not finish A Master's Burden")
+	Return False
+EndFunc
+
 ; Marketplace → Kaineng Docks hand-in for #349.
 Func Leveler_MastersBurdenHandIn()
+	If Not Leveler_QuestReadyForReward($QUEST_MASTERS_BURDEN) And Leveler_QuestNeedsHandIn($QUEST_MASTERS_BURDEN) Then
+		Out("[Step] A Master's Burden is not ready for reward. Speak with Jia before Headmaster Greico.")
+		Return False
+	EndIf
 	If Map_GetMapID() <> $MAP_KAINENG_DOCKS Then
 		If Not Leveler_Travel($MAP_MARKETPLACE) Then Return False
 		If Not Leveler_MoveTo(12250, 18236, False) Then Return False
