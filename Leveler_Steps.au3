@@ -1057,9 +1057,8 @@ Func Leveler_ChoKillMinister()
 		If Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Or Not Leveler_InFightInstance() Then Return True
 		If Leveler_ChoMinisterObjDone() Then Return True
 		If Leveler_ChoEscortDead() Then Return False
-		If Leveler_InCinematic() Then
-			Cinematic_SkipCinematic()
-			Sleep(500)
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
 			ContinueLoop
 		EndIf
 		If Leveler_InDanger($LEVELER_AGGRO) Then
@@ -1625,10 +1624,13 @@ Func Leveler_TalkToGuardTsukaro()
 		Ui_Dialog($DIALOG_ROAD_TSUKARO_YES)
 
 		Local $l_h_Wait = TimerInit()
-		While TimerDiff($l_h_Wait) < 8000
+		While TimerDiff($l_h_Wait) < 20000
 			If Map_GetMapID() = $MAP_SAOSHANG Then Return True
 			If Map_GetInstanceInfo("IsLoading") Then Return Map_WaitMapLoading($MAP_SAOSHANG)
-			If Game_GetGameInfo("IsCinematic") Then Return Map_WaitMapLoading($MAP_SAOSHANG)
+			If Leveler_SkipCinematic() Then
+				Sleep(200)
+				ContinueLoop
+			EndIf
 			Sleep(200)
 		WEnd
 		If Map_GetMapID() = $MAP_SAOSHANG Then Return True
@@ -1893,12 +1895,12 @@ Func Leveler_ZenDaijunRoute()
 EndFunc
 
 ; The Zen mission has ended: map change or no longer explorable. At the temple, Kana's death
-; also starts the closing cinematic; earlier cinematics are skipped instead.
+; also starts the closing cinematic, which is skipped like the earlier ones.
 Func Leveler_ZenMissionOver($a_i_Map, $a_b_CinematicEnds = False)
-	If Leveler_InCinematic() Or Game_GetGameInfo("IsCinematic") Then
+	If Leveler_PlayingCinematic() Then
+		Leveler_SkipCinematic()
 		If $a_b_CinematicEnds Then Return True
-		Cinematic_SkipCinematic()
-		Sleep(1000)
+		Sleep(250)
 	EndIf
 	If Map_GetMapID() <> $a_i_Map Then Return True
 	Return Not Leveler_InFightInstance()
@@ -2649,7 +2651,7 @@ Func Leveler_Step_UnlockEotnPool()
 		Out("[Step] Eye of the North pool dialog failed")
 		Return False
 	EndIf
-	; Cinematic starts after 0x63F. Skip if already known, then talk to Gwen, Ogden, and Vekk.
+	; Cinematic starts after 0x63F. Skip it, then talk to Gwen, Ogden, and Vekk.
 	Leveler_WaitCinematic()
 	If Map_GetMapID() <> $MAP_HOM Then Map_WaitMapLoading($MAP_HOM, -1, 30000)
 	Sleep(500)

@@ -104,6 +104,10 @@ Func Leveler_RunTo($a_f_X, $a_f_Y, $a_i_Timeout = 180000)
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_IsWiped() Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
 
@@ -172,6 +176,10 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 	While TimerDiff($l_h_Timer) < 180000
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_IsWiped() Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
 
@@ -322,6 +330,10 @@ Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = Fals
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_IsWiped() Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
 		If $a_b_Combat Then Leveler_CombatTick()
@@ -1170,6 +1182,7 @@ EndFunc
 ; One fight tick at the player's current position.
 ; Punch-out maps use brawling skills (old Kilroy_Fight); everywhere else uses UtilityAI.
 Func Leveler_CombatTick()
+	If Leveler_SkipCinematic() Then Return
 	If $g_b_KilroyMode Or $g_b_FarmMode Or Leveler_IsPunchoutMap() Then
 		If Leveler_HandleKilroyDeath() Then Return
 		If Leveler_IsPunchoutMap() Then
@@ -1219,6 +1232,10 @@ Func Leveler_WaitOutOfCombat($a_i_Timeout = 120000)
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_IsWiped() Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		If $g_b_SpiritRiftWatch Then Leveler_InterruptSpiritRifts()
 		If Not Leveler_InDanger($LEVELER_AGGRO) Then
 			If $l_h_Clear = 0 Then $l_h_Clear = TimerInit()
@@ -1544,13 +1561,36 @@ EndFunc
 #EndRegion Spirit Rifts
 
 #Region Cinematic
-; Skip known videos; wait out new ones.
+; Skip every cinematic. First-time videos can be skipped. Henchmen and heroes vote yes.
 
 ; Wine can report a live cinematic pointer that is actually null. Do not treat that as a video.
 Func Leveler_InCinematic()
 	Local $l_p_Ptr = Game_GetGameInfo("Cinematic")
 	If $l_p_Ptr = 0 Then Return False
 	If Memory_Read($l_p_Ptr) = 0 And Memory_Read($l_p_Ptr + 0x4) = 0 Then Return False
+	Return True
+EndFunc
+
+; True while a cinematic is on screen and the client is not loading.
+; Uses Leveler_InCinematic so a null Wine pointer is not read as a video.
+Func Leveler_PlayingCinematic()
+	If Map_GetInstanceInfo("IsLoading") Then Return False
+	Return Leveler_InCinematic()
+EndFunc
+
+; Send one skip vote. True while the cinematic is still playing.
+Func Leveler_SkipCinematic()
+	If Not Leveler_PlayingCinematic() Then
+		$g_b_CinematicSkipLogged = False
+		Return False
+	EndIf
+	If $g_h_CinematicSkip <> 0 And TimerDiff($g_h_CinematicSkip) < 250 Then Return True
+	Cinematic_SkipCinematic()
+	$g_h_CinematicSkip = TimerInit()
+	If Not $g_b_CinematicSkipLogged Then
+		Out("[Move] Skipping cinematic")
+		$g_b_CinematicSkipLogged = True
+	EndIf
 	Return True
 EndFunc
 
@@ -1562,14 +1602,13 @@ Func Leveler_OnCinematicMap()
 	Return False
 EndFunc
 
-; After the scrying pool: skip if this account already knows the video, else wait it out.
-; Wait out a cinematic, then a short extra delay.
+; Wait for a cinematic to start, then keep skipping until it ends.
 Func Leveler_WaitCinematic($a_i_StartTimeout = 8000, $a_i_PlayTimeout = 240000)
 	Local $l_h_Timer = TimerInit()
 	Local $l_b_Saw = False
 	While TimerDiff($l_h_Timer) < $a_i_StartTimeout
 		If $g_b_LevelerPaused Then Return False
-		If Leveler_InCinematic() Then
+		If Leveler_PlayingCinematic() Or Leveler_OnCinematicMap() Then
 			$l_b_Saw = True
 			ExitLoop
 		EndIf
@@ -1577,28 +1616,19 @@ Func Leveler_WaitCinematic($a_i_StartTimeout = 8000, $a_i_PlayTimeout = 240000)
 	WEnd
 	If Not $l_b_Saw Then Return True
 
+	; The skip vote is accepted a moment after the cinematic starts.
 	Other_PingSleep(1500)
 	$l_h_Timer = TimerInit()
-	While Leveler_InCinematic() And TimerDiff($l_h_Timer) < 6000
-		Cinematic_SkipCinematic()
-		Sleep(250)
-	WEnd
-	If Not Leveler_InCinematic() Then
-		Out("[Move] Skipped known cinematic")
-		Sleep(500)
-		Return True
-	EndIf
-
-	Out("[Move] Cinematic is new; waiting for it to finish")
-	$l_h_Timer = TimerInit()
-	While Leveler_InCinematic() Or Map_GetInstanceInfo("IsLoading") Or Leveler_OnCinematicMap()
+	While Leveler_PlayingCinematic() Or Map_GetInstanceInfo("IsLoading") Or Leveler_OnCinematicMap()
 		If $g_b_LevelerPaused Then Return False
 		If TimerDiff($l_h_Timer) > $a_i_PlayTimeout Then
-			Out("[Move] Cinematic wait timed out")
+			Out("[Move] Cinematic skip timed out")
 			Return False
 		EndIf
-		Sleep(400)
+		Leveler_SkipCinematic()
+		Sleep(250)
 	WEnd
+	Out("[Move] Cinematic skipped")
 	Sleep(500)
 	Return True
 EndFunc
@@ -1787,6 +1817,10 @@ Func Leveler_OutpostMove($a_f_X, $a_f_Y, $a_i_ExitMap = 0, $a_i_Timeout = 45000)
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		Local $l_i_Map = Map_GetMapID()
 		If $a_i_ExitMap <> 0 And $l_i_Map = $a_i_ExitMap Then Return True
 		If $l_i_Map <> $l_i_StartMap Then Return True
@@ -1804,6 +1838,10 @@ Func Leveler_WaitMs($a_i_Ms)
 	While TimerDiff($l_h_Timer) < $a_i_Ms
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_IsWiped() And Not $g_b_KilroyMode Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		If $g_b_KilroyMode Then Leveler_HandleKilroyDeath()
 		If Leveler_ShouldFightHere() Then Leveler_CombatTick()
 		Sleep(50)
@@ -1822,6 +1860,10 @@ Func Leveler_WaitUntilOutpost($a_i_Timeout = 180000)
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		If $g_b_KilroyMode Then Leveler_HandleKilroyDeath()
 		If Map_GetInstanceInfo("IsOutpost") Then Return True
 		If Leveler_IsWiped() And Not $g_b_KilroyMode Then Return False
@@ -1880,6 +1922,10 @@ Func Leveler_WaitUntilMapReady($a_i_Timeout = 45000)
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		If Leveler_ClientDisconnected() Then $g_b_ConnectionLost = True
 		If Leveler_ClientIsReady() Then
 			If $g_b_ConnectionLost Then Return Leveler_ResumeFromCurrentPosition()
@@ -2203,6 +2249,10 @@ Func Leveler_MoveAndFight($a_f_X, $a_f_Y, $a_i_ArriveRange = 250, $a_i_TimeoutMS
 
 	While TimerDiff($l_h_Timer) < $a_i_TimeoutMS
 		If $g_b_LevelerPaused Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
 		If Leveler_LeaveFarmAtLevel20() Then Return True
 		; A move cancels Stand Up. Stay on skill 8 from energy 0 until energy is 100%.

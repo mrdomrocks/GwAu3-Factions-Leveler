@@ -37,6 +37,10 @@ Func Leveler_QuestLoop($a_i_QuestID, $a_f_X, $a_f_Y, $a_i_Dialog, $a_s_Mode = "a
 	For $l_i_Attempt = 1 To 8
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_IsWiped() Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		; Step dialogs must actually be sent. "No marker on the nearest NPC" is not success
 		; before we have walked to the quest NPC.
 		If $a_s_Mode <> "step" And Leveler_QuestActionSucceeded($a_i_QuestID, $a_s_Mode, $a_i_NpcModel, $l_i_StartMap, $l_b_HadQuest) Then ExitLoop
@@ -203,6 +207,10 @@ Func Leveler_WaitQuestResult($a_i_QuestID, $a_s_Mode, $a_i_NpcModel, $a_i_StartM
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_IsWiped() Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		If Leveler_QuestActionSucceeded($a_i_QuestID, $a_s_Mode, $a_i_NpcModel, $a_i_StartMap, $a_b_HadQuest) Then Return True
 		Sleep(200)
 	WEnd
