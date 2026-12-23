@@ -603,4 +603,8 @@ Global $g_b_SecondaryProfsTalked = False
 Global $g_h_CinematicSkip = 0
 ; True after the current cinematic has already been logged.
 Global $g_b_CinematicSkipLogged = False
+; Map id for the cached enemy names used to ignore Destroyers.
+Global $g_i_DestroyerNameMap = 0
+; Agent id to decoded name. Name reads decode on every call, so each enemy is read once per map.
+Global $g_o_DestroyerName = 0
 #EndRegion Runtime State

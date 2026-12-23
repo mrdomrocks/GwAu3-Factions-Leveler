@@ -184,7 +184,7 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
 
 		If $a_b_Combat Or $g_b_SpiritRiftWatch Then
-			Local $l_b_Fighting = $a_b_Combat And Leveler_ShouldFightHere() And UAI_CountEnemyInPartyAggroRange($LEVELER_AGGRO) > 0
+			Local $l_b_Fighting = $a_b_Combat And Leveler_ShouldFightHere() And Leveler_CountFightEnemies($LEVELER_AGGRO) > 0
 			Leveler_PathCombat()
 			If $l_b_Fighting Then
 				$l_h_Best = TimerInit()
@@ -1212,7 +1212,39 @@ Func Leveler_WaitCombat($a_i_Ms)
 	Return True
 EndFunc
 
-; True when a living enemy is inside aggro range.
+; Drop cached enemy names when the map changes. Agent ids are reused.
+Func Leveler_EnsureDestroyerNameCache()
+	Local $l_i_Map = Map_GetMapID()
+	If $g_i_DestroyerNameMap = $l_i_Map And IsObj($g_o_DestroyerName) Then Return
+	$g_o_DestroyerName = ObjCreate("Scripting.Dictionary")
+	$g_i_DestroyerNameMap = $l_i_Map
+EndFunc
+
+; Decoded agent name, read once per agent on this map.
+Func Leveler_CachedAgentName($a_v_Agent)
+	Leveler_EnsureDestroyerNameCache()
+	Local $l_i_ID = Agent_ConvertID($a_v_Agent)
+	If $l_i_ID = 0 Then Return Agent_GetAgentInfo($a_v_Agent, "Name")
+	Local $l_s_Key = String($l_i_ID)
+	If IsObj($g_o_DestroyerName) And $g_o_DestroyerName.Exists($l_s_Key) Then Return $g_o_DestroyerName.Item($l_s_Key)
+	Local $l_s_Name = Agent_GetAgentInfo($a_v_Agent, "Name")
+	If IsObj($g_o_DestroyerName) Then $g_o_DestroyerName.Add($l_s_Key, $l_s_Name)
+	Return $l_s_Name
+EndFunc
+
+; True when this enemy's name contains Destroyer. An empty name is not treated as a Destroyer.
+Func Leveler_IsDestroyer($a_v_Agent)
+	If $a_v_Agent = 0 Then Return False
+	If Agent_GetAgentInfo($a_v_Agent, "Allegiance") <> $GC_I_ALLEGIANCE_ENEMY Then Return False
+	Return StringInStr(Leveler_CachedAgentName($a_v_Agent), "Destroyer") <> 0
+EndFunc
+
+; UtilityAI filter. False for an enemy whose name contains Destroyer.
+Func Leveler_Filter_NotDestroyer($a_i_AgentID)
+	Return Not Leveler_IsDestroyer($a_i_AgentID)
+EndFunc
+
+; True when a living enemy is inside aggro range. Destroyers do not count.
 Func Leveler_InDanger($a_f_Range = $LEVELER_AGGRO)
 	Local $l_i_MyID = Agent_GetMyID()
 	Local $l_i_Max = Agent_GetMaxAgents()
@@ -1220,6 +1252,7 @@ Func Leveler_InDanger($a_f_Range = $LEVELER_AGGRO)
 		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
 		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
 		If Agent_GetAgentInfo($i, "Allegiance") <> $GC_I_ALLEGIANCE_ENEMY Then ContinueLoop
+		If Leveler_IsDestroyer($i) Then ContinueLoop
 		If Agent_GetDistance($i, $l_i_MyID) < $a_f_Range Then Return True
 	Next
 	Return False
@@ -2089,11 +2122,12 @@ Func Leveler_EquipItemByModel($a_i_Model)
 	Return Leveler_EquipModel($a_i_Model)
 EndFunc
 
-; Enemy filter for punch-out brawling (Allegiance enemy, living).
+; Enemy filter for punch-out brawling (Allegiance enemy, living). Destroyers are ignored.
 Func Leveler_KilroyEnemyFilter($a_p_Agent)
 	If Agent_GetAgentInfo($a_p_Agent, "Allegiance") <> $GC_I_ALLEGIANCE_ENEMY Then Return False
 	If Agent_GetAgentInfo($a_p_Agent, "HP") <= 0 Then Return False
 	If Agent_GetAgentInfo($a_p_Agent, "IsDead") Then Return False
+	If Leveler_IsDestroyer($a_p_Agent) Then Return False
 	Return True
 EndFunc
 

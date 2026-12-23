@@ -894,6 +894,7 @@ Func Leveler_FoesNearXY($a_f_X, $a_f_Y, $a_f_Range)
 		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
 		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
 		If Agent_GetAgentInfo($i, "Allegiance") <> $GC_I_ALLEGIANCE_ENEMY Then ContinueLoop
+		If Leveler_IsDestroyer($i) Then ContinueLoop
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y, $i) < $a_f_Range Then $l_i_Count += 1
 	Next
 	Return $l_i_Count
