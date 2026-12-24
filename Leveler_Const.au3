@@ -154,7 +154,7 @@ Global Const $MAP_LONGEYE = 650 ; Longeye's Ledge
 Global Const $MAP_BJORA = 482 ; Bjora Marches
 Global Const $MAP_JAGA = 546 ; Jaga Moraine
 Global Const $MAP_EMBARK = 857 ; Embark Beach
-; Gunnar's Hold traveler. Dialog 0x84 goes to Embark Beach.
+; Gunnar's Hold Zaishen Scout. Dialog 0x84 goes to Embark Beach.
 Global Const $EMBARK_TRAVEL_X = 6230.20
 Global Const $EMBARK_TRAVEL_Y = 1978.01
 ; Nagi on Embark Beach. 0x184 opens the travel list, 0x28A85 goes to Longeye's Ledge.

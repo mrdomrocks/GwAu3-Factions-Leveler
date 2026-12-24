@@ -981,7 +981,7 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 		Case $LEVELER_STEP_FARM_20
 			Return $a_i_Map = $MAP_GUNNAR Or $a_i_Map = $MAP_FRONIS
 		Case $LEVELER_STEP_TO_LONGEYE
-			Return $a_i_Map = $MAP_EMBARK Or $a_i_Map = $MAP_LONGEYE
+			Return $a_i_Map = $MAP_GUNNAR Or $a_i_Map = $MAP_EMBARK Or $a_i_Map = $MAP_LONGEYE
 		Case $LEVELER_STEP_VAETTIR
 			Return $a_i_Map = $MAP_BJORA Or $a_i_Map = $MAP_JAGA Or $a_i_Map = $MAP_LONGEYE
 		Case $LEVELER_STEP_TO_LA

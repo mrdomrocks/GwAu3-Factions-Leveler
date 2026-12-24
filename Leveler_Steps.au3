@@ -3823,17 +3823,23 @@ Func Leveler_TravelDialogMapChange($a_i_StartMap, $a_i_ArriveMap)
 	Return -1
 EndFunc
 
-; Walk to the travel NPC, open the dialog, and send the IDs immediately.
+; Click-move to the travel NPC coordinates, open the dialog, and send the IDs immediately.
+; Pathfinder is not used here: the Gunnar mesh route to 6230, 1978 walks out the Norrhart portal.
 ; The Embark mesh stops about 500 short of Nagi, so the last stretch is Agent_GoNPC.
 ; $a_i_ArriveMap is the map this dialog should load. Any other map change is a failed walk.
 Func Leveler_SendTravelDialogs($a_s_Name, $a_s_Fallback, $a_f_X, $a_f_Y, $a_i_Dialog1, $a_i_Dialog2 = 0, $a_i_ArriveMap = 0)
 	Local $l_i_StartMap = Map_GetMapID()
 	If Not Leveler_WaitStablePosition() Then Return False
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
-		Leveler_MoveTo($a_f_X, $a_f_Y, False)
+		Out("[Step] Walking to " & $a_s_Name & " at " & Round($a_f_X) & ", " & Round($a_f_Y))
+		Leveler_OutpostMove($a_f_X, $a_f_Y, $a_i_ArriveMap, 120000)
 	EndIf
 	Local $l_i_Walked = Leveler_TravelDialogMapChange($l_i_StartMap, $a_i_ArriveMap)
 	If $l_i_Walked <> 0 Then Return $l_i_Walked > 0
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
+		Out("[Step] Did not reach " & Round($a_f_X) & ", " & Round($a_f_Y))
+		Return False
+	EndIf
 
 	Local $l_i_Npc = Leveler_GetTravelNpcNear($a_s_Name, $a_f_X, $a_f_Y)
 	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_GetTravelNpcNear($a_s_Fallback, $a_f_X, $a_f_Y)
@@ -3910,8 +3916,8 @@ Func Leveler_Step_ToLongeyesLedge()
 		EndIf
 		If Not Leveler_WaitStablePosition() Then Return False
 		If Map_GetMapID() <> $MAP_GUNNAR Then Return False
-		Out("[Step] Traveling from Gunnar's Hold to Embark Beach")
-		If Not Leveler_SendTravelDialogs("Xunlai Agent", "Zaishen Scout", $EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y, $DIALOG_EMBARK_TRAVEL, 0, $MAP_EMBARK) Then
+		Out("[Step] Walking to the Zaishen Scout at " & $EMBARK_TRAVEL_X & ", " & $EMBARK_TRAVEL_Y)
+		If Not Leveler_SendTravelDialogs("Zaishen Scout", "", $EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y, $DIALOG_EMBARK_TRAVEL, 0, $MAP_EMBARK) Then
 			If Map_GetMapID() <> $MAP_GUNNAR And Map_GetMapID() <> $MAP_EMBARK Then
 				Out("[Step] Left Gunnar's Hold before the Embark dialog. Returning to Gunnar's Hold.")
 				Leveler_Travel($MAP_GUNNAR)
