@@ -546,7 +546,7 @@ Global $g_b_LevelerFailed = False
 Global $g_b_CombatMode = False
 ; Watch for spirit rift / farm-loop side effects.
 Global $g_b_SpiritRiftWatch = False
-; Level-20 Auspicious Beginnings farm loop.
+; Level-20 Punch-Out Extravaganza farm loop.
 Global $g_b_FarmMode = False
 ; Kilroy punch-out / Fronis fight loop.
 Global $g_b_KilroyMode = False

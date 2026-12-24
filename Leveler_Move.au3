@@ -751,9 +751,9 @@ Func Leveler_StepOutpost($a_i_Step)
 		Case $LEVELER_STEP_TO_EOTN
 			If Leveler_EotnUnlocked() Then Return Leveler_EotnMapId()
 			Return $MAP_BOREAL
-		Case $LEVELER_STEP_EOTN_POOL, $LEVELER_STEP_FARM_20, $LEVELER_STEP_TO_GUNNAR
+		Case $LEVELER_STEP_EOTN_POOL, $LEVELER_STEP_TO_GUNNAR
 			Return Leveler_EotnMapId()
-		Case $LEVELER_STEP_KILROY
+		Case $LEVELER_STEP_KILROY, $LEVELER_STEP_FARM_20
 			Return $MAP_GUNNAR
 		Case $LEVELER_STEP_TO_LA
 			If Map_IsMapUnlocked($MAP_LIONS_ARCH) Then Return $MAP_LIONS_ARCH
@@ -839,7 +839,7 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 		Case $LEVELER_STEP_KILROY
 			Return $a_i_Map = $MAP_KILROY
 		Case $LEVELER_STEP_FARM_20
-			Return $a_i_Map = $MAP_HOM Or $a_i_Map = $MAP_AB Or Leveler_IsEotnMap($a_i_Map)
+			Return $a_i_Map = $MAP_GUNNAR Or $a_i_Map = $MAP_FRONIS
 		Case $LEVELER_STEP_TO_LONGEYE
 			Return $a_i_Map = $MAP_NORRHART Or $a_i_Map = $MAP_BJORA Or $a_i_Map = $MAP_LONGEYE
 		Case $LEVELER_STEP_VAETTIR
@@ -875,7 +875,7 @@ Func Leveler_EnsureStepOutpost($a_i_Step)
 		Out("[Move] Restart recovery: quest is in the log on map " & $l_i_Map & ". Resuming '" & $g_as_StepNames[$a_i_Step] & "' from here.")
 		Return True
 	EndIf
-	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And (Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM) And Not Leveler_IsEotnMap($l_i_Outpost) And $l_i_Outpost <> $MAP_HOM Then
+	If $a_i_Step < $LEVELER_STEP_TO_GUNNAR And Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And (Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM) And Not Leveler_IsEotnMap($l_i_Outpost) And $l_i_Outpost <> $MAP_HOM Then
 		Out("[Move] Against the Destroyers is in the log. Not map-traveling to " & $l_i_Outpost & " for '" & $g_as_StepNames[$a_i_Step] & "'.")
 		Return True
 	EndIf
@@ -1911,41 +1911,6 @@ Func Leveler_HasKeiranBow()
 	If Item_FindItemByModelID($MODEL_KEIRAN_BOW) <> 0 Then Return True
 	If Item_GetInventoryInfo("WeaponSet0WeaponModelID") = $MODEL_KEIRAN_BOW Then Return True
 	If Item_GetInventoryInfo("WeaponSet1WeaponModelID") = $MODEL_KEIRAN_BOW Then Return True
-	Return False
-EndFunc
-
-Func Leveler_EquipKeiranBow()
-	If Not Leveler_HasKeiranBow() Then
-		Out("[Farm] Getting Keiran's Bow from Gwen")
-		If Not Leveler_MoveAndDialog(-6583.00, 6672.00, $DIALOG_KEIRAN_BOW, False) Then Return False
-		Sleep(800)
-	EndIf
-	Local $l_i_Bow = Item_FindItemByModelID($MODEL_KEIRAN_BOW)
-	If $l_i_Bow <> 0 Then Item_EquipItem($l_i_Bow)
-	Sleep(400)
-	Return True
-EndFunc
-
-; Enter Auspicious Beginnings. Py4GW sends the first dialog button plus 0xE.
-Func Leveler_EnterAbQuest()
-	Local $l_i_Attempt
-	For $l_i_Attempt = 1 To 4
-		If Map_GetMapID() = $MAP_AB Then Return True
-		If Not Leveler_InteractNpcAt(-6662.00, 6584.00, False) Then
-			Sleep(400)
-			ContinueLoop
-		EndIf
-		Sleep(700)
-		Local $l_ai_Dialogs[8] = [0x98, 0x8F, 0x97, 0x99, 0x9A, 0x8E, 0x90, 0x81]
-		Local $d
-		For $d = 0 To UBound($l_ai_Dialogs) - 1
-			Ui_Dialog($l_ai_Dialogs[$d])
-			Sleep(600)
-			If Map_GetMapID() <> $MAP_HOM Then ExitLoop
-		Next
-		If Map_WaitMapLoading($MAP_AB, -1, 15000) Then Return True
-	Next
-	Out("[Farm] Failed to enter Auspicious Beginnings")
 	Return False
 EndFunc
 
