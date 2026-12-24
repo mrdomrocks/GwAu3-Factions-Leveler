@@ -818,7 +818,8 @@ Func Leveler_StepOutpost($a_i_Step)
 			If Leveler_LionsArchUnlocked() Then Return Leveler_LionsArchMapId()
 			Return $MAP_GUNNAR
 		Case $LEVELER_STEP_TO_KAMADAN
-			If Map_IsMapUnlocked($MAP_KAMADAN) Then Return $MAP_KAMADAN
+			; Sunspears finishes at Sun Docks. After that, Kamadan is the outpost even if the unlock bit has not updated yet.
+			If Map_IsMapUnlocked($MAP_KAMADAN) Or Leveler_IsQuestDone($QUEST_SUNSPEARS_CANTHA) Or Map_GetMapID() = $MAP_SUN_DOCKS Or Map_GetMapID() = $MAP_KAMADAN Then Return $MAP_KAMADAN
 			Return Leveler_LionsArchMapId()
 		Case $LEVELER_STEP_TO_DOCKS
 			If Map_IsMapUnlocked($MAP_DOCKS) Then Return $MAP_DOCKS
@@ -907,11 +908,11 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 			If Leveler_LionsArchUnlocked() Then Return Leveler_IsLionsArchMap($a_i_Map)
 			Return $a_i_Map = $MAP_BEJUNKAN Or $a_i_Map = $MAP_LIONS_GATE Or Leveler_IsLionsArchMap($a_i_Map)
 		Case $LEVELER_STEP_TO_KAMADAN
-			If Map_IsMapUnlocked($MAP_KAMADAN) Then Return $a_i_Map = $MAP_KAMADAN
-			Return $a_i_Map = $MAP_KC_SUNSPEARS
+			If Map_IsMapUnlocked($MAP_KAMADAN) Or Leveler_IsQuestDone($QUEST_SUNSPEARS_CANTHA) Then Return $a_i_Map = $MAP_KAMADAN Or $a_i_Map = $MAP_SUN_DOCKS
+			Return $a_i_Map = $MAP_KC_SUNSPEARS Or $a_i_Map = $MAP_SUN_DOCKS
 		Case $LEVELER_STEP_TO_DOCKS
 			If Map_IsMapUnlocked($MAP_DOCKS) Then Return $a_i_Map = $MAP_DOCKS
-			Return $a_i_Map = $MAP_SUN_DOCKS Or $a_i_Map = $MAP_CONSULATE
+			Return $a_i_Map = $MAP_KAMADAN Or $a_i_Map = $MAP_SUN_DOCKS Or $a_i_Map = $MAP_CONSULATE
 		Case $LEVELER_STEP_UNLOCK_OLIAS
 			If Leveler_OliasReadyToTurnIn() Then Return $a_i_Map = $MAP_KAMADAN Or Leveler_IsLionsArchMap($a_i_Map)
 			Return $a_i_Map = $MAP_BLOODSTONE_FEN Or Leveler_IsLionsArchMap($a_i_Map) Or $a_i_Map = $MAP_DOCKS Or $a_i_Map = $MAP_CONSULATE
