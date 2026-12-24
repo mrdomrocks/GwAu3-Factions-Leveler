@@ -546,7 +546,7 @@ Func Leveler_IsPastCureMap($a_i_Map = -1)
 		Case $MAP_BOREAL, $MAP_TUNNELS, $MAP_ICE_CLIFF, $MAP_EOTN, $MAP_EOTN_EVENT, $MAP_HOM, $MAP_AB, $MAP_NORRHART, _
 				$MAP_GUNNAR, $MAP_KILROY, $MAP_FRONIS, $MAP_LIONS_ARCH, $MAP_LIONS_GATE, $MAP_BEJUNKAN, _
 				$MAP_KAMADAN, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN, _
-				$MAP_LONGEYE, $MAP_BJORA, $MAP_JAGA
+				$MAP_LONGEYE, $MAP_BJORA, $MAP_JAGA, $MAP_EMBARK
 			Return True
 	EndSwitch
 	Return False
@@ -748,7 +748,7 @@ Func Leveler_StatusCheck()
 	Local $l_b_Jaga = Map_IsMapUnlocked($MAP_JAGA) Or $l_i_Map = $MAP_JAGA
 	$g_ab_StepDone[$LEVELER_STEP_UNLOCK_MERCS] = $l_b_Longeye Or $l_b_Jaga
 	If Leveler_NeedsVaettirPath() Then
-		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = $l_b_Longeye And $l_i_Map <> $MAP_NORRHART And $l_i_Map <> $MAP_BJORA
+		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = $l_b_Longeye And $l_i_Map <> $MAP_EMBARK
 		$g_ab_StepDone[$LEVELER_STEP_VAETTIR] = $l_b_Jaga
 	Else
 		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = True

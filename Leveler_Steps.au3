@@ -3791,6 +3791,68 @@ Func Leveler_Step_UnlockMercenaries()
 	Return True
 EndFunc
 
+; Walk to the travel NPC, open the dialog, and send the IDs immediately.
+; The Embark mesh stops about 500 short of Nagi, so the last stretch is Agent_GoNPC.
+Func Leveler_SendTravelDialogs($a_s_Name, $a_s_Fallback, $a_f_X, $a_f_Y, $a_i_Dialog1, $a_i_Dialog2 = 0)
+	Local $l_i_StartMap = Map_GetMapID()
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
+		Leveler_MoveTo($a_f_X, $a_f_Y, False)
+	EndIf
+	If Map_GetMapID() <> $l_i_StartMap Then Return True
+
+	Local $l_i_Npc = 0
+	If $a_s_Name <> "" Then $l_i_Npc = Leveler_GetAgentByName($a_s_Name)
+	If $l_i_Npc = 0 And $a_s_Fallback <> "" Then $l_i_Npc = Leveler_GetAgentByName($a_s_Fallback)
+	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_GetNearestNPCAt($a_f_X, $a_f_Y, 800)
+	If $l_i_Npc = 0 Then
+		Out("[Step] " & $a_s_Name & " not found near " & Round($a_f_X) & ", " & Round($a_f_Y))
+		Return False
+	EndIf
+
+	Local $l_s_Found = Agent_GetAgentInfo($l_i_Npc, "Name")
+	Agent_ChangeTarget($l_i_Npc)
+	Sleep(150)
+	Agent_GoNPC($l_i_Npc)
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < 15000
+		If Map_GetMapID() <> $l_i_StartMap Then Return True
+		If Agent_GetDistance($l_i_Npc) < $LEVELER_ARRIVE_RANGE Then ExitLoop
+		Map_Move(Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), 20)
+		Sleep(250)
+	WEnd
+	If Agent_GetDistance($l_i_Npc) >= $LEVELER_ARRIVE_RANGE Then
+		Out("[Step] Could not reach " & $l_s_Found)
+		Return False
+	EndIf
+
+	Sleep(400)
+	Out("[Step] " & $l_s_Found & " dialog 0x" & Hex($a_i_Dialog1, 6))
+	Game_Dialog($a_i_Dialog1)
+	Sleep(600)
+	If $a_i_Dialog2 <> 0 Then
+		Out("[Step] " & $l_s_Found & " dialog 0x" & Hex($a_i_Dialog2, 6))
+		Game_Dialog($a_i_Dialog2)
+		Sleep(600)
+	EndIf
+	Return True
+EndFunc
+
+; Nagi sends the party from Embark Beach to Longeye's Ledge.
+Func Leveler_TravelNagiToLongeye()
+	If Map_GetMapID() = $MAP_LONGEYE And Map_GetInstanceInfo("IsOutpost") Then Return True
+	If Map_GetMapID() <> $MAP_EMBARK Then
+		Out("[Step] Nagi travel needs Embark Beach, current map is " & Map_GetMapID())
+		Return False
+	EndIf
+	Out("[Step] Talking to Nagi for Longeye's Ledge")
+	If Not Leveler_SendTravelDialogs("Nagi", "", $NAGI_EMBARK_X, $NAGI_EMBARK_Y, $DIALOG_NAGI_TRAVEL, $DIALOG_NAGI_LONGEYE) Then Return False
+	If Not Leveler_WaitForMap($MAP_LONGEYE, 45000) Then
+		Out("[Step] Nagi dialog did not reach Longeye's Ledge (now " & Map_GetMapID() & ")")
+		Return False
+	EndIf
+	Return Map_GetMapID() = $MAP_LONGEYE
+EndFunc
+
 Func Leveler_Step_ToLongeyesLedge()
 	$g_s_CurrentHeader = "To Longeye's Edge"
 	If Not Leveler_NeedsVaettirPath() Then
@@ -3802,52 +3864,24 @@ Func Leveler_Step_ToLongeyesLedge()
 		Out("[Step] Already at Longeye's Ledge")
 		Return True
 	EndIf
-
-	If Map_GetMapID() <> $MAP_NORRHART And Map_GetMapID() <> $MAP_BJORA Then
-		If Not Leveler_Travel($MAP_GUNNAR) Then Return False
-		Local $l_ai_Hench[3] = [4, 5, 6]
-		Leveler_PrepareHeroTeam($l_ai_Hench)
-		If Not Leveler_MoveTo(15886.20, -6687.82, False) Then Return False
-		If Not Leveler_MoveAndExit(15183.20, -6381.96, $MAP_NORRHART, False) Then Return False
+	If Map_IsMapUnlocked($MAP_LONGEYE) Then
+		If Not Leveler_Travel($MAP_LONGEYE) Then Return False
+		Return Map_GetMapID() = $MAP_LONGEYE
 	EndIf
 
-	If Map_GetMapID() = $MAP_NORRHART Then
-		$g_b_CombatMode = True
-		Local $l_af_Norr[9][2] = [ _
-				[14233.82, -3638.70], _
-				[14944.69, 1197.74], _
-				[14855.55, 4450.14], _
-				[17964.74, 6782.41], _
-				[19127.48, 9809.46], _
-				[21742.71, 14057.23], _
-				[19933.87, 15609.06], _
-				[16294.68, 16369.74], _
-				[16392.48, 16768.86] _
-				]
-		Leveler_FollowCoords($l_af_Norr, True)
-		If Not Leveler_WaitForMap($MAP_BJORA, 45000) Then Return False
+	If Map_GetMapID() <> $MAP_EMBARK Then
+		If Map_GetMapID() <> $MAP_GUNNAR Then
+			If Not Leveler_Travel($MAP_GUNNAR) Then Return False
+		EndIf
+		Out("[Step] Traveling from Gunnar's Hold to Embark Beach")
+		If Not Leveler_SendTravelDialogs("Xunlai Agent", "Zaishen Scout", $EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y, $DIALOG_EMBARK_TRAVEL) Then Return False
+		If Not Leveler_WaitForMap($MAP_EMBARK, 45000) Then
+			Out("[Step] Gunnar travel dialog did not reach Embark Beach (now " & Map_GetMapID() & ")")
+			Return False
+		EndIf
 	EndIf
 
-	If Map_GetMapID() = $MAP_BJORA Then
-		$g_b_CombatMode = True
-		Local $l_af_Bjora[13][2] = [ _
-				[-11232.55, -16722.86], _
-				[-7655.78, -13250.32], _
-				[-6672.13, -13080.85], _
-				[-5497.73, -11904.58], _
-				[-3598.34, -11162.59], _
-				[-3013.93, -9264.66], _
-				[-1002.17, -8064.57], _
-				[3533.10, -9982.70], _
-				[7472.13, -10943.37], _
-				[12984.51, -15341.86], _
-				[17305.52, -17686.40], _
-				[19048.21, -18813.70], _
-				[19634.17, -19118.78] _
-				]
-		Leveler_FollowCoords($l_af_Bjora, True)
-		If Not Leveler_MoveAndExit(19634.17, -19118.78, $MAP_LONGEYE, True) Then Return False
-	EndIf
+	If Not Leveler_TravelNagiToLongeye() Then Return False
 	Out("[Step] Arrived at Longeye's Ledge")
 	Return Map_GetMapID() = $MAP_LONGEYE
 EndFunc
