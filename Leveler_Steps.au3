@@ -3413,12 +3413,12 @@ EndFunc
 Func Leveler_Step_ToLionsArch()
 	$g_s_CurrentHeader = "To Lion's Arch"
 	Out("=== " & $g_s_CurrentHeader & " ===")
-	If Map_GetMapID() = $MAP_LIONS_ARCH And Map_GetInstanceInfo("IsOutpost") And Leveler_IsQuestDone($QUEST_CHAOS_KRYTA) Then
+	If Leveler_IsLionsArchMap() And Map_GetInstanceInfo("IsOutpost") And Leveler_IsQuestDone($QUEST_CHAOS_KRYTA) Then
 		Out("[Step] Already in Lion's Arch")
 		Return True
 	EndIf
 
-	If Map_GetMapID() <> $MAP_BEJUNKAN And Map_GetMapID() <> $MAP_LIONS_GATE And Map_GetMapID() <> $MAP_LIONS_ARCH Then
+	If Map_GetMapID() <> $MAP_BEJUNKAN And Map_GetMapID() <> $MAP_LIONS_GATE And Not Leveler_IsLionsArchMap() Then
 		If Not Leveler_Travel($MAP_KAINENG) Then Return False
 		Leveler_SetPacifist()
 		Local $l_af_Kc[4][2] = [ _
@@ -3453,7 +3453,7 @@ Func Leveler_Step_ToLionsArch()
 				If Map_GetMapID() = $MAP_BEJUNKAN Then Return False
 			EndIf
 		EndIf
-		If Not Leveler_WaitForMap($MAP_LIONS_GATE, 45000) And Map_GetMapID() <> $MAP_LIONS_ARCH Then Return False
+		If Not Leveler_WaitForMap($MAP_LIONS_GATE, 45000) And Not Leveler_IsLionsArchMap() Then Return False
 	EndIf
 
 	If Map_GetMapID() = $MAP_LIONS_GATE Then
@@ -3576,7 +3576,7 @@ EndFunc
 
 ; Already in Lion's Arch with the quest in the log: walk to Figo and continue. Do not go to the docks or Kamadan.
 Func Leveler_OliasContinueAtFigo()
-	If Map_GetMapID() = $MAP_LIONS_ARCH And Leveler_IsOutpost() And Leveler_HasQuest($QUEST_OLIAS) And Not Leveler_QuestReadyForReward($QUEST_OLIAS) Then
+	If Leveler_IsLionsArchMap() And Leveler_IsOutpost() And Leveler_HasQuest($QUEST_OLIAS) And Not Leveler_QuestReadyForReward($QUEST_OLIAS) Then
 		Return True
 	EndIf
 	Return False
@@ -3615,7 +3615,7 @@ Func Leveler_TalkToLionguardFigo()
 	Local $l_f_FigoX = -1137.00
 	Local $l_f_FigoY = 2501.00
 	Out("[Step] Walking to Lionguard Figo to continue All for One and One for Justice.")
-	If Map_GetMapID() <> $MAP_LIONS_ARCH Then
+	If Not Leveler_IsLionsArchMap() Then
 		Party_LeaveGroup(True)
 		Sleep(300)
 		If Not Leveler_Travel($MAP_LIONS_ARCH) Then Return False
@@ -3624,7 +3624,7 @@ Func Leveler_TalkToLionguardFigo()
 	Sleep(300)
 	Local $l_ai_Hench[1] = [1]
 	Leveler_PrepareHeroTeam($l_ai_Hench)
-	If Map_GetMapID() = $MAP_LIONS_ARCH And Agent_GetDistanceToXY($l_f_FigoX, $l_f_FigoY) < 600 Then
+	If Leveler_IsLionsArchMap() And Agent_GetDistanceToXY($l_f_FigoX, $l_f_FigoY) < 600 Then
 		Out("[Step] Already near Lionguard Figo. Skipping the walk.")
 	Else
 		If Not Leveler_MoveTo(1413.11, 9255.51, False) Then Return False
@@ -3632,7 +3632,7 @@ Func Leveler_TalkToLionguardFigo()
 		If Not Leveler_MoveTo($l_f_FigoX, $l_f_FigoY, False) Then Return False
 	EndIf
 	If Not Leveler_SendLionguardFigoDialogs($l_f_FigoX, $l_f_FigoY) Then
-		If Map_GetMapID() = $MAP_LIONS_ARCH Then Return False
+		If Leveler_IsLionsArchMap() Then Return False
 	EndIf
 	If Not Leveler_WaitForMap($MAP_BLOODSTONE_FEN, 45000) And Map_GetMapID() <> $MAP_BLOODSTONE_FEN Then Return False
 	Return True

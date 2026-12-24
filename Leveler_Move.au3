@@ -21,6 +21,25 @@ Func Leveler_EotnMapId()
 	Return $MAP_EOTN
 EndFunc
 
+; Lion's Arch is map 55, or map 809 while Wintersday replaces the outpost.
+Func Leveler_IsLionsArchMap($a_i_Map = -1)
+	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
+	Return $a_i_Map = $MAP_LIONS_ARCH Or $a_i_Map = $MAP_LIONS_ARCH_WINTERSDAY
+EndFunc
+
+Func Leveler_LionsArchUnlocked()
+	Return Map_IsMapUnlocked($MAP_LIONS_ARCH) Or Map_IsMapUnlocked($MAP_LIONS_ARCH_WINTERSDAY)
+EndFunc
+
+; Prefer the Wintersday outpost when the character is there or that map is unlocked.
+Func Leveler_LionsArchMapId()
+	Local $l_i_Map = Map_GetMapID()
+	If $l_i_Map = $MAP_LIONS_ARCH_WINTERSDAY Then Return $MAP_LIONS_ARCH_WINTERSDAY
+	If $l_i_Map = $MAP_LIONS_ARCH Then Return $MAP_LIONS_ARCH
+	If Map_IsMapUnlocked($MAP_LIONS_ARCH_WINTERSDAY) Then Return $MAP_LIONS_ARCH_WINTERSDAY
+	Return $MAP_LIONS_ARCH
+EndFunc
+
 ; Wait until either Eye of the North outpost has loaded.
 Func Leveler_WaitForEotn($a_i_Timeout = 45000)
 	Local $l_h_Timer = TimerInit()
@@ -669,11 +688,13 @@ EndFunc
 ; instead of pathing across town from the last NPC (bag merchant, crafter, ...).
 Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 	Local $l_b_EotnDest = Leveler_IsEotnMap($a_i_MapID)
+	Local $l_b_LaDest = Leveler_IsLionsArchMap($a_i_MapID)
 	If $l_b_EotnDest Then $a_i_MapID = Leveler_EotnMapId()
+	If $l_b_LaDest Then $a_i_MapID = Leveler_LionsArchMapId()
 	Local $l_i_FromMap = Map_GetMapID()
 	Local $l_f_FromX = Agent_GetAgentInfo(-2, "X")
 	Local $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
-	If (($l_b_EotnDest And Leveler_IsEotnMap()) Or Map_GetMapID() = $a_i_MapID) And Leveler_IsOutpost() Then
+	If (($l_b_EotnDest And Leveler_IsEotnMap()) Or ($l_b_LaDest And Leveler_IsLionsArchMap()) Or Map_GetMapID() = $a_i_MapID) And Leveler_IsOutpost() Then
 		If Not $a_b_Rezone Then Return True
 		Out("[Move] Rezoning map " & $a_i_MapID & " to reset position")
 		If Map_RndTravel($a_i_MapID, True, True) Then Return True
@@ -684,7 +705,7 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 		Out("[Move] Leaving explorable map " & Map_GetMapID() & " to travel to " & $a_i_MapID)
 		If Map_TravelTo($a_i_MapID) Then
 			If Not Leveler_WaitUntilMapReady() Then Return False
-			If ($l_b_EotnDest And Leveler_IsEotnMap()) Or Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
+			If ($l_b_EotnDest And Leveler_IsEotnMap()) Or ($l_b_LaDest And Leveler_IsLionsArchMap()) Or Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
 		EndIf
 		If $l_b_EotnDest And $a_i_MapID = $MAP_EOTN_EVENT And Map_TravelTo($MAP_EOTN) Then
 			If Not Leveler_WaitUntilMapReady() Then Return False
@@ -692,6 +713,12 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 		ElseIf $l_b_EotnDest And $a_i_MapID = $MAP_EOTN And Map_TravelTo($MAP_EOTN_EVENT) Then
 			If Not Leveler_WaitUntilMapReady() Then Return False
 			If Leveler_IsEotnMap() Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
+		ElseIf $l_b_LaDest And $a_i_MapID = $MAP_LIONS_ARCH_WINTERSDAY And Map_TravelTo($MAP_LIONS_ARCH) Then
+			If Not Leveler_WaitUntilMapReady() Then Return False
+			If Leveler_IsLionsArchMap() Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
+		ElseIf $l_b_LaDest And $a_i_MapID = $MAP_LIONS_ARCH And Map_TravelTo($MAP_LIONS_ARCH_WINTERSDAY) Then
+			If Not Leveler_WaitUntilMapReady() Then Return False
+			If Leveler_IsLionsArchMap() Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
 		EndIf
 		Chat_SendChat("resign", "/")
 		Sleep(1200)
@@ -710,6 +737,14 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 			Out("[Move] Eye of the North map " & $MAP_EOTN & " did not accept travel. Trying event map " & $MAP_EOTN_EVENT & ".")
 			$a_i_MapID = $MAP_EOTN_EVENT
 			If Not Map_TravelTo($a_i_MapID) Then Return False
+		ElseIf $l_b_LaDest And $a_i_MapID = $MAP_LIONS_ARCH_WINTERSDAY Then
+			Out("[Move] Lion's Arch Wintersday map " & $MAP_LIONS_ARCH_WINTERSDAY & " did not accept travel. Trying map " & $MAP_LIONS_ARCH & ".")
+			$a_i_MapID = $MAP_LIONS_ARCH
+			If Not Map_TravelTo($a_i_MapID) Then Return False
+		ElseIf $l_b_LaDest And $a_i_MapID = $MAP_LIONS_ARCH Then
+			Out("[Move] Lion's Arch map " & $MAP_LIONS_ARCH & " did not accept travel. Trying Wintersday map " & $MAP_LIONS_ARCH_WINTERSDAY & ".")
+			$a_i_MapID = $MAP_LIONS_ARCH_WINTERSDAY
+			If Not Map_TravelTo($a_i_MapID) Then Return False
 		Else
 			Return False
 		EndIf
@@ -717,6 +752,7 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	If Not Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY) Then Return False
 	If $l_b_EotnDest Then Return Leveler_IsEotnMap()
+	If $l_b_LaDest Then Return Leveler_IsLionsArchMap()
 	Return Map_GetMapID() = $a_i_MapID
 EndFunc
 
@@ -779,17 +815,17 @@ Func Leveler_StepOutpost($a_i_Step)
 		Case $LEVELER_STEP_KILROY, $LEVELER_STEP_FARM_20
 			Return $MAP_GUNNAR
 		Case $LEVELER_STEP_TO_LA
-			If Map_IsMapUnlocked($MAP_LIONS_ARCH) Then Return $MAP_LIONS_ARCH
+			If Leveler_LionsArchUnlocked() Then Return Leveler_LionsArchMapId()
 			Return $MAP_GUNNAR
 		Case $LEVELER_STEP_TO_KAMADAN
 			If Map_IsMapUnlocked($MAP_KAMADAN) Then Return $MAP_KAMADAN
-			Return $MAP_LIONS_ARCH
+			Return Leveler_LionsArchMapId()
 		Case $LEVELER_STEP_TO_DOCKS
 			If Map_IsMapUnlocked($MAP_DOCKS) Then Return $MAP_DOCKS
 			Return $MAP_KAMADAN
 		Case $LEVELER_STEP_UNLOCK_OLIAS
 			If Leveler_OliasReadyToTurnIn() Then Return $MAP_KAMADAN
-			If Leveler_HasQuest($QUEST_OLIAS) Then Return $MAP_LIONS_ARCH
+			If Leveler_HasQuest($QUEST_OLIAS) Then Return Leveler_LionsArchMapId()
 			Return $MAP_DOCKS
 		Case $LEVELER_STEP_UNLOCK_PROFS
 			Return $MAP_GTOB
@@ -868,8 +904,8 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 		Case $LEVELER_STEP_VAETTIR
 			Return $a_i_Map = $MAP_BJORA Or $a_i_Map = $MAP_JAGA Or $a_i_Map = $MAP_LONGEYE
 		Case $LEVELER_STEP_TO_LA
-			If Map_IsMapUnlocked($MAP_LIONS_ARCH) Then Return $a_i_Map = $MAP_LIONS_ARCH
-			Return $a_i_Map = $MAP_BEJUNKAN Or $a_i_Map = $MAP_LIONS_GATE
+			If Leveler_LionsArchUnlocked() Then Return Leveler_IsLionsArchMap($a_i_Map)
+			Return $a_i_Map = $MAP_BEJUNKAN Or $a_i_Map = $MAP_LIONS_GATE Or Leveler_IsLionsArchMap($a_i_Map)
 		Case $LEVELER_STEP_TO_KAMADAN
 			If Map_IsMapUnlocked($MAP_KAMADAN) Then Return $a_i_Map = $MAP_KAMADAN
 			Return $a_i_Map = $MAP_KC_SUNSPEARS
@@ -877,8 +913,8 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 			If Map_IsMapUnlocked($MAP_DOCKS) Then Return $a_i_Map = $MAP_DOCKS
 			Return $a_i_Map = $MAP_SUN_DOCKS Or $a_i_Map = $MAP_CONSULATE
 		Case $LEVELER_STEP_UNLOCK_OLIAS
-			If Leveler_OliasReadyToTurnIn() Then Return $a_i_Map = $MAP_KAMADAN Or $a_i_Map = $MAP_LIONS_ARCH
-			Return $a_i_Map = $MAP_BLOODSTONE_FEN Or $a_i_Map = $MAP_LIONS_ARCH Or $a_i_Map = $MAP_DOCKS Or $a_i_Map = $MAP_CONSULATE
+			If Leveler_OliasReadyToTurnIn() Then Return $a_i_Map = $MAP_KAMADAN Or Leveler_IsLionsArchMap($a_i_Map)
+			Return $a_i_Map = $MAP_BLOODSTONE_FEN Or Leveler_IsLionsArchMap($a_i_Map) Or $a_i_Map = $MAP_DOCKS Or $a_i_Map = $MAP_CONSULATE
 	EndSwitch
 	Return False
 EndFunc
@@ -891,7 +927,7 @@ Func Leveler_EnsureStepOutpost($a_i_Step)
 	Local $l_i_Map = Map_GetMapID()
 	Local $l_i_Outpost = Leveler_StepOutpost($a_i_Step)
 	If $l_i_Outpost = 0 Then Return True
-	If (($l_i_Map = $l_i_Outpost) Or (Leveler_IsEotnMap($l_i_Map) And Leveler_IsEotnMap($l_i_Outpost))) And Leveler_IsOutpost() Then Return True
+	If (($l_i_Map = $l_i_Outpost) Or (Leveler_IsEotnMap($l_i_Map) And Leveler_IsEotnMap($l_i_Outpost)) Or (Leveler_IsLionsArchMap($l_i_Map) And Leveler_IsLionsArchMap($l_i_Outpost))) And Leveler_IsOutpost() Then Return True
 	If $l_i_Map = $l_i_Outpost And Leveler_InFightInstance() Then Return True
 	If Leveler_StepAllowsMap($a_i_Step, $l_i_Map) Then Return True
 	If $g_b_ExplorableResume And Not Leveler_IsOutpost() And Leveler_StepHasActiveQuest($a_i_Step) And Leveler_StepAllowsMap($a_i_Step, $l_i_Map) Then
@@ -907,6 +943,11 @@ Func Leveler_EnsureStepOutpost($a_i_Step)
 			Out("[Move] Need Eye of the North for '" & $g_as_StepNames[$a_i_Step] & "' but it is not unlocked yet")
 			Return True
 		EndIf
+	ElseIf Leveler_IsLionsArchMap($l_i_Outpost) Then
+		If Not Leveler_LionsArchUnlocked() Then
+			Out("[Move] Need Lion's Arch for '" & $g_as_StepNames[$a_i_Step] & "' but it is not unlocked yet")
+			Return True
+		EndIf
 	ElseIf Not Map_IsMapUnlocked($l_i_Outpost) Then
 		Out("[Move] Need map " & $l_i_Outpost & " for '" & $g_as_StepNames[$a_i_Step] & "' but it is not unlocked yet")
 		Return True
@@ -919,6 +960,11 @@ Func Leveler_EnsureStepOutpost($a_i_Step)
 	If Leveler_IsEotnMap($l_i_Outpost) Then
 		If Not Leveler_IsEotnMap() Then
 			Out("[Move] Map travel did not arrive at Eye of the North (now " & Map_GetMapID() & ")")
+			Return False
+		EndIf
+	ElseIf Leveler_IsLionsArchMap($l_i_Outpost) Then
+		If Not Leveler_IsLionsArchMap() Then
+			Out("[Move] Map travel did not arrive at Lion's Arch (now " & Map_GetMapID() & ")")
 			Return False
 		EndIf
 	ElseIf Map_GetMapID() <> $l_i_Outpost Then
@@ -2025,7 +2071,18 @@ Func Leveler_WaitUntilOutpost($a_i_Timeout = 180000)
 EndFunc
 
 ; Wait until Map_GetMapID equals the target.
+; Lion's Arch accepts map 55 and the Wintersday map 809.
 Func Leveler_WaitForMap($a_i_MapID, $a_i_Timeout = 45000)
+	If Leveler_IsLionsArchMap($a_i_MapID) Then
+		Local $l_h_Timer = TimerInit()
+		While TimerDiff($l_h_Timer) < $a_i_Timeout
+			If Leveler_IsLionsArchMap() And Not Map_GetInstanceInfo("IsLoading") Then Return Leveler_WaitUntilMapReady()
+			Sleep(200)
+		WEnd
+		If Leveler_IsLionsArchMap() Then Return Leveler_WaitUntilMapReady()
+		Out("[Move] Timed out waiting for Lion's Arch (still " & Map_GetMapID() & ")")
+		Return False
+	EndIf
 	If Map_GetMapID() <> $a_i_MapID Then
 		If Not Map_WaitMapLoading($a_i_MapID, -1, $a_i_Timeout) Then Return False
 	EndIf
