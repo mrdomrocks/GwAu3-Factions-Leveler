@@ -116,8 +116,6 @@ Func Leveler_ExecuteStep($a_i_Step)
 			$l_b_Ok = Leveler_Step_UnlockOlias()
 		Case $LEVELER_STEP_UNLOCK_PROFS
 			$l_b_Ok = Leveler_Step_UnlockSecondaryProfs()
-		Case $LEVELER_STEP_UNLOCK_MERCS
-			$l_b_Ok = Leveler_Step_UnlockMercenaries()
 		Case $LEVELER_STEP_TO_LONGEYE
 			$l_b_Ok = Leveler_Step_ToLongeyesLedge()
 		Case $LEVELER_STEP_VAETTIR
@@ -3776,18 +3774,6 @@ Func Leveler_Step_UnlockSecondaryProfs()
 		$g_b_SecondaryProfsTalked = True
 		Out("[Step] Secondary profession trainers talked")
 	EndIf
-	Return True
-EndFunc
-
-Func Leveler_Step_UnlockMercenaries()
-	$g_s_CurrentHeader = "Unlock Mercenary Heroes"
-	Out("=== " & $g_s_CurrentHeader & " ===")
-	Party_LeaveGroup(True)
-	Sleep(300)
-	If Not Leveler_Travel($MAP_GTOB) Then Return False
-	If Not Leveler_MoveTo(-4231.87, -8965.95, False) Then Return False
-	Leveler_TalkModel($MODEL_MERC_NPC, $DIALOG_MERC_HEROES)
-	Out("[Step] Mercenary hero dialog sent")
 	Return True
 EndFunc
 
