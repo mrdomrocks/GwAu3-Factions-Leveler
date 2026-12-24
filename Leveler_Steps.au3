@@ -3292,13 +3292,19 @@ Func Leveler_WaitOutpostSettled($a_i_MapID, $a_i_Timeout = 60000)
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
-		If Map_GetMapID() = $a_i_MapID And Map_GetInstanceInfo("IsOutpost") And Leveler_ClientIsReady() Then
+		If Leveler_SettledMapMatches($a_i_MapID) And Map_GetInstanceInfo("IsOutpost") And Leveler_ClientIsReady() Then
 			Sleep(1500)
-			If Map_GetMapID() = $a_i_MapID And Leveler_ClientIsReady() And Not Map_GetInstanceInfo("IsLoading") Then Return True
+			If Leveler_SettledMapMatches($a_i_MapID) And Leveler_ClientIsReady() And Not Map_GetInstanceInfo("IsLoading") Then Return True
 		EndIf
 		Sleep(200)
 	WEnd
-	Return Map_GetMapID() = $a_i_MapID And Map_GetInstanceInfo("IsOutpost") And Leveler_ClientIsReady()
+	Return Leveler_SettledMapMatches($a_i_MapID) And Map_GetInstanceInfo("IsOutpost") And Leveler_ClientIsReady()
+EndFunc
+
+Func Leveler_SettledMapMatches($a_i_MapID)
+	If Leveler_IsKamadanMap($a_i_MapID) Then Return Leveler_IsKamadanMap()
+	If Leveler_IsLionsArchMap($a_i_MapID) Then Return Leveler_IsLionsArchMap()
+	Return Map_GetMapID() = $a_i_MapID
 EndFunc
 
 ; One Punch the Clown dialog. A map change runs the clown fight. Staying in Gunnar's Hold means it is already done.
@@ -3475,14 +3481,14 @@ EndFunc
 Func Leveler_Step_ToKamadan()
 	$g_s_CurrentHeader = "To Kamadan"
 	Out("=== " & $g_s_CurrentHeader & " ===")
-	If Leveler_IsQuestDone($QUEST_SUNSPEARS_CANTHA) Or (Not Leveler_HasQuest($QUEST_SUNSPEARS_CANTHA) And (Map_GetMapID() = $MAP_SUN_DOCKS Or Map_GetMapID() = $MAP_KAMADAN) And Map_IsMapUnlocked($MAP_KAMADAN)) Then
-		If Map_GetMapID() = $MAP_KAMADAN And Map_GetInstanceInfo("IsOutpost") Then
+	If Leveler_IsQuestDone($QUEST_SUNSPEARS_CANTHA) Or (Not Leveler_HasQuest($QUEST_SUNSPEARS_CANTHA) And (Map_GetMapID() = $MAP_SUN_DOCKS Or Leveler_IsKamadanMap()) And Leveler_KamadanUnlocked()) Then
+		If Leveler_IsKamadanMap() And Map_GetInstanceInfo("IsOutpost") Then
 			Out("[Step] Sunspears in Cantha already complete")
 			Return True
 		EndIf
 		Out("[Step] Sunspears in Cantha is complete. Traveling to Kamadan.")
 		If Not Leveler_Travel($MAP_KAMADAN) Then Return False
-		Return Map_GetMapID() = $MAP_KAMADAN
+		Return Leveler_IsKamadanMap()
 	EndIf
 
 	If Map_GetMapID() <> $MAP_BEJUNKAN And Map_GetMapID() <> $MAP_KC_SUNSPEARS And Map_GetMapID() <> $MAP_SUN_DOCKS Then
@@ -3565,8 +3571,8 @@ Func Leveler_Step_ToConsulateDocks()
 
 	If Map_GetMapID() <> $MAP_CONSULATE Then
 		; Sunspears already ends in Elona. Continue from Sun Docks or Kamadan.
-		If Map_GetMapID() <> $MAP_KAMADAN Then
-			If Map_GetMapID() = $MAP_SUN_DOCKS Or Map_IsMapUnlocked($MAP_KAMADAN) Or Leveler_IsQuestDone($QUEST_SUNSPEARS_CANTHA) Then
+		If Not Leveler_IsKamadanMap() Then
+			If Map_GetMapID() = $MAP_SUN_DOCKS Or Leveler_KamadanUnlocked() Or Leveler_IsQuestDone($QUEST_SUNSPEARS_CANTHA) Then
 				If Not Leveler_Travel($MAP_KAMADAN) Then Return False
 			Else
 				If Not Leveler_Travel($MAP_KAINENG) Then Return False
@@ -3575,7 +3581,7 @@ Func Leveler_Step_ToConsulateDocks()
 				If Not Leveler_Travel($MAP_KAMADAN) Then Return False
 			EndIf
 		EndIf
-		If Map_GetMapID() <> $MAP_KAMADAN Then Return False
+		If Not Leveler_IsKamadanMap() Then Return False
 		If Not Leveler_MoveTo(-8075.89, 14592.47, False) Then Return False
 		If Not Leveler_MoveTo(-6743.29, 16663.21, False) Then Return False
 		If Not Leveler_MoveAndExit(-5271.00, 16740.00, $MAP_CONSULATE, False) Then Return False
@@ -3667,7 +3673,7 @@ Func Leveler_Step_UnlockOlias()
 		Out("[Step] Already in Lion's Arch. All for One and One for Justice is in the quest log.")
 		If Not Leveler_TalkToLionguardFigo() Then Return False
 	Else
-		If Leveler_OliasReadyToTurnIn() Or Map_GetMapID() = $MAP_KAMADAN Then
+		If Leveler_OliasReadyToTurnIn() Or Leveler_IsKamadanMap() Then
 			Return Leveler_OliasReturnToKamadan()
 		EndIf
 

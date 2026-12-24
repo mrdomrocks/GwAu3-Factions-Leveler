@@ -82,7 +82,7 @@ Func Leveler_HenchmenForMap($a_i_Map = 0)
 		Local $l_ai_La[1] = [1]
 		Return $l_ai_La
 	EndIf
-	If $a_i_Map = $MAP_KAMADAN Then
+	If Leveler_IsKamadanMap($a_i_Map) Then
 		; Party-window invite slots used for Kamadan travel
 		Local $l_ai_Kamadan[3] = [2, 12, 9]
 		Return $l_ai_Kamadan

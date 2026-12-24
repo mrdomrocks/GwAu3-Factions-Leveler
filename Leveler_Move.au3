@@ -40,6 +40,25 @@ Func Leveler_LionsArchMapId()
 	Return $MAP_LIONS_ARCH
 EndFunc
 
+; Kamadan is map 449, or map 819 while Wintersday replaces the outpost.
+Func Leveler_IsKamadanMap($a_i_Map = -1)
+	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
+	Return $a_i_Map = $MAP_KAMADAN Or $a_i_Map = $MAP_KAMADAN_WINTERSDAY
+EndFunc
+
+Func Leveler_KamadanUnlocked()
+	Return Map_IsMapUnlocked($MAP_KAMADAN) Or Map_IsMapUnlocked($MAP_KAMADAN_WINTERSDAY)
+EndFunc
+
+; Prefer the Wintersday outpost when the character is there or that map is unlocked.
+Func Leveler_KamadanMapId()
+	Local $l_i_Map = Map_GetMapID()
+	If $l_i_Map = $MAP_KAMADAN_WINTERSDAY Then Return $MAP_KAMADAN_WINTERSDAY
+	If $l_i_Map = $MAP_KAMADAN Then Return $MAP_KAMADAN
+	If Map_IsMapUnlocked($MAP_KAMADAN_WINTERSDAY) Then Return $MAP_KAMADAN_WINTERSDAY
+	Return $MAP_KAMADAN
+EndFunc
+
 ; Wait until either Eye of the North outpost has loaded.
 Func Leveler_WaitForEotn($a_i_Timeout = 45000)
 	Local $l_h_Timer = TimerInit()
@@ -689,12 +708,14 @@ EndFunc
 Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 	Local $l_b_EotnDest = Leveler_IsEotnMap($a_i_MapID)
 	Local $l_b_LaDest = Leveler_IsLionsArchMap($a_i_MapID)
+	Local $l_b_KamadanDest = Leveler_IsKamadanMap($a_i_MapID)
 	If $l_b_EotnDest Then $a_i_MapID = Leveler_EotnMapId()
 	If $l_b_LaDest Then $a_i_MapID = Leveler_LionsArchMapId()
+	If $l_b_KamadanDest Then $a_i_MapID = Leveler_KamadanMapId()
 	Local $l_i_FromMap = Map_GetMapID()
 	Local $l_f_FromX = Agent_GetAgentInfo(-2, "X")
 	Local $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
-	If (($l_b_EotnDest And Leveler_IsEotnMap()) Or ($l_b_LaDest And Leveler_IsLionsArchMap()) Or Map_GetMapID() = $a_i_MapID) And Leveler_IsOutpost() Then
+	If (($l_b_EotnDest And Leveler_IsEotnMap()) Or ($l_b_LaDest And Leveler_IsLionsArchMap()) Or ($l_b_KamadanDest And Leveler_IsKamadanMap()) Or Map_GetMapID() = $a_i_MapID) And Leveler_IsOutpost() Then
 		If Not $a_b_Rezone Then Return True
 		Out("[Move] Rezoning map " & $a_i_MapID & " to reset position")
 		If Map_RndTravel($a_i_MapID, True, True) Then Return True
@@ -705,7 +726,7 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 		Out("[Move] Leaving explorable map " & Map_GetMapID() & " to travel to " & $a_i_MapID)
 		If Map_TravelTo($a_i_MapID) Then
 			If Not Leveler_WaitUntilMapReady() Then Return False
-			If ($l_b_EotnDest And Leveler_IsEotnMap()) Or ($l_b_LaDest And Leveler_IsLionsArchMap()) Or Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
+			If ($l_b_EotnDest And Leveler_IsEotnMap()) Or ($l_b_LaDest And Leveler_IsLionsArchMap()) Or ($l_b_KamadanDest And Leveler_IsKamadanMap()) Or Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
 		EndIf
 		If $l_b_EotnDest And $a_i_MapID = $MAP_EOTN_EVENT And Map_TravelTo($MAP_EOTN) Then
 			If Not Leveler_WaitUntilMapReady() Then Return False
@@ -719,6 +740,12 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 		ElseIf $l_b_LaDest And $a_i_MapID = $MAP_LIONS_ARCH And Map_TravelTo($MAP_LIONS_ARCH_WINTERSDAY) Then
 			If Not Leveler_WaitUntilMapReady() Then Return False
 			If Leveler_IsLionsArchMap() Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
+		ElseIf $l_b_KamadanDest And $a_i_MapID = $MAP_KAMADAN_WINTERSDAY And Map_TravelTo($MAP_KAMADAN) Then
+			If Not Leveler_WaitUntilMapReady() Then Return False
+			If Leveler_IsKamadanMap() Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
+		ElseIf $l_b_KamadanDest And $a_i_MapID = $MAP_KAMADAN And Map_TravelTo($MAP_KAMADAN_WINTERSDAY) Then
+			If Not Leveler_WaitUntilMapReady() Then Return False
+			If Leveler_IsKamadanMap() Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
 		EndIf
 		Chat_SendChat("resign", "/")
 		Sleep(1200)
@@ -745,6 +772,14 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 			Out("[Move] Lion's Arch map " & $MAP_LIONS_ARCH & " did not accept travel. Trying Wintersday map " & $MAP_LIONS_ARCH_WINTERSDAY & ".")
 			$a_i_MapID = $MAP_LIONS_ARCH_WINTERSDAY
 			If Not Map_TravelTo($a_i_MapID) Then Return False
+		ElseIf $l_b_KamadanDest And $a_i_MapID = $MAP_KAMADAN_WINTERSDAY Then
+			Out("[Move] Kamadan Wintersday map " & $MAP_KAMADAN_WINTERSDAY & " did not accept travel. Trying map " & $MAP_KAMADAN & ".")
+			$a_i_MapID = $MAP_KAMADAN
+			If Not Map_TravelTo($a_i_MapID) Then Return False
+		ElseIf $l_b_KamadanDest And $a_i_MapID = $MAP_KAMADAN Then
+			Out("[Move] Kamadan map " & $MAP_KAMADAN & " did not accept travel. Trying Wintersday map " & $MAP_KAMADAN_WINTERSDAY & ".")
+			$a_i_MapID = $MAP_KAMADAN_WINTERSDAY
+			If Not Map_TravelTo($a_i_MapID) Then Return False
 		Else
 			Return False
 		EndIf
@@ -753,6 +788,7 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 	If Not Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY) Then Return False
 	If $l_b_EotnDest Then Return Leveler_IsEotnMap()
 	If $l_b_LaDest Then Return Leveler_IsLionsArchMap()
+	If $l_b_KamadanDest Then Return Leveler_IsKamadanMap()
 	Return Map_GetMapID() = $a_i_MapID
 EndFunc
 
@@ -819,13 +855,13 @@ Func Leveler_StepOutpost($a_i_Step)
 			Return $MAP_GUNNAR
 		Case $LEVELER_STEP_TO_KAMADAN
 			; Sunspears finishes at Sun Docks. After that, Kamadan is the outpost even if the unlock bit has not updated yet.
-			If Map_IsMapUnlocked($MAP_KAMADAN) Or Leveler_IsQuestDone($QUEST_SUNSPEARS_CANTHA) Or Map_GetMapID() = $MAP_SUN_DOCKS Or Map_GetMapID() = $MAP_KAMADAN Then Return $MAP_KAMADAN
+			If Leveler_KamadanUnlocked() Or Leveler_IsQuestDone($QUEST_SUNSPEARS_CANTHA) Or Map_GetMapID() = $MAP_SUN_DOCKS Or Leveler_IsKamadanMap() Then Return Leveler_KamadanMapId()
 			Return Leveler_LionsArchMapId()
 		Case $LEVELER_STEP_TO_DOCKS
 			If Map_IsMapUnlocked($MAP_DOCKS) Then Return $MAP_DOCKS
-			Return $MAP_KAMADAN
+			Return Leveler_KamadanMapId()
 		Case $LEVELER_STEP_UNLOCK_OLIAS
-			If Leveler_OliasReadyToTurnIn() Then Return $MAP_KAMADAN
+			If Leveler_OliasReadyToTurnIn() Then Return Leveler_KamadanMapId()
 			If Leveler_HasQuest($QUEST_OLIAS) Then Return Leveler_LionsArchMapId()
 			Return $MAP_DOCKS
 		Case $LEVELER_STEP_UNLOCK_PROFS
@@ -908,13 +944,13 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 			If Leveler_LionsArchUnlocked() Then Return Leveler_IsLionsArchMap($a_i_Map)
 			Return $a_i_Map = $MAP_BEJUNKAN Or $a_i_Map = $MAP_LIONS_GATE Or Leveler_IsLionsArchMap($a_i_Map)
 		Case $LEVELER_STEP_TO_KAMADAN
-			If Map_IsMapUnlocked($MAP_KAMADAN) Or Leveler_IsQuestDone($QUEST_SUNSPEARS_CANTHA) Then Return $a_i_Map = $MAP_KAMADAN Or $a_i_Map = $MAP_SUN_DOCKS
+			If Leveler_KamadanUnlocked() Or Leveler_IsQuestDone($QUEST_SUNSPEARS_CANTHA) Then Return Leveler_IsKamadanMap($a_i_Map) Or $a_i_Map = $MAP_SUN_DOCKS
 			Return $a_i_Map = $MAP_KC_SUNSPEARS Or $a_i_Map = $MAP_SUN_DOCKS
 		Case $LEVELER_STEP_TO_DOCKS
 			If Map_IsMapUnlocked($MAP_DOCKS) Then Return $a_i_Map = $MAP_DOCKS
-			Return $a_i_Map = $MAP_KAMADAN Or $a_i_Map = $MAP_SUN_DOCKS Or $a_i_Map = $MAP_CONSULATE
+			Return Leveler_IsKamadanMap($a_i_Map) Or $a_i_Map = $MAP_SUN_DOCKS Or $a_i_Map = $MAP_CONSULATE
 		Case $LEVELER_STEP_UNLOCK_OLIAS
-			If Leveler_OliasReadyToTurnIn() Then Return $a_i_Map = $MAP_KAMADAN Or Leveler_IsLionsArchMap($a_i_Map)
+			If Leveler_OliasReadyToTurnIn() Then Return Leveler_IsKamadanMap($a_i_Map) Or Leveler_IsLionsArchMap($a_i_Map)
 			Return $a_i_Map = $MAP_BLOODSTONE_FEN Or Leveler_IsLionsArchMap($a_i_Map) Or $a_i_Map = $MAP_DOCKS Or $a_i_Map = $MAP_CONSULATE
 	EndSwitch
 	Return False
@@ -928,7 +964,7 @@ Func Leveler_EnsureStepOutpost($a_i_Step)
 	Local $l_i_Map = Map_GetMapID()
 	Local $l_i_Outpost = Leveler_StepOutpost($a_i_Step)
 	If $l_i_Outpost = 0 Then Return True
-	If (($l_i_Map = $l_i_Outpost) Or (Leveler_IsEotnMap($l_i_Map) And Leveler_IsEotnMap($l_i_Outpost)) Or (Leveler_IsLionsArchMap($l_i_Map) And Leveler_IsLionsArchMap($l_i_Outpost))) And Leveler_IsOutpost() Then Return True
+	If (($l_i_Map = $l_i_Outpost) Or (Leveler_IsEotnMap($l_i_Map) And Leveler_IsEotnMap($l_i_Outpost)) Or (Leveler_IsLionsArchMap($l_i_Map) And Leveler_IsLionsArchMap($l_i_Outpost)) Or (Leveler_IsKamadanMap($l_i_Map) And Leveler_IsKamadanMap($l_i_Outpost))) And Leveler_IsOutpost() Then Return True
 	If $l_i_Map = $l_i_Outpost And Leveler_InFightInstance() Then Return True
 	If Leveler_StepAllowsMap($a_i_Step, $l_i_Map) Then Return True
 	If $g_b_ExplorableResume And Not Leveler_IsOutpost() And Leveler_StepHasActiveQuest($a_i_Step) And Leveler_StepAllowsMap($a_i_Step, $l_i_Map) Then
@@ -949,6 +985,11 @@ Func Leveler_EnsureStepOutpost($a_i_Step)
 			Out("[Move] Need Lion's Arch for '" & $g_as_StepNames[$a_i_Step] & "' but it is not unlocked yet")
 			Return True
 		EndIf
+	ElseIf Leveler_IsKamadanMap($l_i_Outpost) Then
+		If Not Leveler_KamadanUnlocked() Then
+			Out("[Move] Need Kamadan for '" & $g_as_StepNames[$a_i_Step] & "' but it is not unlocked yet")
+			Return True
+		EndIf
 	ElseIf Not Map_IsMapUnlocked($l_i_Outpost) Then
 		Out("[Move] Need map " & $l_i_Outpost & " for '" & $g_as_StepNames[$a_i_Step] & "' but it is not unlocked yet")
 		Return True
@@ -966,6 +1007,11 @@ Func Leveler_EnsureStepOutpost($a_i_Step)
 	ElseIf Leveler_IsLionsArchMap($l_i_Outpost) Then
 		If Not Leveler_IsLionsArchMap() Then
 			Out("[Move] Map travel did not arrive at Lion's Arch (now " & Map_GetMapID() & ")")
+			Return False
+		EndIf
+	ElseIf Leveler_IsKamadanMap($l_i_Outpost) Then
+		If Not Leveler_IsKamadanMap() Then
+			Out("[Move] Map travel did not arrive at Kamadan (now " & Map_GetMapID() & ")")
 			Return False
 		EndIf
 	ElseIf Map_GetMapID() <> $l_i_Outpost Then
@@ -2082,6 +2128,16 @@ Func Leveler_WaitForMap($a_i_MapID, $a_i_Timeout = 45000)
 		WEnd
 		If Leveler_IsLionsArchMap() Then Return Leveler_WaitUntilMapReady()
 		Out("[Move] Timed out waiting for Lion's Arch (still " & Map_GetMapID() & ")")
+		Return False
+	EndIf
+	If Leveler_IsKamadanMap($a_i_MapID) Then
+		Local $l_h_Kamadan = TimerInit()
+		While TimerDiff($l_h_Kamadan) < $a_i_Timeout
+			If Leveler_IsKamadanMap() And Not Map_GetInstanceInfo("IsLoading") Then Return Leveler_WaitUntilMapReady()
+			Sleep(200)
+		WEnd
+		If Leveler_IsKamadanMap() Then Return Leveler_WaitUntilMapReady()
+		Out("[Move] Timed out waiting for Kamadan (still " & Map_GetMapID() & ")")
 		Return False
 	EndIf
 	If Map_GetMapID() <> $a_i_MapID Then
