@@ -3796,18 +3796,47 @@ Func Leveler_Step_UnlockSecondaryProfs()
 	Return True
 EndFunc
 
+; Talk NPC with this name nearest the travel point. A name match elsewhere on the map is ignored.
+Func Leveler_GetTravelNpcNear($a_s_Name, $a_f_X, $a_f_Y, $a_f_Range = 1200)
+	If $a_s_Name = "" Then Return 0
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	For $i = 1 To $l_i_Max - 1
+		If Not Leveler_IsTalkNpc($i) Then ContinueLoop
+		If Not StringInStr(Agent_GetAgentInfo($i, "Name"), $a_s_Name) Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($a_f_X, $a_f_Y, $i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+; 1 = arrived on the travel map, -1 = left the start map for somewhere else, 0 = still here.
+Func Leveler_TravelDialogMapChange($a_i_StartMap, $a_i_ArriveMap)
+	Local $l_i_Now = Map_GetMapID()
+	If $l_i_Now = $a_i_StartMap Then Return 0
+	If $a_i_ArriveMap = 0 Or $l_i_Now = $a_i_ArriveMap Then Return 1
+	Out("[Step] Left map " & $a_i_StartMap & " for map " & $l_i_Now & " before the travel dialog")
+	Return -1
+EndFunc
+
 ; Walk to the travel NPC, open the dialog, and send the IDs immediately.
 ; The Embark mesh stops about 500 short of Nagi, so the last stretch is Agent_GoNPC.
-Func Leveler_SendTravelDialogs($a_s_Name, $a_s_Fallback, $a_f_X, $a_f_Y, $a_i_Dialog1, $a_i_Dialog2 = 0)
+; $a_i_ArriveMap is the map this dialog should load. Any other map change is a failed walk.
+Func Leveler_SendTravelDialogs($a_s_Name, $a_s_Fallback, $a_f_X, $a_f_Y, $a_i_Dialog1, $a_i_Dialog2 = 0, $a_i_ArriveMap = 0)
 	Local $l_i_StartMap = Map_GetMapID()
+	If Not Leveler_WaitStablePosition() Then Return False
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
 		Leveler_MoveTo($a_f_X, $a_f_Y, False)
 	EndIf
-	If Map_GetMapID() <> $l_i_StartMap Then Return True
+	Local $l_i_Walked = Leveler_TravelDialogMapChange($l_i_StartMap, $a_i_ArriveMap)
+	If $l_i_Walked <> 0 Then Return $l_i_Walked > 0
 
-	Local $l_i_Npc = 0
-	If $a_s_Name <> "" Then $l_i_Npc = Leveler_GetAgentByName($a_s_Name)
-	If $l_i_Npc = 0 And $a_s_Fallback <> "" Then $l_i_Npc = Leveler_GetAgentByName($a_s_Fallback)
+	Local $l_i_Npc = Leveler_GetTravelNpcNear($a_s_Name, $a_f_X, $a_f_Y)
+	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_GetTravelNpcNear($a_s_Fallback, $a_f_X, $a_f_Y)
 	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_GetNearestNPCAt($a_f_X, $a_f_Y, 800)
 	If $l_i_Npc = 0 Then
 		Out("[Step] " & $a_s_Name & " not found near " & Round($a_f_X) & ", " & Round($a_f_Y))
@@ -3820,7 +3849,8 @@ Func Leveler_SendTravelDialogs($a_s_Name, $a_s_Fallback, $a_f_X, $a_f_Y, $a_i_Di
 	Agent_GoNPC($l_i_Npc)
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < 15000
-		If Map_GetMapID() <> $l_i_StartMap Then Return True
+		$l_i_Walked = Leveler_TravelDialogMapChange($l_i_StartMap, $a_i_ArriveMap)
+		If $l_i_Walked <> 0 Then Return $l_i_Walked > 0
 		If Agent_GetDistance($l_i_Npc) < $LEVELER_ARRIVE_RANGE Then ExitLoop
 		Map_Move(Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), 20)
 		Sleep(250)
@@ -3850,7 +3880,7 @@ Func Leveler_TravelNagiToLongeye()
 		Return False
 	EndIf
 	Out("[Step] Talking to Nagi for Longeye's Ledge")
-	If Not Leveler_SendTravelDialogs("Nagi", "", $NAGI_EMBARK_X, $NAGI_EMBARK_Y, $DIALOG_NAGI_TRAVEL, $DIALOG_NAGI_LONGEYE) Then Return False
+	If Not Leveler_SendTravelDialogs("Nagi", "", $NAGI_EMBARK_X, $NAGI_EMBARK_Y, $DIALOG_NAGI_TRAVEL, $DIALOG_NAGI_LONGEYE, $MAP_LONGEYE) Then Return False
 	If Not Leveler_WaitForMap($MAP_LONGEYE, 45000) Then
 		Out("[Step] Nagi dialog did not reach Longeye's Ledge (now " & Map_GetMapID() & ")")
 		Return False
@@ -3878,8 +3908,16 @@ Func Leveler_Step_ToLongeyesLedge()
 		If Map_GetMapID() <> $MAP_GUNNAR Then
 			If Not Leveler_Travel($MAP_GUNNAR) Then Return False
 		EndIf
+		If Not Leveler_WaitStablePosition() Then Return False
+		If Map_GetMapID() <> $MAP_GUNNAR Then Return False
 		Out("[Step] Traveling from Gunnar's Hold to Embark Beach")
-		If Not Leveler_SendTravelDialogs("Xunlai Agent", "Zaishen Scout", $EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y, $DIALOG_EMBARK_TRAVEL) Then Return False
+		If Not Leveler_SendTravelDialogs("Xunlai Agent", "Zaishen Scout", $EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y, $DIALOG_EMBARK_TRAVEL, 0, $MAP_EMBARK) Then
+			If Map_GetMapID() <> $MAP_GUNNAR And Map_GetMapID() <> $MAP_EMBARK Then
+				Out("[Step] Left Gunnar's Hold before the Embark dialog. Returning to Gunnar's Hold.")
+				Leveler_Travel($MAP_GUNNAR)
+			EndIf
+			Return False
+		EndIf
 		If Not Leveler_WaitForMap($MAP_EMBARK, 45000) Then
 			Out("[Step] Gunnar travel dialog did not reach Embark Beach (now " & Map_GetMapID() & ")")
 			Return False
