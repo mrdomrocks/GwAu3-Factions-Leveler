@@ -791,7 +791,7 @@ Func Leveler_StepOutpost($a_i_Step)
 			If Leveler_OliasReadyToTurnIn() Then Return $MAP_KAMADAN
 			If Leveler_HasQuest($QUEST_OLIAS) Then Return $MAP_LIONS_ARCH
 			Return $MAP_DOCKS
-		Case $LEVELER_STEP_UNLOCK_PROFS, $LEVELER_STEP_UNLOCK_MERCS
+		Case $LEVELER_STEP_UNLOCK_PROFS
 			Return $MAP_GTOB
 		Case $LEVELER_STEP_TO_LONGEYE
 			If Map_IsMapUnlocked($MAP_LONGEYE) Then Return $MAP_LONGEYE

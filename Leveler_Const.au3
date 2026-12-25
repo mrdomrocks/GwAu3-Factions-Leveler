@@ -45,11 +45,10 @@ Global Const $LEVELER_STEP_TO_KAMADAN = 35
 Global Const $LEVELER_STEP_TO_DOCKS = 36
 Global Const $LEVELER_STEP_UNLOCK_OLIAS = 37
 Global Const $LEVELER_STEP_UNLOCK_PROFS = 38
-Global Const $LEVELER_STEP_UNLOCK_MERCS = 39
-Global Const $LEVELER_STEP_TO_LONGEYE = 40
-Global Const $LEVELER_STEP_VAETTIR = 41
-Global Const $LEVELER_STEP_DONE = 42
-Global Const $LEVELER_STEP_COUNT = 43
+Global Const $LEVELER_STEP_TO_LONGEYE = 39
+Global Const $LEVELER_STEP_VAETTIR = 40
+Global Const $LEVELER_STEP_DONE = 41
+Global Const $LEVELER_STEP_COUNT = 42
 Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen"
 
 Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
@@ -92,7 +91,6 @@ Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"To Consulate Docks", _
 		"Unlock Olias", _
 		"Unlock Remaining Secondary Professions", _
-		"Unlock Mercenary Heroes", _
 		"To Longeye's Edge", _
 		"Unlock NPC for vaettir farm", _
 		"Done" _
@@ -340,7 +338,6 @@ Global Const $DIALOG_PROF_ASSASSIN = 0x784
 Global Const $DIALOG_PROF_RIT = 0x884
 Global Const $DIALOG_PROF_PARA = 0x984
 Global Const $DIALOG_PROF_DERV = 0xA84
-Global Const $DIALOG_MERC_HEROES = 0x800004
 Global Const $DIALOG_AB_OFFSET = 0xE
 
 #EndRegion Unlocks
@@ -399,7 +396,6 @@ Global Const $MODEL_GTOB_TRAINER = 201
 Global Const $MODEL_BRASS_KNUCKLES = 24897
 ; Michiko [Skills] in Kaineng Center — end of the street path from spawn.
 Global Const $MODEL_MICHIKO = 3295
-Global Const $MODEL_MERC_NPC = 225
 Global Const $MICHIKO_KAINENG_X = 413.00
 Global Const $MICHIKO_KAINENG_Y = 1312.00
 
