@@ -756,6 +756,8 @@ Func Leveler_StatusCheck()
 		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_OLIAS] = False
 		Out("All for One and One for Justice needs Kamadan. Staying on Unlock Olias.")
 	EndIf
+	; The Olias fill-forward must not skip the Bison Cup.
+	If $l_i_Level >= 20 Then $g_ab_StepDone[$LEVELER_STEP_BISON] = Leveler_BisonCupDone()
 	; Remaining secondaries are optional. Without the tick box, skip them.
 	If Leveler_WantsAllSecondaries() Then
 		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = Leveler_RemainingSecondariesUnlocked()

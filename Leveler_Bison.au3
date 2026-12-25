@@ -231,6 +231,8 @@ Func Leveler_BisonTalkNamed($a_s_Name, $a_f_X, $a_f_Y)
 	If Map_GetMapID() <> $MAP_GUNNAR Then Return 0
 	Local $l_i_Npc = Leveler_BisonFindNamed($a_s_Name)
 	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_GetNamedAgentNear($a_s_Name, $a_f_X, $a_f_Y, 1200)
+	; Gellir stands about 420 units from Magni. Use the NPC at the recorded spot if the name has not loaded.
+	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_BisonNearestNpc($a_f_X, $a_f_Y, 250)
 	If $l_i_Npc = 0 Then
 		Out("[Bison] " & $a_s_Name & " not found")
 		Return 0
@@ -259,6 +261,27 @@ Func Leveler_BisonTalkAgent($a_i_Npc)
 	EndIf
 	Sleep(700)
 	Return $a_i_Npc
+EndFunc
+
+; Nearest living town NPC within range of the given point.
+Func Leveler_BisonNearestNpc($a_f_X, $a_f_Y, $a_f_Range)
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "IsNPC") Then ContinueLoop
+		Local $l_i_Allegiance = Agent_GetAgentInfo($i, "Allegiance")
+		If $l_i_Allegiance <> $GC_I_ALLEGIANCE_NPC And $l_i_Allegiance <> $GC_I_ALLEGIANCE_ALLY Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($a_f_X, $a_f_Y, $i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
 EndFunc
 
 ; Living NPC or ally whose name contains the string.
