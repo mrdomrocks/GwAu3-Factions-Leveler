@@ -3,7 +3,8 @@
 ; Step indices, maps, quests, dialogs, models, and runtime state for the Factions leveler.
 
 #Region Steps
-; GUI / dispatcher order follows Py4GW create_bot_routine.
+; GUI / dispatcher order follows Py4GW create_bot_routine through the Eye of the North pool.
+; After the pool: Gunnar's Hold, Kilroy Stonekin, farm until level 20, then An Unwelcome Guest.
 ; Cho and Zen missions use the ZaishenRunner mission routes.
 Global Const $LEVELER_STEP_OVERLOOK = 0
 Global Const $LEVELER_STEP_PARTY = 1
@@ -35,10 +36,10 @@ Global Const $LEVELER_STEP_UNLOCK_MOX = 26
 Global Const $LEVELER_STEP_TO_BOREAL = 27
 Global Const $LEVELER_STEP_TO_EOTN = 28
 Global Const $LEVELER_STEP_EOTN_POOL = 29
-Global Const $LEVELER_STEP_FARM_20 = 30
-Global Const $LEVELER_STEP_ATTR_2 = 31 ; An Unwelcome Guest
-Global Const $LEVELER_STEP_TO_GUNNAR = 32
-Global Const $LEVELER_STEP_KILROY = 33
+Global Const $LEVELER_STEP_TO_GUNNAR = 30
+Global Const $LEVELER_STEP_KILROY = 31
+Global Const $LEVELER_STEP_FARM_20 = 32
+Global Const $LEVELER_STEP_ATTR_2 = 33 ; An Unwelcome Guest, after level 20
 Global Const $LEVELER_STEP_TO_LA = 34
 Global Const $LEVELER_STEP_TO_KAMADAN = 35
 Global Const $LEVELER_STEP_TO_DOCKS = 36
@@ -82,10 +83,10 @@ Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"To Boreal Station", _
 		"To Eye of the North", _
 		"Unlock Eye of the North Pool", _
-		"Farm Until Level 20", _
-		"Quest: An Unwelcome Guest", _
 		"To Gunnar's Hold", _
 		"Unlock Kilroy Stonekin", _
+		"Farm Until Level 20", _
+		"Quest: An Unwelcome Guest", _
 		"To Lion's Arch", _
 		"To Kamadan", _
 		"To Consulate Docks", _
