@@ -1023,6 +1023,12 @@ Func Leveler_RecordCompletedRange($a_i_First, $a_i_Last)
 	Next
 EndFunc
 
+; Profession Changer dialogs are finished. Mark step 38 done on the GUI step list.
+Func Leveler_MarkProfessionUnlockDone()
+	$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = True
+	Leveler_RefreshStepList($LEVELER_STEP_UNLOCK_PROFS)
+EndFunc
+
 Func Leveler_ApplyLoggedProgress($a_i_Last, $a_i_Next)
 	Local $i
 	For $i = 0 To $LEVELER_STEP_COUNT - 1
