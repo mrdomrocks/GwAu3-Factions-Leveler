@@ -118,6 +118,29 @@ Func Leveler_StarsDialog($a_f_X, $a_f_Y, $a_i_Dialog, $a_b_Combat = True)
 	Return True
 EndFunc
 
+; Nearest living NPC or ally whose name contains the string.
+; Quest allies such as Jinzo can use ally allegiance, so the town-NPC filter is skipped.
+Func Leveler_GetNamedAgentNear($a_s_Name, $a_f_X, $a_f_Y, $a_f_Range = 1200)
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "IsNPC") Then ContinueLoop
+		Local $l_i_Allegiance = Agent_GetAgentInfo($i, "Allegiance")
+		If $l_i_Allegiance <> $GC_I_ALLEGIANCE_NPC And $l_i_Allegiance <> $GC_I_ALLEGIANCE_ALLY Then ContinueLoop
+		If StringInStr(Agent_GetAgentInfo($i, "Name"), $a_s_Name) = 0 Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($a_f_X, $a_f_Y, $i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
 ; Walk to the NPC and send one dialog to that named character.
 Func Leveler_StarsNamedDialog($a_s_Name, $a_f_X, $a_f_Y, $a_i_Dialog)
 	Local $l_i_Start = Map_GetMapID()
@@ -127,7 +150,7 @@ Func Leveler_StarsNamedDialog($a_s_Name, $a_f_X, $a_f_Y, $a_i_Dialog)
 		Return False
 	EndIf
 	If Map_GetMapID() <> $l_i_Start Then Return True
-	Local $l_i_Npc = Leveler_GetAgentByName($a_s_Name)
+	Local $l_i_Npc = Leveler_GetNamedAgentNear($a_s_Name, $a_f_X, $a_f_Y)
 	If $l_i_Npc = 0 Then
 		Out("[Step] " & $a_s_Name & " was not found at " & Round($a_f_X) & ", " & Round($a_f_Y))
 		Return False
@@ -283,7 +306,7 @@ Func Leveler_MayhemUndercity()
 	If Not Leveler_StarsWalkPath($l_af_Sewers) Then Return False
 	; Jinzo stands with Master Togo. Speak to Jinzo, then give Togo the market report.
 	If Not Leveler_StarsNamedDialog("Jinzo", $JINZO_X, $JINZO_Y, $DIALOG_MAYHEM_STEP) Then Return False
-	If Not Leveler_StarsNamedDialog("Master Togo", $JINZO_X, $JINZO_Y, $DIALOG_MAYHEM_STEP) Then Return False
+	If Not Leveler_StarsNamedDialog("Togo", $JINZO_X, $JINZO_Y, $DIALOG_MAYHEM_STEP) Then Return False
 
 	Local $l_af_Pei[4][2] = [[2728, 5888], [11567, 6911], [17882, 10144], [17799, 14667]]
 	If Not Leveler_StarsWalkPath($l_af_Pei) Then Return False
