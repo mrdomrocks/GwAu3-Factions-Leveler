@@ -918,6 +918,54 @@ Func Leveler_GetTogo($a_f_NearX = 0, $a_f_NearY = 0)
 	Return 0
 EndFunc
 
+; Master Togo for A Master's Burden. No nearest-NPC fallback: a missing Togo is not a random peasant.
+Func Leveler_GetBurdenTogo()
+	Local $l_i_Best = 0
+	Local $l_f_Best = 999999
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		Local $l_s_Name = Agent_GetAgentInfo($i, "Name")
+		Local $l_i_Model = Agent_GetAgentInfo($i, "PlayerNumber")
+		If Not Leveler_IsTogoModel($l_i_Model) And StringInStr($l_s_Name, "Togo") = 0 Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($TOGO_WAJJUN_X, $TOGO_WAJJUN_Y, $i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+; Yijo's mother in Wajjun. Match the name. Model 3307 is shared with Canthan Peasants.
+Func Leveler_GetJia()
+	Local $l_i_Best = 0
+	Local $l_f_Best = 999999
+	Local $l_i_Marked = 0
+	Local $l_f_Marked = 999999
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Not Leveler_IsTalkNpc($i) Then ContinueLoop
+		Local $l_s_Name = Agent_GetAgentInfo($i, "Name")
+		; Exact name, or "Jia " plus a title. "Jiaju" is a different NPC.
+		If $l_s_Name <> "Jia" And StringLeft($l_s_Name, 4) <> "Jia " Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($JIA_WAJJUN_X, $JIA_WAJJUN_Y, $i)
+		If Agent_GetAgentInfo($i, "HasQuest") And $l_f_Dist < $l_f_Marked Then
+			$l_f_Marked = $l_f_Dist
+			$l_i_Marked = $i
+		EndIf
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	If $l_i_Marked <> 0 Then Return $l_i_Marked
+	Return $l_i_Best
+EndFunc
+
 ; Model ID of the Togo agent currently on this map, or 0.
 Func Leveler_TogoModel()
 	Local $l_i_Togo = Leveler_GetTogo()

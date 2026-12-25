@@ -345,7 +345,12 @@ Global Const $MODEL_LOST_TREASURE_GUARD = 3093
 Global Const $MODEL_RAITAHN_NEM = 3093
 Global Const $MODEL_SISTER_TAI = 3367
 Global Const $MODEL_BROTHER_TOSAI = 3171
+; Shared Canthan Peasant model. Jia uses it, and so do other peasants in Wajjun.
 Global Const $MODEL_BURDEN_NPC = 3307
+Global Const $TOGO_WAJJUN_X = -1893.00
+Global Const $TOGO_WAJJUN_Y = 6922.00
+Global Const $JIA_WAJJUN_X = 10774.00
+Global Const $JIA_WAJJUN_Y = -6636.00
 Global Const $MODEL_CURE_LOOT = 6496
 Global Const $MODEL_DESTROYERS_NPC = 6034 ; Same model as Jora at Ice Cliff
 Global Const $MODEL_JORA = 6034 ; Alias of $MODEL_DESTROYERS_NPC

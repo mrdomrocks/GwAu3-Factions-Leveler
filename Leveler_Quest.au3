@@ -119,6 +119,37 @@ Func Leveler_QuestTalk($a_f_X, $a_f_Y, $a_i_QuestID, $a_s_Mode, $a_i_Dialog, $a_
 	Return True
 EndFunc
 
+; Walk to this agent and send the quest dialog. The caller picks the agent.
+Func Leveler_TalkAgentQuest($a_i_Npc, $a_i_QuestID, $a_i_Dialog, $a_s_Mode)
+	If $a_i_Npc = 0 Or Agent_GetAgentPtr($a_i_Npc) = 0 Then Return False
+	Local $l_i_StartMap = Map_GetMapID()
+	Local $l_f_X = Agent_GetAgentInfo($a_i_Npc, "X")
+	Local $l_f_Y = Agent_GetAgentInfo($a_i_Npc, "Y")
+	If Not Leveler_MoveTo($l_f_X, $l_f_Y, Leveler_ShouldFightHere()) And Map_GetMapID() = $l_i_StartMap Then Return False
+	If Map_GetMapID() <> $l_i_StartMap Then Return False
+	If Agent_GetAgentPtr($a_i_Npc) = 0 Then Return False
+
+	Out("[Quest] Talking to " & Agent_GetAgentInfo($a_i_Npc, "Name") & " for #" & $a_i_QuestID & " " & $a_s_Mode)
+	Agent_ChangeTarget($a_i_Npc)
+	Sleep(150)
+	Agent_GoNPC($a_i_Npc)
+
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < 5000
+		If Agent_GetDistance($a_i_Npc) < $LEVELER_ARRIVE_RANGE Then ExitLoop
+		Sleep(100)
+	WEnd
+	If Agent_GetDistance($a_i_Npc) >= $LEVELER_ARRIVE_RANGE Then
+		Out("[Quest] Could not reach " & Agent_GetAgentInfo($a_i_Npc, "Name"))
+		Return False
+	EndIf
+
+	Sleep(700)
+	Leveler_SendQuestAction($a_i_QuestID, $a_s_Mode, $a_i_Dialog)
+	Sleep(500)
+	Return True
+EndFunc
+
 ; Always send the numeric dialog ID. Do not rely on Ui_AcceptQuest string hex.
 Func Leveler_SendQuestAction($a_i_QuestID, $a_s_Mode, $a_i_Dialog)
 	; Complete IDs are the reward button. The Python leveler sends it once.
