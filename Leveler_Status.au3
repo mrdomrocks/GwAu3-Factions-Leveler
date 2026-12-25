@@ -760,6 +760,8 @@ Func Leveler_StatusCheck()
 	; must not mark the tutorial quests complete on a fresh character.
 	; Cure pin is last so An Unwelcome Guest cannot reopen after the other rules.
 	Leveler_PinSearchForACure($l_i_IncomingStep)
+	; Later map unlocks must not skip the Small Equipment Pack.
+	If Not Leveler_HasExtendedBags() Then $g_ab_StepDone[$LEVELER_STEP_BAGS] = False
 	; Level 20 finishes Gunnar, Kilroy, and the farm. Do not reopen those steps.
 	Leveler_MarkStepsDoneThroughLevel20()
 	Return Leveler_FirstIncompleteStep()
