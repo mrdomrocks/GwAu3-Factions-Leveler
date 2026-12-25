@@ -410,6 +410,9 @@ Global Const $MODEL_CLAIRVOYANT_STAFF = 11647
 Global Const $XUNLAI_GOLD_COST = 50
 Global Const $XUNLAI_X = -3825.09
 Global Const $XUNLAI_Y = 10386.81
+; Kaineng Center Xunlai chest, used by the max armor step.
+Global Const $XUNLAI_KAINENG_X = -4250.65
+Global Const $XUNLAI_KAINENG_Y = 442.40
 ; Common-mat trader lots plus Hiroyuki's 100g staff fee. Withdraw this much (or all storage).
 Global Const $WEAPON_WITHDRAW_GOLD = 5000
 Global Const $WEAPON_GOLD_COST = 100

@@ -2102,10 +2102,9 @@ Func Leveler_Step_CraftMaxArmor()
 	If Not Leveler_Travel($MAP_KAINENG) Then Return False
 	Leveler_SetPacifist()
 	If Not Leveler_InterruptSkillsUnlocked() Then Leveler_BuyKainengInterrupts()
+	; Open the Kaineng chest before the merchant. Storage pointers stay empty until then.
+	If Not Leveler_TakeMaxArmorMatsFromStorage() Then Return False
 	If Not Leveler_MoveTo(1592.00, -796.00, False) Then Return False
-	Item_WithdrawGold(20000)
-	Sleep(400)
-	Out("[Craft] Gold after withdraw: " & Item_GetInventoryInfo("GoldCharacter"))
 	If Not Leveler_InteractNpcAt(1592.00, -796.00, False) Then Return False
 	If Not Leveler_BuyMaxArmorMaterials(True) Then Return False
 	Sleep(1500)
