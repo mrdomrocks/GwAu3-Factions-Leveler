@@ -1068,11 +1068,10 @@ EndFunc
 Func Leveler_CaptureStartPosition()
 	If Not Leveler_ClientIsReady() Then Leveler_WaitUntilMapReady()
 	If Not Leveler_ClientIsReady() Then Return
-	$g_b_StartResume = True
 	$g_i_StartResumeMap = Map_GetMapID()
 	$g_f_StartResumeX = Agent_GetAgentInfo(-2, "X")
 	$g_f_StartResumeY = Agent_GetAgentInfo(-2, "Y")
-	Out("[Step] Start position map " & $g_i_StartResumeMap & " at " & Round($g_f_StartResumeX) & ", " & Round($g_f_StartResumeY) & ". The route resumes from here when the party is near a path coordinate.")
+	Out("[Step] Start position map " & $g_i_StartResumeMap & " at " & Round($g_f_StartResumeX) & ", " & Round($g_f_StartResumeY) & ".")
 EndFunc
 
 ; Resume after the last logged step. With no file, check the character and write that result.

@@ -94,7 +94,6 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 
 	If Leveler_ShouldFightHere() Then
 		$a_b_Combat = True
-		$g_b_CombatMode = True
 	ElseIf Leveler_IsOutpost() Then
 		$a_b_Combat = False
 	EndIf
@@ -553,7 +552,6 @@ Func Leveler_TalkJoraOnIceCliff()
 		Return False
 	EndIf
 
-	$g_b_CombatMode = True
 	Out("[Step] Talking to Jora in Ice Cliff Chasms. Sending 0x832801.")
 	Leveler_MoveTo($JORA_ICE_CLIFF_X, $JORA_ICE_CLIFF_Y, True)
 	Local $l_i_Jora = Leveler_GetJora()
@@ -835,31 +833,6 @@ Func Leveler_WaitTravelPosition($a_i_FromMap, $a_f_X, $a_f_Y, $a_i_Timeout = 120
 	Return False
 EndFunc
 
-; Do not path until the current map position has stopped changing.
-Func Leveler_WaitStablePosition($a_i_Timeout = 8000)
-	Local $l_i_Map = Map_GetMapID()
-	Local $l_h_Timer = TimerInit()
-	Local $l_f_StableX = Agent_GetAgentInfo(-2, "X")
-	Local $l_f_StableY = Agent_GetAgentInfo(-2, "Y")
-	Local $l_h_Stable = TimerInit()
-	While TimerDiff($l_h_Timer) < $a_i_Timeout
-		If $g_b_LevelerPaused Then Return False
-		If Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Then Return False
-		Local $l_f_X = Agent_GetAgentInfo(-2, "X")
-		Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
-		If Leveler_PositionIsBlank($l_f_X, $l_f_Y) Or Abs($l_f_X - $l_f_StableX) > 40 Or Abs($l_f_Y - $l_f_StableY) > 40 Then
-			$l_f_StableX = $l_f_X
-			$l_f_StableY = $l_f_Y
-			$l_h_Stable = TimerInit()
-		ElseIf TimerDiff($l_h_Stable) >= 1000 And Leveler_ClientIsReady() Then
-			Return True
-		EndIf
-		Sleep(100)
-	WEnd
-	Out("[Move] Position did not settle on map " & $l_i_Map)
-	Return False
-EndFunc
-
 ; Destination outpost for the step. Prefer an unlocked town over walking there.
 Func Leveler_StepOutpost($a_i_Step)
 	Switch $a_i_Step
@@ -1115,18 +1088,6 @@ Func Leveler_GetAgentByModel($a_i_Model)
 		If Agent_GetAgentInfo($i, "PlayerNumber") = $a_i_Model Then Return $i
 	Next
 	Return 0
-EndFunc
-
-; Profession Changer at the Great Temple. Name first, then Py4GW model 201, then the changer coordinate.
-Func Leveler_GetProfessionChanger()
-	Local $l_i_Npc = Leveler_GetAgentByName("Profession Changer")
-	If $l_i_Npc <> 0 Then Return $l_i_Npc
-	Local $l_i_Max = Agent_GetMaxAgents()
-	For $i = 1 To $l_i_Max - 1
-		If Not Leveler_IsTalkNpc($i) Then ContinueLoop
-		If Agent_GetAgentInfo($i, "PlayerNumber") = $MODEL_GTOB_TRAINER Then Return $i
-	Next
-	Return Leveler_GetNearestNPCAt($GTOB_CHANGER_X, $GTOB_CHANGER_Y, 600)
 EndFunc
 
 ; True for the known Master Togo model IDs.
@@ -1426,23 +1387,6 @@ Func Leveler_CombatTick()
 	If Not Leveler_ShouldFightHere() Then Return
 	If Not Leveler_PrepareCombatAI() Then Return
 	Leveler_UAI_Fight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $LEVELER_AGGRO, $LEVELER_FIGHT_RANGE_OUT)
-EndFunc
-
-; Fight in place for the given milliseconds.
-Func Leveler_WaitCombat($a_i_Ms)
-	If Not Leveler_ShouldFightHere() Then
-		Sleep($a_i_Ms)
-		Return True
-	EndIf
-	Leveler_PrepareCombatAI()
-	Local $l_h_Timer = TimerInit()
-	While TimerDiff($l_h_Timer) < $a_i_Ms
-		If $g_b_LevelerPaused Then Return False
-		If Leveler_IsWiped() Then Return False
-		Leveler_CombatTick()
-		Sleep(50)
-	WEnd
-	Return True
 EndFunc
 
 ; Drop cached enemy names when the map changes. Agent ids are reused.
@@ -2145,26 +2089,7 @@ EndFunc
 
 ; Turn combat on and wait the given milliseconds.
 Func Leveler_CombatBurst($a_i_Ms)
-	$g_b_CombatMode = True
 	Return Leveler_WaitMs($a_i_Ms)
-EndFunc
-
-; Wait until the instance returns to an outpost (Punch-Out / training).
-Func Leveler_WaitUntilOutpost($a_i_Timeout = 180000)
-	Local $l_h_Timer = TimerInit()
-	While TimerDiff($l_h_Timer) < $a_i_Timeout
-		If $g_b_LevelerPaused Then Return False
-		If Leveler_SkipCinematic() Then
-			Sleep(250)
-			ContinueLoop
-		EndIf
-		If $g_b_KilroyMode Then Leveler_HandleKilroyDeath()
-		If Map_GetInstanceInfo("IsOutpost") Then Return True
-		If Leveler_IsWiped() And Not $g_b_KilroyMode Then Return False
-		If Leveler_ShouldFightHere() Then Leveler_CombatTick()
-		Sleep(50)
-	WEnd
-	Return Map_GetInstanceInfo("IsOutpost")
 EndFunc
 
 ; Wait until Map_GetMapID equals the target.
@@ -2349,7 +2274,6 @@ EndFunc
 
 ; Cache_SkillBar() from UtilityAI, then resolve brawling slots from the static cache.
 Func Leveler_PrepareKilroyCombat()
-	$g_b_CombatMode = True
 	$g_b_UAIReady = False
 	$g_i_LastUAIMap = 0
 	$g_ai_KilroyFightSlots[0] = 0
@@ -2380,11 +2304,6 @@ Func Leveler_WaitBrawlingBar($a_i_Timeout = 8000)
 		Sleep(200)
 	WEnd
 	Return Leveler_HasBrawlingBar()
-EndFunc
-
-; Equip an inventory model via the same helper as staff/armor.
-Func Leveler_EquipItemByModel($a_i_Model)
-	Return Leveler_EquipModel($a_i_Model)
 EndFunc
 
 ; Enemy filter for punch-out brawling (Allegiance enemy, living). Destroyers are ignored.
@@ -2603,11 +2522,6 @@ Func Leveler_MoveAndFight($a_f_X, $a_f_Y, $a_i_ArriveRange = 250, $a_i_TimeoutMS
 	WEnd
 	If Map_GetMapID() <> $l_i_StartMap Then Return True
 	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) <= $a_i_ArriveRange
-EndFunc
-
-; Stand Up while energy reads 0. Combat continues once energy is 100% of the current maximum.
-Func Leveler_IsPunchoutDowned()
-	Return $g_b_KilroyRecovery Or Agent_GetAgentInfo(-2, "CurrentEnergy") <= 0
 EndFunc
 
 ; One stand-up tick. Callers keep looping; a move during this cancels skill 8.

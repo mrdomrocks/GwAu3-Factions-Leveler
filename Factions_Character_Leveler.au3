@@ -5,7 +5,7 @@
 ; Do not use #RequireAdmin. AutoIt always exits to relaunch elevated, and under Wine
 ; that relaunch never shows a window. Native Windows still needs an admin token to
 ; read gw.exe, so Leveler_EnsureAdmin() relaunches only when this is not Wine.
-; Includes GwAu3 API, Pathfinder, then Leveler_* modules (Const first).
+; Includes GwAu3 API, Pathfinder, then the Leveler modules in Leveler/ (Const first).
 
 Opt("GUIOnEventMode", True)
 Opt("GUICloseOnESC", False)
@@ -18,18 +18,18 @@ Leveler_EnsureAdmin()
 
 #include "../../API/_GwAu3.au3"
 #include "../../API/Plugins/Pathfinder/_Pathfinder.au3"
-#include "Leveler_Const.au3"
-#include "Leveler_UtilityAI.au3"
-#include "Leveler_Pathfinder.au3"
-#include "Leveler_Move.au3"
-#include "Leveler_Quest.au3"
-#include "Leveler_Prof.au3"
-#include "Leveler_Henchman.au3"
-#include "Leveler_Party.au3"
-#include "Leveler_Mission.au3"
-#include "Leveler_Craft.au3"
-#include "Leveler_Status.au3"
-#include "Leveler_Steps.au3"
+#include "Leveler/Leveler_Const.au3"
+#include "Leveler/Leveler_UtilityAI.au3"
+#include "Leveler/Leveler_Pathfinder.au3"
+#include "Leveler/Leveler_Move.au3"
+#include "Leveler/Leveler_Quest.au3"
+#include "Leveler/Leveler_Prof.au3"
+#include "Leveler/Leveler_Henchman.au3"
+#include "Leveler/Leveler_Party.au3"
+#include "Leveler/Leveler_Mission.au3"
+#include "Leveler/Leveler_Craft.au3"
+#include "Leveler/Leveler_Status.au3"
+#include "Leveler/Leveler_Steps.au3"
 
 Global Const $GC_B_LOAD_LOGGED_CHARS = True
 
@@ -37,13 +37,11 @@ $DLL_PATH = @ScriptDir & "\..\..\API\Plugins\Pathfinder\GWPathfinder.dll"
 
 #Region Declarations
 Global $g_i_ProcessID = ""
-Global $g_i_Timer = TimerInit()
 Global $g_b_BotRunning = False
 Global $g_b_BotCoreInitialized = False
 Global $g_h_LogEdit = 0
 Global Const $GC_S_BOT_TITLE = "Factions Character Leveler"
 
-$g_b_AutoStart = False
 $g_s_MainCharName = ""
 #EndRegion Declarations
 
@@ -52,7 +50,6 @@ For $i = 1 To $CmdLine[0]
 		$g_s_MainCharName = $CmdLine[$i + 1]
 		; Core_AutoStart() reads $g_bAutoStart from GwAu3_Const_Core.au3.
 		$g_bAutoStart = True
-		$g_b_AutoStart = True
 		ExitLoop
 	EndIf
 Next
@@ -60,7 +57,7 @@ Next
 #Region GUI
 $g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 640, 480, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
 GUISetBkColor(0xEAEAEA, $g_h_MainGui)
-GUICtrlCreateGroup("Factions Leveler  -  through Closer to the Stars", 8, 8, 624, 464)
+GUICtrlCreateGroup("Factions Leveler", 8, 8, 624, 464)
 
 Global $g_h_NameCombo
 If $GC_B_LOAD_LOGGED_CHARS Then
@@ -306,13 +303,11 @@ Func StartBot()
 	$g_b_BotRunning = True
 	$g_b_BotCoreInitialized = True
 	$g_b_LevelerPaused = False
-	$g_b_LevelerFailed = False
 	$g_b_NeedProgressResume = True
 	$g_b_PunchClownSettled = False
 	$g_b_InfKitsClaimed = False
 	$g_i_InfKitTravelFails = 0
 	$g_b_InfKitsNoSpace = False
-	$g_b_LostTreasureToTenguOnce = False
 	$g_b_ExplorableResume = True
 	$g_b_CureStepLocked = False
 	Leveler_RefreshQuestFlags(True)
