@@ -1035,8 +1035,20 @@ Func Leveler_ConfirmLoggedStep($a_s_Name, $a_i_Last, $a_i_Next)
 	EndIf
 EndFunc
 
+; Remember where the party is standing so the current step can continue from that coordinate.
+Func Leveler_CaptureStartPosition()
+	If Not Leveler_ClientIsReady() Then Leveler_WaitUntilMapReady()
+	If Not Leveler_ClientIsReady() Then Return
+	$g_b_StartResume = True
+	$g_i_StartResumeMap = Map_GetMapID()
+	$g_f_StartResumeX = Agent_GetAgentInfo(-2, "X")
+	$g_f_StartResumeY = Agent_GetAgentInfo(-2, "Y")
+	Out("[Step] Start position map " & $g_i_StartResumeMap & " at " & Round($g_f_StartResumeX) & ", " & Round($g_f_StartResumeY) & ". The route resumes from here when the party is near a path coordinate.")
+EndFunc
+
 ; Resume after the last logged step. With no file, check the character and write that result.
 Func Leveler_ResumeFromProgress()
+	Leveler_CaptureStartPosition()
 	Local $l_s_Name = Leveler_ProgressCharName()
 	Local $l_b_HaveFile = $l_s_Name <> "" And FileExists(Leveler_ProgressFile($l_s_Name))
 	Local $l_i_Last = -1

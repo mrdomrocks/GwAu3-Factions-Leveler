@@ -491,6 +491,8 @@ Global Const $MAX_ARMOR_GOLD = 1000
 #Region Movement
 ; Arrive / aggro ranges used by pathing and combat.
 Global Const $LEVELER_ARRIVE_RANGE = 200
+; After a script start, a path resumes when the party is this close to one of its coordinates.
+Global Const $LEVELER_PATH_RESUME_RANGE = 4500
 Global Const $LEVELER_AGGRO = 1320
 Global Const $LEVELER_FIGHT_RANGE_OUT = 3500
 Global Const $LEVELER_AREA_RANGE = 322
@@ -636,6 +638,11 @@ Global $g_i_ZenLeg = 0
 Global $g_b_LostTreasureToTenguOnce = False
 ; Set on Start only. Stay in an explorable after a client/script restart; do not block the next quest.
 Global $g_b_ExplorableResume = False
+; Map and position captured when the script starts or resumes. Path walks use this to continue from here.
+Global $g_b_StartResume = False
+Global $g_i_StartResumeMap = 0
+Global $g_f_StartResumeX = 0
+Global $g_f_StartResumeY = 0
 ; Once The Search for a Cure is the live step, earlier steps stay closed for this run.
 Global $g_b_CureStepLocked = False
 ; Sticky after this character has entered Gunnar's Hold.

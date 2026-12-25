@@ -215,10 +215,71 @@ Func Leveler_StarsGoToWajjun()
 	Return Leveler_StarsPrepareParty()
 EndFunc
 
-; Walk a list of X/Y points with combat.
-Func Leveler_StarsWalkPath(ByRef $a_af_Path)
+; Distance from the party to a map coordinate.
+Func Leveler_StarsDist($a_f_X, $a_f_Y)
+	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y)
+EndFunc
+
+; True when the script started on this map and the party is within range of X/Y.
+Func Leveler_StarsStartedNear($a_f_X, $a_f_Y, $a_f_Range = $LEVELER_PATH_RESUME_RANGE)
+	If Not $g_b_StartResume Then Return False
+	If Map_GetMapID() <> $g_i_StartResumeMap Then Return False
+	Return Leveler_StarsDist($a_f_X, $a_f_Y) <= $a_f_Range
+EndFunc
+
+; Nearest point on a path, or -1 when the party is not near any of those coordinates.
+Func Leveler_StarsNearestPathPoint(ByRef $a_af_Path, $a_f_Range = $LEVELER_PATH_RESUME_RANGE)
+	Local $l_i_Best = -1
+	Local $l_f_Best = $a_f_Range
 	Local $i
 	For $i = 0 To UBound($a_af_Path) - 1
+		Local $l_f_Dist = Leveler_StarsDist($a_af_Path[$i][0], $a_af_Path[$i][1])
+		If $l_f_Dist <= $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+; Quest compass marker, after a fresh request. False when the quest has no marker.
+Func Leveler_StarsQuestMarker($a_i_Quest, ByRef $a_f_X, ByRef $a_f_Y)
+	If Not Leveler_HasQuest($a_i_Quest) Then Return False
+	Quest_RequestInfos($a_i_Quest)
+	Sleep(200)
+	$a_f_X = 0
+	$a_f_Y = 0
+	Leveler_FillQuestMarker($a_i_Quest, $a_f_X, $a_f_Y)
+	If $a_f_X = 0 And $a_f_Y = 0 Then Return False
+	Return True
+EndFunc
+
+; True when the quest marker is within range of X/Y.
+Func Leveler_StarsMarkerNear($a_i_Quest, $a_f_X, $a_f_Y, $a_f_Range = 2000)
+	Local $l_f_MX = 0
+	Local $l_f_MY = 0
+	If Not Leveler_StarsQuestMarker($a_i_Quest, $l_f_MX, $l_f_MY) Then Return False
+	Local $l_f_Dx = $l_f_MX - $a_f_X
+	Local $l_f_Dy = $l_f_MY - $a_f_Y
+	Return Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy) <= $a_f_Range
+EndFunc
+
+; Walk a list of X/Y points with combat.
+; After a script start, begin at the nearest coordinate when the party is already beside the path.
+Func Leveler_StarsWalkPath(ByRef $a_af_Path)
+	Local $i
+	Local $l_i_From = 0
+	If $g_b_StartResume And Map_GetMapID() = $g_i_StartResumeMap Then
+		Local $l_i_Near = Leveler_StarsNearestPathPoint($a_af_Path)
+		If $l_i_Near > 0 Then
+			$l_i_From = $l_i_Near
+			If Leveler_StarsDist($a_af_Path[$l_i_From][0], $a_af_Path[$l_i_From][1]) <= $LEVELER_ARRIVE_RANGE And $l_i_From < UBound($a_af_Path) - 1 Then
+				$l_i_From += 1
+			EndIf
+			Out("[Step] Party is near " & Round($a_af_Path[$l_i_Near][0]) & ", " & Round($a_af_Path[$l_i_Near][1]) & ". Resuming the path from there.")
+		EndIf
+	EndIf
+	For $i = $l_i_From To UBound($a_af_Path) - 1
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_IsWiped() Then Return False
 		If Map_GetMapID() = $MAP_SENJI Then Return True
@@ -277,19 +338,52 @@ Func Leveler_MayhemWajjun()
 
 	; Kisai, the student beside Kisai, then the three students further south.
 	Local $l_af_Kisai[4][2] = [[8728, 13952], [3160, 12596], [-4562, 12037], [-7724, 10410]]
-	If Not Leveler_StarsWalkPath($l_af_Kisai) Then Return False
-	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -8459, 10312, $DIALOG_MAYHEM_STEP) Then Return False
-	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -8142, 10104, $DIALOG_MAYHEM_STEP) Then Return False
-	If Not Leveler_MoveTo(-3691, -1477, True) Then Return False
-	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -3909, -2172, $DIALOG_MAYHEM_STEP) Then Return False
-	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -3809, -1779, $DIALOG_MAYHEM_STEP) Then Return False
-	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -4446, -1166, $DIALOG_MAYHEM_STEP) Then Return False
+	Local $l_af_Undercity[2][2] = [[-2078, -3217], [14892, -9447]]
+	Local $l_i_Stage = Leveler_MayhemWajjunStage($l_af_Undercity)
+	If $l_i_Stage <= 0 Then
+		If Not Leveler_StarsWalkPath($l_af_Kisai) Then Return False
+	EndIf
+	If $l_i_Stage <= 1 Then
+		If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -8459, 10312, $DIALOG_MAYHEM_STEP) Then Return False
+		If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -8142, 10104, $DIALOG_MAYHEM_STEP) Then Return False
+	EndIf
+	If $l_i_Stage <= 2 Then
+		If $l_i_Stage < 2 Then
+			If Not Leveler_MoveTo(-3691, -1477, True) Then Return False
+		EndIf
+		If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -3909, -2172, $DIALOG_MAYHEM_STEP) Then Return False
+		If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -3809, -1779, $DIALOG_MAYHEM_STEP) Then Return False
+		If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -4446, -1166, $DIALOG_MAYHEM_STEP) Then Return False
+	EndIf
 
 	Out("[Step] Leaving Wajjun Bazaar for The Undercity")
-	Local $l_af_Undercity[2][2] = [[-2078, -3217], [14892, -9447]]
 	If Not Leveler_StarsWalkPath($l_af_Undercity) Then Return False
 	If Not Leveler_MoveAndExit($WAJJUN_UNDERCITY_X, $WAJJUN_UNDERCITY_Y, $MAP_UNDERCITY, True) Then Return False
 	Return Leveler_StarsPrepareParty()
+EndFunc
+
+; 0 from the Kisai path, 1 at Kisai and Mai, 2 at the southern students, 3 on the Undercity path.
+Func Leveler_MayhemWajjunStage(ByRef $a_af_Undercity)
+	If Map_GetMapID() <> $MAP_WAJJUN Then Return 0
+	If Not $g_b_StartResume Or Map_GetMapID() <> $g_i_StartResumeMap Then Return 0
+	Local $l_i_Stage = 0
+	If Leveler_StarsMarkerNear($QUEST_MAYHEM, $WAJJUN_UNDERCITY_X, $WAJJUN_UNDERCITY_Y, 2500) Then
+		$l_i_Stage = 3
+	ElseIf Leveler_StarsMarkerNear($QUEST_MAYHEM, -3909, -2172, 1800) Or Leveler_StarsMarkerNear($QUEST_MAYHEM, -3809, -1779, 1800) Or Leveler_StarsMarkerNear($QUEST_MAYHEM, -4446, -1166, 1800) Then
+		$l_i_Stage = 2
+	ElseIf Leveler_StarsMarkerNear($QUEST_MAYHEM, -8459, 10312, 1800) Or Leveler_StarsMarkerNear($QUEST_MAYHEM, -8142, 10104, 1800) Then
+		$l_i_Stage = 1
+	ElseIf Leveler_StarsStartedNear($WAJJUN_UNDERCITY_X, $WAJJUN_UNDERCITY_Y, 2500) Or Leveler_StarsStartedNear(14892, -9447, 2500) Then
+		$l_i_Stage = 3
+	ElseIf Leveler_StarsStartedNear(-3909, -2172, 2200) Or Leveler_StarsStartedNear(-3809, -1779, 2200) Or Leveler_StarsStartedNear(-4446, -1166, 2200) Then
+		$l_i_Stage = 2
+	ElseIf Leveler_StarsStartedNear(-8459, 10312, 2200) Or Leveler_StarsStartedNear(-8142, 10104, 2200) Then
+		$l_i_Stage = 1
+	ElseIf Leveler_StarsNearestPathPoint($a_af_Undercity) >= 0 Then
+		$l_i_Stage = 3
+	EndIf
+	If $l_i_Stage > 0 Then Out("[Step] Wajjun Bazaar resumes at stage " & $l_i_Stage & " from " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")))
+	Return $l_i_Stage
 EndFunc
 
 Func Leveler_MayhemUndercity()
@@ -303,12 +397,21 @@ Func Leveler_MayhemUndercity()
 	If Not Leveler_StarsPrepareParty() Then Return False
 
 	Local $l_af_Sewers[7][2] = [[-14284, -5899], [-14272, 960], [-10521, 2585], [-10318, 10272], [-6000, 5087], [-1943, 7392], [283, 5556]]
-	If Not Leveler_StarsWalkPath($l_af_Sewers) Then Return False
-	; Jinzo stands with Master Togo. Speak to Jinzo, then give Togo the market report.
-	If Not Leveler_StarsNamedDialog("Jinzo", $JINZO_X, $JINZO_Y, $DIALOG_MAYHEM_STEP) Then Return False
-	If Not Leveler_StarsNamedDialog("Togo", $JINZO_X, $JINZO_Y, $DIALOG_MAYHEM_STEP) Then Return False
-
 	Local $l_af_Pei[4][2] = [[2728, 5888], [11567, 6911], [17882, 10144], [17799, 14667]]
+	Local $l_b_PastJinzo = Leveler_MayhemPastJinzo($l_af_Pei)
+	If Not $l_b_PastJinzo Then
+		If Not Leveler_StarsStartedNear($JINZO_X, $JINZO_Y, 1800) Then
+			If Not Leveler_StarsWalkPath($l_af_Sewers) Then Return False
+		Else
+			Out("[Step] Party is near Jinzo at " & Round($JINZO_X) & ", " & Round($JINZO_Y) & ". Speaking from here.")
+		EndIf
+		; Jinzo stands with Master Togo. Speak to Jinzo, then give Togo the market report.
+		If Not Leveler_StarsNamedDialog("Jinzo", $JINZO_X, $JINZO_Y, $DIALOG_MAYHEM_STEP) Then Return False
+		If Not Leveler_StarsNamedDialog("Togo", $JINZO_X, $JINZO_Y, $DIALOG_MAYHEM_STEP) Then Return False
+	Else
+		Out("[Step] Party is already past Jinzo. Continuing to Guardsman Pei.")
+	EndIf
+
 	If Not Leveler_StarsWalkPath($l_af_Pei) Then Return False
 	If Not Leveler_StarsDialog(18081, 15275, $DIALOG_MAYHEM_STEP, True) Then Return False
 	If Map_GetMapID() = $MAP_VIZUNAH Then Return True
@@ -319,6 +422,23 @@ Func Leveler_MayhemUndercity()
 	If Not Leveler_StarsDialog(18081, 15275, $DIALOG_ZONE_YES, True) Then Return False
 	If Not Leveler_WaitForMap($MAP_VIZUNAH, 90000) Then Return False
 	Return True
+EndFunc
+
+; True when Jinzo and Master Togo are already spoken to and the route is heading for Guardsman Pei.
+Func Leveler_MayhemPastJinzo(ByRef $a_af_Pei)
+	If Map_GetMapID() <> $MAP_UNDERCITY Then Return False
+	If Not $g_b_StartResume Or Map_GetMapID() <> $g_i_StartResumeMap Then Return False
+	If Leveler_StarsMarkerNear($QUEST_MAYHEM, $JINZO_X, $JINZO_Y, 1800) Then Return False
+	If Leveler_StarsMarkerNear($QUEST_MAYHEM, 18081, 15275, 2500) Then Return True
+	Local $i
+	For $i = 0 To UBound($a_af_Pei) - 1
+		If Leveler_StarsMarkerNear($QUEST_MAYHEM, $a_af_Pei[$i][0], $a_af_Pei[$i][1], 1800) Then Return True
+	Next
+	If Leveler_StarsDist($JINZO_X, $JINZO_Y) <= 1000 Then Return False
+	If Leveler_StarsStartedNear(18081, 15275, 2500) Then Return True
+	Local $l_i_Pei = Leveler_StarsNearestPathPoint($a_af_Pei)
+	If $l_i_Pei < 0 Then Return False
+	Return Leveler_StarsDist($a_af_Pei[$l_i_Pei][0], $a_af_Pei[$l_i_Pei][1]) < Leveler_StarsDist($JINZO_X, $JINZO_Y)
 EndFunc
 
 Func Leveler_MayhemHandIn()
@@ -474,8 +594,15 @@ Func Leveler_Step_FindingOracle()
 
 	If Map_GetMapID() = $MAP_SHADOWS_PASSAGE Then
 		If Not Leveler_StarsPrepareParty() Then Return False
-		If Not Leveler_StarsQuestDialog($QUEST_FINDING_ORACLE, 3477, 14804, $DIALOG_ORACLE_STEP) Then Return False
 		Local $l_af_Shadow[7][2] = [[3306, 14156], [3243, 18509], [-932, 13805], [-4580, 16829], [-8219, 18340], [-12197, 17652], [-12916, 15574]]
+		Local $l_b_PastOracleTalk = False
+		If $g_b_StartResume And Map_GetMapID() = $g_i_StartResumeMap Then
+			If Leveler_StarsNearestPathPoint($l_af_Shadow) > 0 Then $l_b_PastOracleTalk = True
+			If Leveler_StarsMarkerNear($QUEST_FINDING_ORACLE, $PASSAGE_BUKDEK_X, $PASSAGE_BUKDEK_Y, 2500) Then $l_b_PastOracleTalk = True
+		EndIf
+		If Not $l_b_PastOracleTalk Then
+			If Not Leveler_StarsQuestDialog($QUEST_FINDING_ORACLE, 3477, 14804, $DIALOG_ORACLE_STEP) Then Return False
+		EndIf
 		If Not Leveler_StarsWalkPath($l_af_Shadow) Then Return False
 		If Not Leveler_MoveAndExit($PASSAGE_BUKDEK_X, $PASSAGE_BUKDEK_Y, $MAP_BUKDEK, True) Then Return False
 	EndIf
@@ -556,16 +683,25 @@ Func Leveler_Step_CloserToTheStars()
 	EndIf
 
 	Local $l_af_Fish[4][2] = [[10263, 13994], [3794, 12941], [199, 12616], [199, 11128]]
-	If Not Leveler_StarsWalkPath($l_af_Fish) Then Return False
-	If Not Leveler_StarsDialog($BIHZUN_X, $BIHZUN_Y, $DIALOG_STARS_STEP, True) Then Return False
-	; The Jade Brotherhood must finish arriving. Killing them too fast leaves the quest stuck.
-	If Not Leveler_MoveTo(-153, 11496, True) Then Return False
-	Out("[Step] Defending Fishmonger Bihzun")
-	If Not Leveler_WaitCombat(90000) Then Return False
-	If Not Leveler_WaitOutOfCombat(60000) Then Return False
-	If Not Leveler_StarsDialog($BIHZUN_X, $BIHZUN_Y, $DIALOG_STARS_STEP, True) Then Return False
-
 	Local $l_af_Kou[12][2] = [[-250, 12360], [-5665, 12360], [-7470, 10133], [-7424, 6603], [-9003, 3753], [-8844, -969], [-12948, -4148], [-6635, -6166], [-827, -8374], [2405, -13958], [4181, -16694], [8261, -18470]]
+	Local $l_b_PastBihzun = False
+	If $g_b_StartResume And Map_GetMapID() = $g_i_StartResumeMap Then
+		If Leveler_StarsNearestPathPoint($l_af_Kou) > 0 Then $l_b_PastBihzun = True
+		If Leveler_StarsMarkerNear($QUEST_CLOSER_STARS, $KOU_X, $KOU_Y, 2500) Then $l_b_PastBihzun = True
+	EndIf
+	If Not $l_b_PastBihzun Then
+		If Not Leveler_StarsWalkPath($l_af_Fish) Then Return False
+		If Not Leveler_StarsDialog($BIHZUN_X, $BIHZUN_Y, $DIALOG_STARS_STEP, True) Then Return False
+		; The Jade Brotherhood must finish arriving. Killing them too fast leaves the quest stuck.
+		If Not Leveler_MoveTo(-153, 11496, True) Then Return False
+		Out("[Step] Defending Fishmonger Bihzun")
+		If Not Leveler_WaitCombat(90000) Then Return False
+		If Not Leveler_WaitOutOfCombat(60000) Then Return False
+		If Not Leveler_StarsDialog($BIHZUN_X, $BIHZUN_Y, $DIALOG_STARS_STEP, True) Then Return False
+	Else
+		Out("[Step] Party is already past Fishmonger Bihzun. Continuing to Loud Kou.")
+	EndIf
+
 	If Not Leveler_StarsWalkPath($l_af_Kou) Then Return False
 	If Not Leveler_StarsDialog($KOU_X, $KOU_Y, $DIALOG_STARS_STEP, True) Then Return False
 	If Map_GetMapID() <> $MAP_NAHPUI Then
