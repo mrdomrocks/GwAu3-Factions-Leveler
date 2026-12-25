@@ -227,7 +227,7 @@ Func Leveler_AddHeroTeam($a_b_Olias = False)
 	Local $l_s_FourthName = "MOX"
 	If $a_b_Olias Then
 		$l_i_Fourth = $GC_I_HERO_ID_OLIAS
-		$l_s_FourthBar = "OAhjQoGYIP3hhWVVaO5EeDTqNA"
+		$l_s_FourthBar = "OABBYJ8YmVhmZCAAAA"
 		$l_s_FourthName = "Olias"
 	EndIf
 	Local $l_ai_Heroes[4] = [$GC_I_HERO_ID_GWEN, $GC_I_HERO_ID_VEKK, $GC_I_HERO_ID_OGDEN_STONEHEALER, $l_i_Fourth]
