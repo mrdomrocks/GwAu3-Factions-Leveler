@@ -29,8 +29,6 @@ Leveler_EnsureAdmin()
 #include "Leveler_Mission.au3"
 #include "Leveler_Craft.au3"
 #include "Leveler_Status.au3"
-#include "Leveler_Stars.au3"
-#include "Leveler_Bison.au3"
 #include "Leveler_Steps.au3"
 
 Global Const $GC_B_LOAD_LOGGED_CHARS = True

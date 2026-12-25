@@ -334,12 +334,6 @@ Func Leveler_StepQuestID($a_i_Step)
 			Return $QUEST_SUNSPEARS_CANTHA
 		Case $LEVELER_STEP_UNLOCK_OLIAS
 			Return $QUEST_OLIAS
-		Case $LEVELER_STEP_MAYHEM
-			Return $QUEST_MAYHEM
-		Case $LEVELER_STEP_ORACLE
-			Return $QUEST_FINDING_ORACLE
-		Case $LEVELER_STEP_CLOSER_STARS
-			Return $QUEST_CLOSER_STARS
 	EndSwitch
 	Return 0
 EndFunc
@@ -435,20 +429,12 @@ Func Leveler_StepHasActiveQuest($a_i_Step)
 			Return Leveler_QuestNeedsHandIn($QUEST_NORNBEAR)
 		Case $LEVELER_STEP_KILROY
 			Return Leveler_QuestNeedsHandIn($QUEST_PUNCH_CLOWN)
-		Case $LEVELER_STEP_BISON
-			Return Map_GetMapID() = $MAP_BISON_TOURNEY Or Leveler_BisonQuestInLog()
 		Case $LEVELER_STEP_TO_LA
 			Return Leveler_QuestNeedsHandIn($QUEST_CHAOS_KRYTA)
 		Case $LEVELER_STEP_TO_KAMADAN
 			Return Leveler_QuestNeedsHandIn($QUEST_SUNSPEARS_CANTHA)
 		Case $LEVELER_STEP_UNLOCK_OLIAS
 			Return Leveler_QuestNeedsHandIn($QUEST_OLIAS)
-		Case $LEVELER_STEP_MAYHEM
-			Return Leveler_QuestNeedsHandIn($QUEST_MAYHEM)
-		Case $LEVELER_STEP_ORACLE
-			Return Leveler_QuestNeedsHandIn($QUEST_FINDING_ORACLE)
-		Case $LEVELER_STEP_CLOSER_STARS
-			Return Leveler_QuestNeedsHandIn($QUEST_CLOSER_STARS)
 	EndSwitch
 	Return False
 EndFunc
