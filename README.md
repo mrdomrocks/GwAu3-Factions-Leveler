@@ -38,5 +38,5 @@ A character with no progress file is checked from the quest log, map, and gear. 
 4. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox.
 5. Eye of the North pool and heroes, then Gunnar's Hold, Kilroy Stonekin, and Punch-Out Extravaganza until level 20.
 6. An Unwelcome Guest after level 20, then Lion's Arch, Kamadan, Consulate Docks, and Olias.
-7. Remaining secondaries stay optional. Mercenary heroes are unlocked at the Great Temple. Assassin and Mesmer characters also unlock Longeye's Edge and the Vaettir NPC.
+7. Remaining secondaries stay optional. Mercenary heroes are unlocked at the Great Temple. Assassin and Mesmer characters also unlock Longeye's Edge and the Vaettir NPC. Longeye's Ledge is reached from Gunnar's Hold through Embark Beach: the traveler at 6230, 1978 sends dialog 0x84, then Nagi at 623, 1047 sends 0x184 and 0x28A85.
 8. Mainland Factions missions after Kaineng are left undone.
