@@ -36,7 +36,7 @@ A character with no progress file is checked from the quest log, map, and gear. 
 2. Minister Cho's Estate, then the Shing Jea skill trainer, then the Zaishen Minister Cho mission.
 3. Island story: Lost Treasure, Tengu quests, Seitung armor, Zen Daijun, the second trainer visit, then the Zaishen Zen Daijun mission.
 4. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox.
-5. Eye of the North pool and heroes, then Gunnar's Hold, Kilroy Stonekin, and Auspicious Beginnings until level 20.
+5. Eye of the North pool and heroes, then Gunnar's Hold, Kilroy Stonekin, and Punch-Out Extravaganza until level 20.
 6. An Unwelcome Guest after level 20, then Lion's Arch, Kamadan, Consulate Docks, and Olias.
 7. Remaining secondaries stay optional. Mercenary heroes are unlocked at the Great Temple. Assassin and Mesmer characters also unlock Longeye's Edge and the Vaettir NPC.
 8. Mainland Factions missions after Kaineng are left undone.

@@ -8,7 +8,8 @@ Func Leveler_ExecuteStep($a_i_Step)
 	If $g_b_LevelerPaused Then Return False
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	Local $l_i_Map = Map_GetMapID()
-	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And (Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM) And $a_i_Step <> $LEVELER_STEP_EOTN_POOL Then
+	; Pool work stays in the Hall. Gunnar, Kilroy, and the Punch-Out farm leave Eye of the North.
+	If $a_i_Step < $LEVELER_STEP_TO_GUNNAR And Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And (Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM) And $a_i_Step <> $LEVELER_STEP_EOTN_POOL Then
 		Out("[Step] Against the Destroyers is in the log. Not traveling for '" & $g_as_StepNames[$a_i_Step] & "'. Switching to Hall of Monuments.")
 		$g_i_Step = $LEVELER_STEP_EOTN_POOL
 		Leveler_UpdateStepCombo()
@@ -2450,7 +2451,7 @@ EndFunc
 #EndRegion Kaineng
 
 #Region Eye Of The North
-; Boreal Station through the Auspicious Beginnings farm.
+; Boreal Station through the Punch-Out farm.
 
 ; I Feel the Earth Move needs level 10. Shing Jea usually gets there. If Kaineng
 ; is reached short of 10, fight in Bukdek Byway until the quest can be taken.
@@ -2801,73 +2802,46 @@ Func Leveler_RestockFarmKits()
 	Return True
 EndFunc
 
-; Repeat Kilroy Punch-Out Extravaganza until the character is level 20.
-; Py4GW farms Auspicious Beginnings from the Hall of Monuments until level 20.
+; Repeat Kilroy Punch-Out Extravaganza in Gunnar's Hold until the character is level 20.
 Func Leveler_Step_FarmUntil20()
 	$g_s_CurrentHeader = "Farm Until Level 20"
 	Local $l_i_Level = Leveler_PlayerLevel()
-	$g_b_KilroyMode = False
 	If $l_i_Level >= 20 Then
 		$g_b_FarmMode = False
+		$g_b_KilroyMode = False
+		If Leveler_IsPunchoutMap() And Not Leveler_LeaveFarmAtLevel20() Then Return False
 		Out("[Farm] Already level " & $l_i_Level)
 		Return True
 	EndIf
 
 	$g_b_FarmMode = True
-	Out("=== " & $g_s_CurrentHeader & " (level " & $l_i_Level & ") via Auspicious Beginnings ===")
+	$g_b_KilroyMode = True
+	Out("=== " & $g_s_CurrentHeader & " (level " & $l_i_Level & ") via Punch-Out Extravaganza ===")
 
-	If Map_GetMapID() = $MAP_AB Then
-		If Not Leveler_RunAbPath() Then Return False
-	Else
-		Party_LeaveGroup(True)
-		Sleep(400)
-		If Map_GetMapID() <> $MAP_HOM Then
-			If Not Leveler_Travel($MAP_EOTN) Then Return False
-			Party_LeaveGroup(True)
-			Sleep(300)
-			If Not Leveler_MoveAndExit(-4873.00, 5284.00, $MAP_HOM, False) Then Return False
+	If Map_GetMapID() <> $MAP_FRONIS Then
+		If Not Leveler_HandleFronisOutpost() Then
+			$g_b_KilroyMode = False
+			Return False
 		EndIf
-		If Not Leveler_EquipKeiranBow() Then Return False
-		If Not Leveler_EnterAbQuest() Then Return False
-		If Not Leveler_RunAbPath() Then Return False
+	EndIf
+	If Map_GetMapID() = $MAP_FRONIS Then
+		If Not Leveler_RunFronisInstance() Then
+			$g_b_KilroyMode = False
+			Return False
+		EndIf
 	EndIf
 
 	$l_i_Level = Leveler_PlayerLevel()
 	Out("[Farm] End-of-run level: " & $l_i_Level)
 	If $l_i_Level >= 20 Then
 		$g_b_FarmMode = False
+		$g_b_KilroyMode = False
+		If Leveler_IsPunchoutMap() And Not Leveler_LeaveFarmAtLevel20() Then Return False
 		Out("[Farm] Reached level 20")
 		Return True
 	EndIf
+	$g_b_KilroyMode = False
 	Return False
-EndFunc
-
-Func Leveler_RunAbPath()
-	If Map_GetMapID() <> $MAP_AB Then Return False
-	$g_b_CombatMode = True
-	If Not Leveler_MoveTo(11714, -4590, True) Then Return False
-	Local $l_h_Combat = TimerInit()
-	While TimerDiff($l_h_Combat) < 20000 And Not Leveler_InDanger()
-		If $g_b_LevelerPaused Then Return False
-		Sleep(200)
-	WEnd
-	Leveler_WaitCombat(1500)
-	If Not Leveler_MoveTo(9973, -6394, True) Then Return False
-	If Not Leveler_MoveTo(8448, -8676, True) Then Return False
-	If Not Leveler_MoveTo(4284, -7384, True) Then Return False
-	If Not Leveler_MoveTo(2442, -9532, True) Then Return False
-	If Not Leveler_MoveTo(948, -11427, True) Then Return False
-	If Not Leveler_MoveTo(-1605, -11181, True) Then Return False
-	If Not Leveler_MoveTo(-2279, -9099, True) Then Return False
-	If Not Leveler_MoveTo(-5688, -10252, True) Then Return False
-	If Not Leveler_MoveTo(-9311, -8500, True) Then Return False
-	If Not Leveler_MoveTo(-12904, -7805, True) Then Return False
-	If Not Leveler_MoveTo(-15338, -8893, True) Then Return False
-	Sleep(10000)
-	If Not Leveler_MoveTo(-17952, -8940, True) Then Return False
-	If Not Map_WaitMapLoading($MAP_HOM, -1, 45000) Then Return False
-	Leveler_SetPacifist()
-	Return True
 EndFunc
 
 ; Level 20 ends the farm. Leave Fronis or Kilroy, then the dispatcher advances.
