@@ -814,6 +814,9 @@ Func Leveler_ProgressLineCurrent($a_s_Line)
 	Local $l_s_Prefix = "# Current step:"
 	If StringLeft($a_s_Line, StringLen($l_s_Prefix)) <> $l_s_Prefix Then Return -1
 	Local $l_s_Index = StringStripWS(StringTrimLeft($a_s_Line, StringLen($l_s_Prefix)), 3)
+	Local $l_i_Tab = StringInStr($l_s_Index, @TAB)
+	If $l_i_Tab > 1 Then $l_s_Index = StringLeft($l_s_Index, $l_i_Tab - 1)
+	$l_s_Index = StringStripWS($l_s_Index, 3)
 	If Not StringIsInt($l_s_Index) Then Return -1
 	Local $l_i_Step = Int($l_s_Index)
 	If $l_i_Step < 0 Or $l_i_Step >= $LEVELER_STEP_COUNT Then Return -1
@@ -833,6 +836,15 @@ Func Leveler_ProgressMatchesRoute($a_s_Name)
 		If @error Then ExitLoop
 		$l_s_Line = StringStripWS($l_s_Line, 3)
 		If $l_s_Line = "# Route: " & $LEVELER_ROUTE_ID Then $l_b_Route = True
+		Local $l_i_Current = Leveler_ProgressLineCurrent($l_s_Line)
+		If $l_i_Current >= 0 Then
+			Local $l_as_Current = StringSplit($l_s_Line, @TAB)
+			If $l_as_Current[0] >= 2 And $l_as_Current[2] <> $g_as_StepNames[$l_i_Current] Then
+				FileClose($l_h_File)
+				Return False
+			EndIf
+			ContinueLoop
+		EndIf
 		Local $l_i_Step = Leveler_ProgressLineStep($l_s_Line)
 		If $l_i_Step < 0 Then ContinueLoop
 		Local $l_as_Part = StringSplit($l_s_Line, @TAB)
@@ -922,7 +934,7 @@ Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone, $a_b_FromCheck = Fal
 		If $l_s_Stamp = "" Then $l_s_Stamp = Leveler_ProgressStamp()
 		FileWriteLine($l_h_File, $i & @TAB & $g_as_StepNames[$i] & @TAB & $l_s_Stamp)
 	Next
-	FileWriteLine($l_h_File, "# Current step: " & $a_i_Current)
+	FileWriteLine($l_h_File, "# Current step: " & $a_i_Current & @TAB & $g_as_StepNames[$a_i_Current])
 	FileClose($l_h_File)
 	If Not FileMove($l_s_Tmp, $l_s_Path, 1) Then
 		FileCopy($l_s_Tmp, $l_s_Path, 1)
@@ -1054,6 +1066,21 @@ Func Leveler_ResumeFromProgress()
 		If $l_s_Name <> "" And $l_i_Next > 0 Then
 			If Leveler_WriteProgressThrough($l_s_Name, $l_i_Next - 1, True) Then
 				$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+			EndIf
+		EndIf
+	EndIf
+	; Step 39 used to be To Longeye's Edge. That same index is now Done, so a
+	; finished or skipped trainer visit can resume as complete. Reopen it when
+	; the optional box is on and the professions are still locked.
+	If $l_i_Next >= $LEVELER_STEP_DONE And Leveler_WantsAllSecondaries() And Not Leveler_RemainingSecondariesUnlocked() Then
+		If $l_i_Last >= $LEVELER_STEP_UNLOCK_OLIAS Or Leveler_HasOliasUnlocked() Then
+			Out("Unlock All Secondary Professions is on. Going to the Great Temple trainers.")
+			$l_i_Next = $LEVELER_STEP_UNLOCK_PROFS
+			$l_i_Last = $LEVELER_STEP_UNLOCK_OLIAS
+			If $l_s_Name <> "" Then
+				If Leveler_WriteProgressThrough($l_s_Name, $l_i_Last, False, $l_i_Next) Then
+					$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+				EndIf
 			EndIf
 		EndIf
 	EndIf

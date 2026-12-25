@@ -47,7 +47,7 @@ Global Const $LEVELER_STEP_UNLOCK_OLIAS = 37
 Global Const $LEVELER_STEP_UNLOCK_PROFS = 38
 Global Const $LEVELER_STEP_DONE = 39
 Global Const $LEVELER_STEP_COUNT = 40
-Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen"
+Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen-end-profs"
 
 Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"Exit Monastery Overlook", _
