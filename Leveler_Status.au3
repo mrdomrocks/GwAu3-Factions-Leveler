@@ -747,7 +747,7 @@ Func Leveler_StatusCheck()
 	Local $l_b_Longeye = Map_IsMapUnlocked($MAP_LONGEYE) Or $l_i_Map = $MAP_LONGEYE
 	Local $l_b_Jaga = Map_IsMapUnlocked($MAP_JAGA) Or $l_i_Map = $MAP_JAGA
 	If Leveler_NeedsVaettirPath() Then
-		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = $l_b_Longeye And $l_i_Map <> $MAP_EMBARK
+		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = $l_b_Longeye And $l_i_Map <> $MAP_NORRHART And $l_i_Map <> $MAP_BJORA
 		$g_ab_StepDone[$LEVELER_STEP_VAETTIR] = $l_b_Jaga
 	Else
 		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = True

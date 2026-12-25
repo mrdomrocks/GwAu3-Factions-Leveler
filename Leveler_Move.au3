@@ -981,7 +981,7 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 		Case $LEVELER_STEP_FARM_20
 			Return $a_i_Map = $MAP_GUNNAR Or $a_i_Map = $MAP_FRONIS
 		Case $LEVELER_STEP_TO_LONGEYE
-			Return $a_i_Map = $MAP_GUNNAR Or $a_i_Map = $MAP_EMBARK Or $a_i_Map = $MAP_LONGEYE
+			Return $a_i_Map = $MAP_NORRHART Or $a_i_Map = $MAP_BJORA Or $a_i_Map = $MAP_LONGEYE
 		Case $LEVELER_STEP_VAETTIR
 			Return $a_i_Map = $MAP_BJORA Or $a_i_Map = $MAP_JAGA Or $a_i_Map = $MAP_LONGEYE
 		Case $LEVELER_STEP_TO_LA
@@ -2097,48 +2097,6 @@ Func Leveler_FollowCoords(ByRef $a_af_Path, $a_b_Combat = False)
 		Leveler_MoveTo($a_af_Path[$i][0], $a_af_Path[$i][1], $a_b_Combat)
 	Next
 	Return Not Leveler_IsWiped()
-EndFunc
-
-; Pathfinder to a point and stay in Gunnar's Hold. A map change is a failed walk.
-Func Leveler_StayInGunnarMove($a_f_X, $a_f_Y)
-	If Map_GetMapID() <> $MAP_GUNNAR Then Return False
-	Leveler_MoveTo($a_f_X, $a_f_Y, False)
-	If Map_GetMapID() <> $MAP_GUNNAR Then
-		Out("[Move] Left Gunnar's Hold while walking to " & Round($a_f_X) & ", " & Round($a_f_Y))
-		Return False
-	EndIf
-	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE
-EndFunc
-
-; Pathfinder along the recorded Gunnar path to the Zaishen Scout.
-; The last point is the scout. A waypoint already reached is skipped.
-Func Leveler_MoveToZaishenScout()
-	If Map_GetMapID() <> $MAP_GUNNAR Then Return False
-	If Agent_GetDistanceToXY($EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y) < $LEVELER_ARRIVE_RANGE Then Return True
-	Leveler_EnsurePathfinder()
-
-	Local $l_af_Path[5][2] = [[17189.31, -8973.41], [16768.96, -9693.22], [15580.63, -9316.65], [14461.34, -8603.14], [$EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y]]
-	Local $l_i_Start = 0
-	Local $i
-	; Resume from the furthest waypoint already reached, so a retry does not walk back to the start.
-	For $i = 4 To 0 Step -1
-		If Agent_GetDistanceToXY($l_af_Path[$i][0], $l_af_Path[$i][1]) < $LEVELER_ARRIVE_RANGE Then
-			$l_i_Start = $i + 1
-			ExitLoop
-		EndIf
-	Next
-	If $l_i_Start > 4 Then Return Leveler_StayInGunnarMove($EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y)
-
-	Out("[Move] Following the Gunnar path to the Zaishen Scout")
-	For $i = $l_i_Start To 4
-		If $g_b_LevelerPaused Then Return False
-		If Map_GetMapID() <> $MAP_GUNNAR Then Return False
-		If Agent_GetDistanceToXY($EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y) < $LEVELER_ARRIVE_RANGE Then Return True
-		If Agent_GetDistanceToXY($l_af_Path[$i][0], $l_af_Path[$i][1]) < $LEVELER_ARRIVE_RANGE Then ContinueLoop
-		Out("[Move] Zaishen Scout path " & $l_af_Path[$i][0] & ", " & $l_af_Path[$i][1])
-		If Not Leveler_StayInGunnarMove($l_af_Path[$i][0], $l_af_Path[$i][1]) Then Return False
-	Next
-	Return Agent_GetDistanceToXY($EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y) < $LEVELER_ARRIVE_RANGE
 EndFunc
 
 ; Outpost click-move. Pathfinder on Eye of the North stops short of the Hall portal.
