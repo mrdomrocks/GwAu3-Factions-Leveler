@@ -45,11 +45,9 @@ Global Const $LEVELER_STEP_TO_KAMADAN = 35
 Global Const $LEVELER_STEP_TO_DOCKS = 36
 Global Const $LEVELER_STEP_UNLOCK_OLIAS = 37
 Global Const $LEVELER_STEP_UNLOCK_PROFS = 38
-Global Const $LEVELER_STEP_TO_LONGEYE = 39
-Global Const $LEVELER_STEP_VAETTIR = 40
-Global Const $LEVELER_STEP_DONE = 41
-Global Const $LEVELER_STEP_COUNT = 42
-Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen"
+Global Const $LEVELER_STEP_DONE = 39
+Global Const $LEVELER_STEP_COUNT = 40
+Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen-end-profs"
 
 Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"Exit Monastery Overlook", _
@@ -91,8 +89,6 @@ Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"To Consulate Docks", _
 		"Unlock Olias", _
 		"Unlock Remaining Secondary Professions", _
-		"To Longeye's Edge", _
-		"Unlock NPC for vaettir farm", _
 		"Done" _
 		]
 Global $g_ab_StepDone[$LEVELER_STEP_COUNT]
@@ -154,12 +150,6 @@ Global Const $MAP_LONGEYE = 650 ; Longeye's Ledge
 Global Const $MAP_BJORA = 482 ; Bjora Marches
 Global Const $MAP_JAGA = 546 ; Jaga Moraine
 Global Const $MAP_EMBARK = 857 ; Embark Beach
-; Gunnar's Hold traveler. Dialog 0x84 goes to Embark Beach.
-Global Const $EMBARK_TRAVEL_X = 6230.20
-Global Const $EMBARK_TRAVEL_Y = 1978.01
-; Nagi on Embark Beach. 0x184 opens the travel list, 0x28A85 goes to Longeye's Ledge.
-Global Const $NAGI_EMBARK_X = 622.78
-Global Const $NAGI_EMBARK_Y = 1047.46
 
 #EndRegion Maps
 
@@ -195,9 +185,6 @@ Global Const $QUEST_OLIAS = 782 ; All for One and One for Justice
 ; Ui_Dialog values for accept / update / reward.
 Global Const $DIALOG_EXIT_OVERLOOK = 0x85
 Global Const $DIALOG_GENERIC_TALK = 0x84
-Global Const $DIALOG_EMBARK_TRAVEL = 0x84
-Global Const $DIALOG_NAGI_TRAVEL = 0x184
-Global Const $DIALOG_NAGI_LONGEYE = 0x28A85
 Global Const $DIALOG_FORMING_ACCEPT = 0x81B801
 Global Const $DIALOG_FORMING_COMPLETE = 0x81B807
 Global Const $DIALOG_SECONDARY_MESMER = 0x813D08

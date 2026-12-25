@@ -792,22 +792,66 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 	Return Map_GetMapID() = $a_i_MapID
 EndFunc
 
-; Map travel can report the new map while the player XY is still the previous map's position.
-; A walk started then follows a path for the wrong place. Gunnar's Hold paths from the
-; Norrhart arrival coordinates pass through the Norrhart portal.
-Func Leveler_WaitTravelPosition($a_i_FromMap, $a_f_X, $a_f_Y, $a_i_Timeout = 8000)
+; True when both coordinates are still the loading placeholder.
+Func Leveler_PositionIsBlank($a_f_X, $a_f_Y)
+	Return Abs($a_f_X) < 5 And Abs($a_f_Y) < 5
+EndFunc
+
+; Map travel can report the new map while the player XY is still the previous map's position,
+; or briefly 0, 0. A walk started then follows a path for the wrong place. Gunnar's Hold
+; paths from those coordinates pass through the Norrhart portal.
+Func Leveler_WaitTravelPosition($a_i_FromMap, $a_f_X, $a_f_Y, $a_i_Timeout = 12000)
 	If Map_GetMapID() = $a_i_FromMap Then Return True
 	Local $l_h_Timer = TimerInit()
+	Local $l_b_Moved = False
+	Local $l_f_StableX = 0
+	Local $l_f_StableY = 0
+	Local $l_h_Stable = TimerInit()
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_ClientIsReady() And Map_GetMapID() <> $a_i_FromMap Then
 			Local $l_f_X = Agent_GetAgentInfo(-2, "X")
 			Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
-			If Abs($l_f_X - $a_f_X) > 80 Or Abs($l_f_Y - $a_f_Y) > 80 Then Return True
+			Local $l_b_LeftOld = Abs($l_f_X - $a_f_X) > 80 Or Abs($l_f_Y - $a_f_Y) > 80
+			If $l_b_LeftOld And Not Leveler_PositionIsBlank($l_f_X, $l_f_Y) Then
+				If Not $l_b_Moved Or Abs($l_f_X - $l_f_StableX) > 40 Or Abs($l_f_Y - $l_f_StableY) > 40 Then
+					$l_b_Moved = True
+					$l_f_StableX = $l_f_X
+					$l_f_StableY = $l_f_Y
+					$l_h_Stable = TimerInit()
+				ElseIf TimerDiff($l_h_Stable) >= 1000 Then
+					Return True
+				EndIf
+			EndIf
 		EndIf
 		Sleep(100)
 	WEnd
 	Out("[Move] Position stayed at " & Round($a_f_X) & ", " & Round($a_f_Y) & " after leaving map " & $a_i_FromMap)
+	Return False
+EndFunc
+
+; Do not path until the current map position has stopped changing.
+Func Leveler_WaitStablePosition($a_i_Timeout = 8000)
+	Local $l_i_Map = Map_GetMapID()
+	Local $l_h_Timer = TimerInit()
+	Local $l_f_StableX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_StableY = Agent_GetAgentInfo(-2, "Y")
+	Local $l_h_Stable = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Then Return False
+		If Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Then Return False
+		Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+		Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+		If Leveler_PositionIsBlank($l_f_X, $l_f_Y) Or Abs($l_f_X - $l_f_StableX) > 40 Or Abs($l_f_Y - $l_f_StableY) > 40 Then
+			$l_f_StableX = $l_f_X
+			$l_f_StableY = $l_f_Y
+			$l_h_Stable = TimerInit()
+		ElseIf TimerDiff($l_h_Stable) >= 1000 And Leveler_ClientIsReady() Then
+			Return True
+		EndIf
+		Sleep(100)
+	WEnd
+	Out("[Move] Position did not settle on map " & $l_i_Map)
 	Return False
 EndFunc
 
@@ -866,13 +910,6 @@ Func Leveler_StepOutpost($a_i_Step)
 			Return $MAP_DOCKS
 		Case $LEVELER_STEP_UNLOCK_PROFS
 			Return $MAP_GTOB
-		Case $LEVELER_STEP_TO_LONGEYE
-			If Map_IsMapUnlocked($MAP_LONGEYE) Then Return $MAP_LONGEYE
-			Return $MAP_GUNNAR
-		Case $LEVELER_STEP_VAETTIR
-			If Map_GetMapID() = $MAP_JAGA Or Map_GetMapID() = $MAP_BJORA Then Return 0
-			If Map_IsMapUnlocked($MAP_LONGEYE) Then Return $MAP_LONGEYE
-			Return $MAP_GUNNAR
 	EndSwitch
 	Return 0
 EndFunc
@@ -936,10 +973,6 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 			Return $a_i_Map = $MAP_KILROY
 		Case $LEVELER_STEP_FARM_20
 			Return $a_i_Map = $MAP_GUNNAR Or $a_i_Map = $MAP_FRONIS
-		Case $LEVELER_STEP_TO_LONGEYE
-			Return $a_i_Map = $MAP_EMBARK Or $a_i_Map = $MAP_LONGEYE
-		Case $LEVELER_STEP_VAETTIR
-			Return $a_i_Map = $MAP_BJORA Or $a_i_Map = $MAP_JAGA Or $a_i_Map = $MAP_LONGEYE
 		Case $LEVELER_STEP_TO_LA
 			If Leveler_LionsArchUnlocked() Then Return Leveler_IsLionsArchMap($a_i_Map)
 			Return $a_i_Map = $MAP_BEJUNKAN Or $a_i_Map = $MAP_LIONS_GATE Or Leveler_IsLionsArchMap($a_i_Map)
