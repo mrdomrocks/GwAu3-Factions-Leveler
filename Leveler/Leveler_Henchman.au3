@@ -41,6 +41,21 @@ Func Leveler_HenchmenForMap($a_i_Map = 0)
 		Return $l_ai_Zen
 	EndIf
 
+	; Vizunah Square: 1 Talon, 2 Zho, 3 Sister Tai, 4 Su, 5 Lo Sha, 6 Kai Ying, 7 Panaku, 8 Professor Gai
+	If $a_i_Map = $MAP_VIZUNAH Then
+		; Sister Tai, Lo Sha, Professor Gai
+		Local $l_ai_Vizunah[3] = [3, 5, 8]
+		Return $l_ai_Vizunah
+	EndIf
+
+	; Dragon's Throat / Nahpui Quarter: 1 Devona, 2 Talon, 3 Aidan, 4 Zho, 5 Jamei, 6 Sister Tai,
+	; 7 Eve, 8 Su, 9 Lo Sha, 10 Cynn, 11 Vhang, 12 Kai Ying, 13 Emi, 14 Panaku, 15 Chiyo, 16 Professor Gai
+	If $a_i_Map = $MAP_DRAGONS_THROAT Or $a_i_Map = $MAP_NAHPUI Then
+		; Sister Tai, Lo Sha, Professor Gai
+		Local $l_ai_Throat[3] = [6, 9, 16]
+		Return $l_ai_Throat
+	EndIf
+
 	; Marketplace: 1 Talon, 2 Zho, 3 Sister Tai, 4 Su, 5 Lo Sha, 6 Vhang, 7 Kai Ying, 8 Panaku, 9 Professor Gai
 	If $a_i_Map = $MAP_MARKETPLACE Then
 		; Vhang, Professor Gai, Lo Sha, Talon, Su, Kai Ying, Sister Tai
@@ -61,7 +76,7 @@ Func Leveler_HenchmenForMap($a_i_Map = 0)
 		Local $l_ai_Boreal[7] = [7, 9, 2, 3, 4, 6, 5]
 		Return $l_ai_Boreal
 	EndIf
-	If $a_i_Map = $MAP_EOTN Or $a_i_Map = $MAP_HOM Then
+	If Leveler_IsEotnMap($a_i_Map) Or $a_i_Map = $MAP_HOM Then
 		; Talon, Aidan, Lina, Mhenlo, Eve, Cynn, Herta
 		Local $l_ai_Eotn[7] = [2, 3, 5, 6, 7, 9, 10]
 		Return $l_ai_Eotn
@@ -77,12 +92,12 @@ Func Leveler_HenchmenForMap($a_i_Map = 0)
 		Return $l_ai_Longeye
 	EndIf
 
-	If $a_i_Map = $MAP_LIONS_ARCH Then
+	If Leveler_IsLionsArchMap($a_i_Map) Then
 		; Single invite slot for the short LA travel
 		Local $l_ai_La[1] = [1]
 		Return $l_ai_La
 	EndIf
-	If $a_i_Map = $MAP_KAMADAN Then
+	If Leveler_IsKamadanMap($a_i_Map) Then
 		; Party-window invite slots used for Kamadan travel
 		Local $l_ai_Kamadan[3] = [2, 12, 9]
 		Return $l_ai_Kamadan
@@ -147,7 +162,6 @@ EndFunc
 ; Skipping Leave when HenchmanCount looks full left new characters without henchmen
 ; when the count API was stale, which breaks Forming A Party.
 Func Leveler_PrepareForBattle()
-	$g_b_CombatMode = True
 	$g_b_UAIReady = False
 	Leveler_EquipSkillBar()
 	Ui_SetDifficulty(False)
@@ -164,7 +178,6 @@ EndFunc
 
 ; Add missing mission henchmen without leaving the party (Enter Challenge path).
 Func Leveler_PrepareMissionParty()
-	$g_b_CombatMode = True
 	Local $l_ai_Want = Leveler_HenchmenForMap()
 	Local $l_i_Want = UBound($l_ai_Want)
 	If Leveler_HenchmanCount() < $l_i_Want Then

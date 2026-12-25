@@ -3,7 +3,9 @@
 ; Step indices, maps, quests, dialogs, models, and runtime state for the Factions leveler.
 
 #Region Steps
-; GUI / dispatcher order follows Py4GW create_bot_routine.
+; GUI / dispatcher order follows Py4GW create_bot_routine through the Eye of the North pool.
+; After the pool: Gunnar's Hold, Kilroy Stonekin, farm until level 20, then An Unwelcome Guest.
+; After Olias, remaining secondary professions are unlocked at the Great Temple.
 ; Cho and Zen missions use the ZaishenRunner mission routes.
 Global Const $LEVELER_STEP_OVERLOOK = 0
 Global Const $LEVELER_STEP_PARTY = 1
@@ -35,21 +37,18 @@ Global Const $LEVELER_STEP_UNLOCK_MOX = 26
 Global Const $LEVELER_STEP_TO_BOREAL = 27
 Global Const $LEVELER_STEP_TO_EOTN = 28
 Global Const $LEVELER_STEP_EOTN_POOL = 29
-Global Const $LEVELER_STEP_FARM_20 = 30
-Global Const $LEVELER_STEP_ATTR_2 = 31 ; An Unwelcome Guest
-Global Const $LEVELER_STEP_TO_GUNNAR = 32
-Global Const $LEVELER_STEP_KILROY = 33
+Global Const $LEVELER_STEP_TO_GUNNAR = 30
+Global Const $LEVELER_STEP_KILROY = 31
+Global Const $LEVELER_STEP_FARM_20 = 32
+Global Const $LEVELER_STEP_ATTR_2 = 33 ; An Unwelcome Guest, after level 20
 Global Const $LEVELER_STEP_TO_LA = 34
 Global Const $LEVELER_STEP_TO_KAMADAN = 35
 Global Const $LEVELER_STEP_TO_DOCKS = 36
 Global Const $LEVELER_STEP_UNLOCK_OLIAS = 37
 Global Const $LEVELER_STEP_UNLOCK_PROFS = 38
-Global Const $LEVELER_STEP_UNLOCK_MERCS = 39
-Global Const $LEVELER_STEP_TO_LONGEYE = 40
-Global Const $LEVELER_STEP_VAETTIR = 41
-Global Const $LEVELER_STEP_DONE = 42
-Global Const $LEVELER_STEP_COUNT = 43
-Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen"
+Global Const $LEVELER_STEP_DONE = 39
+Global Const $LEVELER_STEP_COUNT = 40
+Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen-secondary-unlock"
 
 Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"Exit Monastery Overlook", _
@@ -82,18 +81,15 @@ Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"To Boreal Station", _
 		"To Eye of the North", _
 		"Unlock Eye of the North Pool", _
-		"Farm Until Level 20", _
-		"Quest: An Unwelcome Guest", _
 		"To Gunnar's Hold", _
 		"Unlock Kilroy Stonekin", _
+		"Farm Until Level 20", _
+		"Quest: An Unwelcome Guest", _
 		"To Lion's Arch", _
 		"To Kamadan", _
 		"To Consulate Docks", _
 		"Unlock Olias", _
 		"Unlock Remaining Secondary Professions", _
-		"Unlock Mercenary Heroes", _
-		"To Longeye's Edge", _
-		"Unlock NPC for vaettir farm", _
 		"Done" _
 		]
 Global $g_ab_StepDone[$LEVELER_STEP_COUNT]
@@ -128,6 +124,7 @@ Global Const $MAP_TUNNELS = 692 ; Tunnels Below Cantha
 Global Const $MAP_BOREAL = 675 ; Boreal Station
 Global Const $MAP_ICE_CLIFF = 499 ; Ice Cliff Chasms
 Global Const $MAP_EOTN = 642 ; Eye of the North
+Global Const $MAP_EOTN_EVENT = 821 ; Eye of the North during the current event
 Global Const $MAP_HOM = 646 ; Hall of Monuments
 Global Const $MAP_AB = 849 ; Auspicious Beginnings
 Global Const $MAP_NORRHART = 548 ; Norrhart Domains
@@ -135,15 +132,25 @@ Global Const $MAP_GUNNAR = 644 ; Gunnar's Hold
 Global Const $MAP_KILROY = 703 ; Kilroy's Punchout Training
 Global Const $MAP_FRONIS = 704 ; Fronis Irontoe's Lair
 Global Const $MAP_LIONS_ARCH = 55 ; Lion's Arch
+Global Const $MAP_LIONS_ARCH_WINTERSDAY = 809 ; Lion's Arch during Wintersday
 Global Const $MAP_BEJUNKAN = 290 ; Bejunkan Pier
 Global Const $MAP_LIONS_GATE = 415 ; Lion's Gate
 Global Const $MAP_KC_SUNSPEARS = 400 ; Kaineng Center (Sunspears in Cantha)
 Global Const $MAP_KAMADAN = 449 ; Kamadan, Jewel of Istan
+Global Const $MAP_KAMADAN_WINTERSDAY = 819 ; Kamadan during Wintersday
 Global Const $MAP_SUN_DOCKS = 543 ; Sun Docks
 Global Const $MAP_CONSULATE = 429 ; Consulate
 Global Const $MAP_DOCKS = 493 ; Consulate Docks
 Global Const $MAP_BLOODSTONE_FEN = 471 ; Bloodstone Fen
 Global Const $MAP_GTOB = 248 ; Great Temple of Balthazar
+Global Const $MAP_UNDERCITY = 241 ; The Undercity
+Global Const $MAP_VIZUNAH = 291 ; Vizunah Square (Local Quarter)
+Global Const $MAP_VIZUNAH_MISSION = 215 ; Vizunah Square mission
+Global Const $MAP_DRAGONS_THROAT = 274 ; Dragon's Throat
+Global Const $MAP_SHADOWS_PASSAGE = 232 ; Shadow's Passage
+Global Const $MAP_NAHPUI = 216 ; Nahpui Quarter (mission outpost)
+Global Const $MAP_NAHPUI_MISSION = 265 ; Nahpui Quarter mission
+Global Const $MAP_SENJI = 51 ; Senji's Corner
 ; The Purveyor. Dialog 0x8D grants the infinite salvage and identification kits.
 Global Const $PURVEYOR_X = -6937.35
 Global Const $PURVEYOR_Y = -4997.84
@@ -151,6 +158,7 @@ Global Const $DIALOG_PURVEYOR_KITS = 0x8D
 Global Const $MAP_LONGEYE = 650 ; Longeye's Ledge
 Global Const $MAP_BJORA = 482 ; Bjora Marches
 Global Const $MAP_JAGA = 546 ; Jaga Moraine
+Global Const $MAP_EMBARK = 857 ; Embark Beach
 
 #EndRegion Maps
 
@@ -279,10 +287,10 @@ Global Const $DIALOG_UNLOCK_MOX = 0x85
 Global Const $DIALOG_EARTH_ACCEPT = 0x833501
 Global Const $DIALOG_DESTROYERS_STEP1 = 0x839104
 Global Const $DIALOG_POOL_CINEMATIC = 0x800001
-; Look deep into the pool.
-Global Const $DIALOG_POOL_LOOK_DEEP = 0x63D
-; I'll keep my eyes open. I don't want to miss anything.
-Global Const $DIALOG_POOL_EYES_OPEN = 0x63F
+; Look deep into the pool. Hall of Monuments recorder: dialog 0x64C, icon 0xD.
+Global Const $DIALOG_POOL_LOOK_DEEP = 0x64C
+; Keep looking after Look deep. Recorded unlock chain sends 0x64E next.
+Global Const $DIALOG_POOL_EYES_OPEN = 0x64E
 Global Const $DIALOG_GWEN_TAPESTRY = 0x89
 Global Const $DIALOG_VANGUARD_STEP = 0x831904
 Global Const $DIALOG_KEIRAN_BOW = 0x8A
@@ -328,8 +336,6 @@ Global Const $DIALOG_PROF_ASSASSIN = 0x784
 Global Const $DIALOG_PROF_RIT = 0x884
 Global Const $DIALOG_PROF_PARA = 0x984
 Global Const $DIALOG_PROF_DERV = 0xA84
-Global Const $DIALOG_MERC_HEROES = 0x800004
-Global Const $DIALOG_AB_OFFSET = 0xE
 
 #EndRegion Unlocks
 
@@ -344,8 +350,10 @@ Global Const $MODEL_XUNLAI = 283
 Global Const $MODEL_LOST_TREASURE_GUARD = 3093
 Global Const $MODEL_RAITAHN_NEM = 3093
 Global Const $MODEL_SISTER_TAI = 3367
-Global Const $MODEL_BROTHER_TOSAI = 3171
-Global Const $MODEL_BURDEN_NPC = 3307
+Global Const $TOGO_WAJJUN_X = -1893.00
+Global Const $TOGO_WAJJUN_Y = 6922.00
+Global Const $JIA_WAJJUN_X = 10774.00
+Global Const $JIA_WAJJUN_Y = -6636.00
 Global Const $MODEL_CURE_LOOT = 6496
 Global Const $MODEL_DESTROYERS_NPC = 6034 ; Same model as Jora at Ice Cliff
 Global Const $MODEL_JORA = 6034 ; Alias of $MODEL_DESTROYERS_NPC
@@ -360,11 +368,6 @@ Global Const $EOTN_POOL_X = -6662.00
 Global Const $EOTN_POOL_Y = 6234.60
 Global Const $EOTN_POOL_TILE_X = -6662.00
 Global Const $EOTN_POOL_TILE_Y = 6584.00
-; Eye of the North general merchant. Sells identification kits and salvage kits.
-Global Const $EOTN_MERCHANT_X = -2700.00
-Global Const $EOTN_MERCHANT_Y = 1075.00
-Global Const $FARM_KIT_MIN_USES = 10
-Global Const $KIT_GOLD_COST = 100
 Global Const $OGDEN_HOM_X = -6133.41
 Global Const $OGDEN_HOM_Y = 5717.30
 Global Const $VEKK_HOM_X = -5626.80
@@ -378,11 +381,13 @@ Global Const $MODEL_CHAOS_STEP2 = 2020
 Global Const $MODEL_CHAOS_STEP3 = 2011
 Global Const $MODEL_SUNSPEARS_NPC = 4914
 Global Const $MODEL_SUNSPEARS_COMPLETE = 4829
-Global Const $MODEL_GTOB_TRAINER = 201
+; HelpTools Profession Changer approach. MoveTo uses a random offset of 30.
+Global Const $GTOB_CHANGER_X = -3071
+Global Const $GTOB_CHANGER_Y = -7258
+Global Const $GTOB_CHANGER_RANDOM = 30
 Global Const $MODEL_BRASS_KNUCKLES = 24897
 ; Michiko [Skills] in Kaineng Center — end of the street path from spawn.
 Global Const $MODEL_MICHIKO = 3295
-Global Const $MODEL_MERC_NPC = 225
 Global Const $MICHIKO_KAINENG_X = 413.00
 Global Const $MICHIKO_KAINENG_Y = 1312.00
 
@@ -416,6 +421,9 @@ Global Const $MODEL_CLAIRVOYANT_STAFF = 11647
 Global Const $XUNLAI_GOLD_COST = 50
 Global Const $XUNLAI_X = -3825.09
 Global Const $XUNLAI_Y = 10386.81
+; Kaineng Center Xunlai chest, used by the max armor step.
+Global Const $XUNLAI_KAINENG_X = -4250.65
+Global Const $XUNLAI_KAINENG_Y = 442.40
 ; Common-mat trader lots plus Hiroyuki's 100g staff fee. Withdraw this much (or all storage).
 Global Const $WEAPON_WITHDRAW_GOLD = 5000
 Global Const $WEAPON_GOLD_COST = 100
@@ -537,12 +545,9 @@ Global $g_b_AcceptStepPick = False
 ; Step chosen in the list. Applied from the main loop, never from the list notification.
 Global $g_i_PendingStepPick = -1
 Global $g_b_LevelerPaused = False
-Global $g_b_LevelerFailed = False
-; True while pathing / fighting in explorables that need UtilityAI.
-Global $g_b_CombatMode = False
 ; Watch for spirit rift / farm-loop side effects.
 Global $g_b_SpiritRiftWatch = False
-; Level-20 Auspicious Beginnings farm loop.
+; Level-20 Punch-Out Extravaganza farm loop.
 Global $g_b_FarmMode = False
 ; Kilroy punch-out / Fronis fight loop.
 Global $g_b_KilroyMode = False
@@ -570,18 +575,18 @@ Global $g_i_ChoLeg = 0
 Global $g_b_FormalTogoSpoken = False
 ; Next Zen Daijun waypoint in this mission instance. 0 when the mission is entered.
 Global $g_i_ZenLeg = 0
-; One-time recovery after a completed Lost Treasure restart: path Cho -> Ran Musu -> Tengu.
-Global $g_b_LostTreasureToTenguOnce = False
 ; Set on Start only. Stay in an explorable after a client/script restart; do not block the next quest.
 Global $g_b_ExplorableResume = False
+; Map and position captured when the script starts or resumes.
+Global $g_i_StartResumeMap = 0
+Global $g_f_StartResumeX = 0
+Global $g_f_StartResumeY = 0
 ; Once The Search for a Cure is the live step, earlier steps stay closed for this run.
 Global $g_b_CureStepLocked = False
 ; Sticky after this character has entered Gunnar's Hold.
 Global $g_b_ReachedGunnar = False
 ; GUI option. One trip to The Purveyor once the Great Temple of Balthazar is unlocked.
 Global $g_h_InfKitCheckbox = 0
-; GUI option. Off unless ticked: trainer unlocks cost gold the character may not have.
-Global $g_h_UnlockProfsCheckbox = 0
 ; GUI option. Sell merchant-sellable drops. Materials and equipped armor or weapons stay.
 Global $g_h_AutoSellCheckbox = 0
 ; Outpost map where drops were already offered to the merchant this visit.
@@ -599,4 +604,12 @@ Global $g_b_MoxUnlocked = False
 Global $g_b_XunlaiUnlocked = False
 ; Sticky after GToB trainer dialogs.
 Global $g_b_SecondaryProfsTalked = False
+; Last cinematic skip packet. Zero until the first skip of this run.
+Global $g_h_CinematicSkip = 0
+; True after the current cinematic has already been logged.
+Global $g_b_CinematicSkipLogged = False
+; Map id for the cached enemy names used to ignore Destroyers.
+Global $g_i_DestroyerNameMap = 0
+; Agent id to decoded name. Name reads decode on every call, so each enemy is read once per map.
+Global $g_o_DestroyerName = 0
 #EndRegion Runtime State

@@ -302,12 +302,14 @@ Func Leveler_CureStepComplete()
 	Return False
 EndFunc
 
-; A Master's Burden (#349). Max armor equipped means this character is already past it.
+; A Master's Burden (#349). This step runs after max armor, so armor on the
+; character does not mean the quest is finished. An open quest still needs the
+; Marketplace trip and the Kaineng Docks hand-in.
 Func Leveler_MastersBurdenDone()
-	If Leveler_ArmorSetEquipped(Leveler_GetMaxArmorPieces()) Then Return True
 	If Leveler_HasIncompleteQuest($QUEST_MASTERS_BURDEN) Then Return False
 	; Quest log bit only. Leveler_QuestFinished(#349) calls this function.
 	If Quest_GetQuestInfo($QUEST_MASTERS_BURDEN, "IsCompleted") Then Return True
+	If Leveler_ArmorSetEquipped(Leveler_GetMaxArmorPieces()) Then Return True
 	If Leveler_MoxOrOliasAvailable() Then Return True
 	If $g_ab_QuestDone[$LEVELER_Q_BURDEN] Then Return True
 	Return False
@@ -348,6 +350,16 @@ Func Leveler_HomHeroesTalked()
 	Return True
 EndFunc
 
+; Maps on the Weh no Su chain. A character standing there has already reached The Marketplace.
+Func Leveler_IsStarsChainMap($a_i_Map = -1)
+	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
+	Switch $a_i_Map
+		Case $MAP_UNDERCITY, $MAP_VIZUNAH, $MAP_VIZUNAH_MISSION, $MAP_DRAGONS_THROAT, $MAP_SHADOWS_PASSAGE, $MAP_NAHPUI, $MAP_NAHPUI_MISSION, $MAP_SENJI
+			Return True
+	EndSwitch
+	Return False
+EndFunc
+
 ; True once this character has reached Gunnar's Hold or a later outpost.
 Func Leveler_ReachedGunnarsHold()
 	If $g_b_ReachedGunnar Then Return True
@@ -357,12 +369,12 @@ Func Leveler_ReachedGunnarsHold()
 		Return True
 	EndIf
 	; After leaving Gunnar (Lion's Arch / Kamadan / Olias), keep the sticky so
-	; An Unwelcome Guest does not rewind to Seitung Harbor on Refresh.
-	If $l_i_Map = $MAP_LIONS_ARCH Or $l_i_Map = $MAP_LIONS_GATE Or $l_i_Map = $MAP_BEJUNKAN Then
+	; the Gunnar and pool steps stay closed on Refresh.
+	If Leveler_IsLionsArchMap($l_i_Map) Or $l_i_Map = $MAP_LIONS_GATE Or $l_i_Map = $MAP_BEJUNKAN Then
 		$g_b_ReachedGunnar = True
 		Return True
 	EndIf
-	If $l_i_Map = $MAP_KAMADAN Or $l_i_Map = $MAP_SUN_DOCKS Or $l_i_Map = $MAP_CONSULATE Or $l_i_Map = $MAP_DOCKS Or $l_i_Map = $MAP_BLOODSTONE_FEN Then
+	If Leveler_IsKamadanMap($l_i_Map) Or $l_i_Map = $MAP_SUN_DOCKS Or $l_i_Map = $MAP_CONSULATE Or $l_i_Map = $MAP_DOCKS Or $l_i_Map = $MAP_BLOODSTONE_FEN Then
 		$g_b_ReachedGunnar = True
 		Return True
 	EndIf
@@ -374,7 +386,7 @@ Func Leveler_ReachedGunnarsHold()
 		$g_b_ReachedGunnar = True
 		Return True
 	EndIf
-	If Map_IsMapUnlocked($MAP_GUNNAR) And (Map_IsMapUnlocked($MAP_LIONS_ARCH) Or Map_IsMapUnlocked($MAP_KAMADAN) Or Map_IsMapUnlocked($MAP_DOCKS)) Then
+	If Map_IsMapUnlocked($MAP_GUNNAR) And (Leveler_LionsArchUnlocked() Or Leveler_KamadanUnlocked() Or Map_IsMapUnlocked($MAP_DOCKS)) Then
 		$g_b_ReachedGunnar = True
 		Return True
 	EndIf
@@ -389,15 +401,14 @@ Func Leveler_EotnPoolReady()
 	Return False
 EndFunc
 
-; An Unwelcome Guest is handed in, or the character is already past Seitung.
+; An Unwelcome Guest is handed in, or the character is already past Lion's Arch.
+; Gunnar's Hold and Tracking the Nornbear come before this quest, so they do not close it.
 Func Leveler_UnwelcomeGuestDone()
 	If Leveler_HasIncompleteQuest($QUEST_UNWELCOME) Then Return False
-	If Leveler_ReachedGunnarsHold() Then Return True
-	If Leveler_HasNornbearTracking() Then Return True
 	If Leveler_IsQuestDone($QUEST_UNWELCOME) Then Return True
 	If Leveler_QuestFinished($QUEST_UNWELCOME) Then Return True
-	; Already past Gunnar / Kryta. Do not rewind to Seitung Harbor for Zunraa.
-	If Map_IsMapUnlocked($MAP_GUNNAR) Or Map_IsMapUnlocked($MAP_LIONS_ARCH) Or Map_IsMapUnlocked($MAP_KAMADAN) Then Return True
+	; Already in Kryta or Cantha after Lion's Arch. Do not rewind to Seitung Harbor for Zunraa.
+	If Leveler_LionsArchUnlocked() Or Leveler_KamadanUnlocked() Then Return True
 	Return False
 EndFunc
 
@@ -480,8 +491,8 @@ Func Leveler_PastMonasteryArmor()
 	If Leveler_IsQuestDone($QUEST_ROAD_LESS) Then Return True
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map = $MAP_SEITUNG Or $l_i_Map = $MAP_SAOSHANG Or $l_i_Map = $MAP_JAYA Or $l_i_Map = $MAP_HAIJU Or $l_i_Map = $MAP_ZEN_OP Then Return True
-	If $l_i_Map = $MAP_KAINENG Or $l_i_Map = $MAP_MARKETPLACE Or $l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_BOREAL Then Return True
-	If Map_IsMapUnlocked($MAP_KAINENG) Or Map_IsMapUnlocked($MAP_EOTN) Or Map_IsMapUnlocked($MAP_MARKETPLACE) Then Return True
+	If $l_i_Map = $MAP_KAINENG Or $l_i_Map = $MAP_MARKETPLACE Or Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_BOREAL Then Return True
+	If Map_IsMapUnlocked($MAP_KAINENG) Or Leveler_EotnUnlocked() Or Map_IsMapUnlocked($MAP_MARKETPLACE) Then Return True
 	Return False
 EndFunc
 
@@ -542,10 +553,10 @@ EndFunc
 Func Leveler_IsPastCureMap($a_i_Map = -1)
 	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
 	Switch $a_i_Map
-		Case $MAP_BOREAL, $MAP_TUNNELS, $MAP_ICE_CLIFF, $MAP_EOTN, $MAP_HOM, $MAP_AB, $MAP_NORRHART, _
-				$MAP_GUNNAR, $MAP_KILROY, $MAP_FRONIS, $MAP_LIONS_ARCH, $MAP_LIONS_GATE, $MAP_BEJUNKAN, _
-				$MAP_KAMADAN, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN, _
-				$MAP_LONGEYE, $MAP_BJORA, $MAP_JAGA
+		Case $MAP_BOREAL, $MAP_TUNNELS, $MAP_ICE_CLIFF, $MAP_EOTN, $MAP_EOTN_EVENT, $MAP_HOM, $MAP_AB, $MAP_NORRHART, _
+				$MAP_GUNNAR, $MAP_KILROY, $MAP_FRONIS, $MAP_LIONS_ARCH, $MAP_LIONS_ARCH_WINTERSDAY, $MAP_LIONS_GATE, $MAP_BEJUNKAN, _
+				$MAP_KAMADAN, $MAP_KAMADAN_WINTERSDAY, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN, _
+				$MAP_LONGEYE, $MAP_BJORA, $MAP_JAGA, $MAP_EMBARK
 			Return True
 	EndSwitch
 	Return False
@@ -627,14 +638,14 @@ Func Leveler_StatusCheck()
 	Local $l_b_ToZenPath = $l_i_Map = $MAP_JAYA Or $l_i_Map = $MAP_HAIJU
 	Local $l_b_ShingJea = Map_IsMapUnlocked($MAP_SHING_JEA) Or $l_i_Map = $MAP_SHING_JEA Or $l_b_Cho Or $l_b_RanMusu Or $l_b_Seitung
 	Local $l_b_SeitungArmor = Leveler_HasSeitungArmor()
-	Local $l_b_Marketplace = Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_i_Map = $MAP_KAINENG_DOCKS Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN Or $l_i_Map = $MAP_KAINENG
+	Local $l_b_Marketplace = Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_i_Map = $MAP_KAINENG_DOCKS Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN Or $l_i_Map = $MAP_KAINENG Or Leveler_IsStarsChainMap($l_i_Map)
 	Local $l_b_Kaineng = Map_IsMapUnlocked($MAP_KAINENG) Or $l_i_Map = $MAP_KAINENG
 	Local $l_b_MaxArmor = Leveler_HasMaxArmor()
-	Local $l_b_Eotn = Map_IsMapUnlocked($MAP_EOTN) Or $l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_AB
+	Local $l_b_Eotn = Leveler_EotnUnlocked() Or Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_AB
 	Local $l_i_Level = Leveler_PlayerLevel()
 	Local $l_b_Gunnar = Map_IsMapUnlocked($MAP_GUNNAR) Or $l_i_Map = $MAP_GUNNAR Or $l_i_Map = $MAP_NORRHART
-	Local $l_b_Lions = Map_IsMapUnlocked($MAP_LIONS_ARCH) Or $l_i_Map = $MAP_LIONS_ARCH Or $l_i_Map = $MAP_LIONS_GATE
-	Local $l_b_Kamadan = Map_IsMapUnlocked($MAP_KAMADAN) Or $l_i_Map = $MAP_KAMADAN Or $l_i_Map = $MAP_SUN_DOCKS Or $l_i_Map = $MAP_CONSULATE Or $l_i_Map = $MAP_DOCKS
+	Local $l_b_Lions = Leveler_LionsArchUnlocked() Or Leveler_IsLionsArchMap($l_i_Map) Or $l_i_Map = $MAP_LIONS_GATE
+	Local $l_b_Kamadan = Leveler_KamadanUnlocked() Or Leveler_IsKamadanMap($l_i_Map) Or $l_i_Map = $MAP_SUN_DOCKS Or $l_i_Map = $MAP_CONSULATE Or $l_i_Map = $MAP_DOCKS
 	Local $l_b_Docks = Map_IsMapUnlocked($MAP_DOCKS) Or $l_i_Map = $MAP_DOCKS
 	Local $i
 
@@ -693,7 +704,7 @@ Func Leveler_StatusCheck()
 	; A character already past Zen does not go back to Shing Jea for the second trainer visit.
 	$g_ab_StepDone[$LEVELER_STEP_SKILLS2] = Leveler_Skills2Unlocked() Or $l_b_Marketplace Or $l_b_Kaineng Or $l_b_Eotn
 	$g_ab_StepDone[$LEVELER_STEP_ZEN_MISSION] = $l_b_Marketplace Or ($l_b_ZenOp And $l_i_Map = $MAP_SEITUNG And Map_GetInstanceInfo("IsOutpost") And Not $l_b_ToZenPath)
-	$g_ab_StepDone[$LEVELER_STEP_TO_MARKET] = (Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_b_Kaineng Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN) And $l_i_Map <> $MAP_KAINENG_DOCKS
+	$g_ab_StepDone[$LEVELER_STEP_TO_MARKET] = (Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_b_Kaineng Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN Or Leveler_IsStarsChainMap($l_i_Map)) And ($l_i_Map <> $MAP_KAINENG_DOCKS Or Map_IsMapUnlocked($MAP_MARKETPLACE))
 	$g_ab_StepDone[$LEVELER_STEP_TO_KC] = $l_b_Kaineng
 	$g_ab_StepDone[$LEVELER_STEP_MAX_ARMOR] = Leveler_ArmorSetEquipped(Leveler_GetMaxArmorPieces())
 	$g_ab_StepDone[$LEVELER_STEP_DESTROY_SEITUNG] = $g_ab_StepDone[$LEVELER_STEP_MAX_ARMOR] And Not $l_b_SeitungArmor
@@ -704,16 +715,14 @@ Func Leveler_StatusCheck()
 	$g_ab_StepDone[$LEVELER_STEP_TO_BOREAL] = Leveler_HasMoxUnlocked() And (Map_IsMapUnlocked($MAP_BOREAL) Or $l_i_Map = $MAP_BOREAL Or $l_i_Map = $MAP_ICE_CLIFF Or $l_b_Eotn) And $l_i_Map <> $MAP_TUNNELS
 	$g_ab_StepDone[$LEVELER_STEP_TO_EOTN] = $l_b_Eotn And $l_i_Map <> $MAP_ICE_CLIFF
 	$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = Leveler_EotnPoolReady()
-	; Live EotN: Against the Destroyers in the log means Hall of Monuments next, not Seitung Unwelcome Guest.
-	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And Not Leveler_HasNornbearTracking() And ($l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM) Then
+	; Live EotN: Against the Destroyers in the log means Hall of Monuments next.
+	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And Not Leveler_HasNornbearTracking() And (Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM) Then
 		$g_ab_StepDone[$LEVELER_STEP_TO_EOTN] = True
 		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = False
 		Out("Against the Destroyers is in the log. Next is Hall of Monuments.")
 	EndIf
 	If Leveler_ReachedGunnarsHold() Then
 		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = True
-		$g_ab_StepDone[$LEVELER_STEP_FARM_20] = True
-		$g_ab_StepDone[$LEVELER_STEP_ATTR_2] = True
 		$g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = True
 	ElseIf Leveler_HomHeroesTalked() Then
 		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = True
@@ -724,7 +733,7 @@ Func Leveler_StatusCheck()
 	EndIf
 	$g_ab_StepDone[$LEVELER_STEP_FARM_20] = $g_ab_StepDone[$LEVELER_STEP_FARM_20] Or $l_i_Level >= 20
 	If Not $g_ab_StepDone[$LEVELER_STEP_ATTR_2] Then $g_ab_StepDone[$LEVELER_STEP_ATTR_2] = Leveler_UnwelcomeGuestDone()
-	If Not $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] Then $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = Leveler_HasNornbearTracking() And Map_IsMapUnlocked($MAP_GUNNAR) And $l_i_Map <> $MAP_ICE_CLIFF And $l_i_Map <> $MAP_NORRHART And $l_i_Map <> $MAP_EOTN And $l_i_Map <> $MAP_HOM
+	If Not $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] Then $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = Leveler_HasNornbearTracking() And Map_IsMapUnlocked($MAP_GUNNAR) And $l_i_Map <> $MAP_ICE_CLIFF And $l_i_Map <> $MAP_NORRHART And Not Leveler_IsEotnMap($l_i_Map) And $l_i_Map <> $MAP_HOM
 	$g_ab_StepDone[$LEVELER_STEP_KILROY] = Leveler_PunchClownDone()
 	$g_ab_StepDone[$LEVELER_STEP_TO_LA] = $l_b_Lions And $l_i_Map <> $MAP_BEJUNKAN
 	$g_ab_StepDone[$LEVELER_STEP_TO_KAMADAN] = $l_b_Kamadan
@@ -739,23 +748,9 @@ Func Leveler_StatusCheck()
 		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_OLIAS] = False
 		Out("All for One and One for Justice needs Kamadan. Staying on Unlock Olias.")
 	EndIf
-	; Remaining secondaries are optional. Without the tick box, skip them.
-	If Leveler_WantsAllSecondaries() Then
-		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = Leveler_RemainingSecondariesUnlocked()
-	Else
-		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = True
-	EndIf
-	Local $l_b_Longeye = Map_IsMapUnlocked($MAP_LONGEYE) Or $l_i_Map = $MAP_LONGEYE
-	Local $l_b_Jaga = Map_IsMapUnlocked($MAP_JAGA) Or $l_i_Map = $MAP_JAGA
-	$g_ab_StepDone[$LEVELER_STEP_UNLOCK_MERCS] = $l_b_Longeye Or $l_b_Jaga
-	If Leveler_NeedsVaettirPath() Then
-		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = $l_b_Longeye And $l_i_Map <> $MAP_NORRHART And $l_i_Map <> $MAP_BJORA
-		$g_ab_StepDone[$LEVELER_STEP_VAETTIR] = $l_b_Jaga
-	Else
-		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = True
-		$g_ab_StepDone[$LEVELER_STEP_VAETTIR] = True
-	EndIf
-	$g_ab_StepDone[$LEVELER_STEP_DONE] = $g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] And $g_ab_StepDone[$LEVELER_STEP_UNLOCK_MERCS] And $g_ab_StepDone[$LEVELER_STEP_VAETTIR]
+	; Step 38 always unlocks secondary professions at the Great Temple.
+	$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = $g_b_SecondaryProfsTalked
+	$g_ab_StepDone[$LEVELER_STEP_DONE] = $g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] And $g_ab_StepDone[$LEVELER_STEP_UNLOCK_OLIAS]
 
 	; No fill-forward. Account skills, storage pointers, and courtyard unlocks
 	; must not mark the tutorial quests complete on a fresh character.
@@ -763,7 +758,39 @@ Func Leveler_StatusCheck()
 	Leveler_PinSearchForACure($l_i_IncomingStep)
 	; Later map unlocks must not skip the Small Equipment Pack.
 	If Not Leveler_HasExtendedBags() Then $g_ab_StepDone[$LEVELER_STEP_BAGS] = False
+	; Level 20 finishes Gunnar, Kilroy, and the farm. Do not reopen those steps.
+	Leveler_MarkStepsDoneThroughLevel20()
 	Return Leveler_FirstIncompleteStep()
+EndFunc
+
+; Level 20 means every step through Farm Until Level 20 is finished.
+Func Leveler_MarkStepsDoneThroughLevel20()
+	If Leveler_PlayerLevel() < 20 Then Return
+	Local $l_i_Before
+	For $l_i_Before = 0 To $LEVELER_STEP_FARM_20
+		$g_ab_StepDone[$l_i_Before] = True
+	Next
+EndFunc
+
+; A level 20 character does not go back to Kilroy or any earlier step.
+; Returns the step to run, and writes that resume point when the step moves forward.
+Func Leveler_SkipStepsBeforeLevel20($a_i_Step)
+	If $a_i_Step < 0 Then $a_i_Step = 0
+	If Leveler_PlayerLevel() < 20 Then Return $a_i_Step
+	If $a_i_Step > $LEVELER_STEP_FARM_20 Then Return $a_i_Step
+	Local $l_i_Next = Leveler_StatusCheck()
+	If $l_i_Next <= $LEVELER_STEP_FARM_20 Then $l_i_Next = $LEVELER_STEP_ATTR_2
+	If $l_i_Next > $LEVELER_STEP_DONE Then $l_i_Next = $LEVELER_STEP_DONE
+	Out("Level " & Leveler_PlayerLevel() & " reached. Skipping steps before " & $g_as_StepNames[$l_i_Next] & ".")
+	Local $l_s_Name = Leveler_ProgressCharName()
+	Local $l_i_Last = $l_i_Next - 1
+	If $l_s_Name <> "" Then
+		If Leveler_WriteProgressThrough($l_s_Name, $l_i_Last, False, $l_i_Next) Then
+			$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+		EndIf
+	EndIf
+	Leveler_ApplyLoggedProgress($l_i_Last, $l_i_Next)
+	Return $l_i_Next
 EndFunc
 
 ; Lowest unfinished step index.
@@ -827,6 +854,9 @@ Func Leveler_ProgressLineCurrent($a_s_Line)
 	Local $l_s_Prefix = "# Current step:"
 	If StringLeft($a_s_Line, StringLen($l_s_Prefix)) <> $l_s_Prefix Then Return -1
 	Local $l_s_Index = StringStripWS(StringTrimLeft($a_s_Line, StringLen($l_s_Prefix)), 3)
+	Local $l_i_Tab = StringInStr($l_s_Index, @TAB)
+	If $l_i_Tab > 1 Then $l_s_Index = StringLeft($l_s_Index, $l_i_Tab - 1)
+	$l_s_Index = StringStripWS($l_s_Index, 3)
 	If Not StringIsInt($l_s_Index) Then Return -1
 	Local $l_i_Step = Int($l_s_Index)
 	If $l_i_Step < 0 Or $l_i_Step >= $LEVELER_STEP_COUNT Then Return -1
@@ -846,6 +876,15 @@ Func Leveler_ProgressMatchesRoute($a_s_Name)
 		If @error Then ExitLoop
 		$l_s_Line = StringStripWS($l_s_Line, 3)
 		If $l_s_Line = "# Route: " & $LEVELER_ROUTE_ID Then $l_b_Route = True
+		Local $l_i_Current = Leveler_ProgressLineCurrent($l_s_Line)
+		If $l_i_Current >= 0 Then
+			Local $l_as_Current = StringSplit($l_s_Line, @TAB)
+			If $l_as_Current[0] >= 2 And $l_as_Current[2] <> $g_as_StepNames[$l_i_Current] Then
+				FileClose($l_h_File)
+				Return False
+			EndIf
+			ContinueLoop
+		EndIf
 		Local $l_i_Step = Leveler_ProgressLineStep($l_s_Line)
 		If $l_i_Step < 0 Then ContinueLoop
 		Local $l_as_Part = StringSplit($l_s_Line, @TAB)
@@ -935,7 +974,7 @@ Func Leveler_WriteProgressThrough($a_s_Name, $a_i_LastDone, $a_b_FromCheck = Fal
 		If $l_s_Stamp = "" Then $l_s_Stamp = Leveler_ProgressStamp()
 		FileWriteLine($l_h_File, $i & @TAB & $g_as_StepNames[$i] & @TAB & $l_s_Stamp)
 	Next
-	FileWriteLine($l_h_File, "# Current step: " & $a_i_Current)
+	FileWriteLine($l_h_File, "# Current step: " & $a_i_Current & @TAB & $g_as_StepNames[$a_i_Current])
 	FileClose($l_h_File)
 	If Not FileMove($l_s_Tmp, $l_s_Path, 1) Then
 		FileCopy($l_s_Tmp, $l_s_Path, 1)
@@ -984,6 +1023,12 @@ Func Leveler_RecordCompletedRange($a_i_First, $a_i_Last)
 	Next
 EndFunc
 
+; Profession Changer dialogs are finished. Mark step 38 done on the GUI step list.
+Func Leveler_MarkProfessionUnlockDone()
+	$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = True
+	Leveler_RefreshStepList($LEVELER_STEP_UNLOCK_PROFS)
+EndFunc
+
 Func Leveler_ApplyLoggedProgress($a_i_Last, $a_i_Next)
 	Local $i
 	For $i = 0 To $LEVELER_STEP_COUNT - 1
@@ -1019,14 +1064,25 @@ Func Leveler_ConfirmLoggedStep($a_s_Name, $a_i_Last, $a_i_Next)
 	EndIf
 EndFunc
 
+; Remember where the party is standing so the current step can continue from that coordinate.
+Func Leveler_CaptureStartPosition()
+	If Not Leveler_ClientIsReady() Then Leveler_WaitUntilMapReady()
+	If Not Leveler_ClientIsReady() Then Return
+	$g_i_StartResumeMap = Map_GetMapID()
+	$g_f_StartResumeX = Agent_GetAgentInfo(-2, "X")
+	$g_f_StartResumeY = Agent_GetAgentInfo(-2, "Y")
+	Out("[Step] Start position map " & $g_i_StartResumeMap & " at " & Round($g_f_StartResumeX) & ", " & Round($g_f_StartResumeY) & ".")
+EndFunc
+
 ; Resume after the last logged step. With no file, check the character and write that result.
 Func Leveler_ResumeFromProgress()
+	Leveler_CaptureStartPosition()
 	Local $l_s_Name = Leveler_ProgressCharName()
 	Local $l_b_HaveFile = $l_s_Name <> "" And FileExists(Leveler_ProgressFile($l_s_Name))
 	Local $l_i_Last = -1
 	Local $l_i_Next = 0
 	If $l_b_HaveFile And Not Leveler_ProgressMatchesRoute($l_s_Name) Then
-		Out("The progress log uses an earlier step order. Checking the character against the Py4GW route.")
+		Out("The progress log uses an earlier step order. Checking the character against the current route.")
 		$l_i_Next = Leveler_StatusCheck()
 		If $l_i_Next < 0 Then $l_i_Next = 0
 		If $l_i_Next > 0 Then
@@ -1078,7 +1134,23 @@ Func Leveler_ResumeFromProgress()
 			EndIf
 		EndIf
 	EndIf
+	; A skipped trainer visit can resume as complete. Reopen it until the changer dialogs are sent.
+	If $l_i_Next >= $LEVELER_STEP_DONE And Not Leveler_RemainingSecondariesUnlocked() Then
+		Out("Going to the Great Temple of Balthazar to unlock secondary professions.")
+		$l_i_Next = $LEVELER_STEP_UNLOCK_PROFS
+		$l_i_Last = $LEVELER_STEP_UNLOCK_OLIAS
+		If $l_s_Name <> "" Then
+			If Leveler_WriteProgressThrough($l_s_Name, $l_i_Last, False, $l_i_Next) Then
+				$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+			EndIf
+		EndIf
+	EndIf
 	Leveler_ApplyLoggedProgress($l_i_Last, $l_i_Next)
+	; A progress log can still point at Kilroy after the character is already level 20.
+	If Leveler_PlayerLevel() >= 20 And $g_i_Step <= $LEVELER_STEP_FARM_20 Then
+		$l_i_Next = Leveler_SkipStepsBeforeLevel20($g_i_Step)
+		$l_i_Last = $l_i_Next - 1
+	EndIf
 	Leveler_ConfirmLoggedStep($l_s_Name, $l_i_Last, $g_i_Step)
 	If Not $l_b_HaveFile And $g_i_Step = 0 Then
 		Out("Pick a step in the list if this character is already further along.")

@@ -1,10 +1,10 @@
 # GwAu3 Factions Leveler
 
-AutoIt3 conversion of the Py4GW **Factions Character Leveler**. The original widget was developed by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). This script follows the Py4GW Factions Character Leveler route through Eye of the North, level 20, Olias, mercenary heroes, and the Vaettir NPC unlock. It does not complete the Factions campaign.
+AutoIt3 conversion of the Py4GW **Factions Character Leveler**. The original widget was developed by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). This script follows that route through Eye of the North and Olias, then unlocks the remaining secondary professions at the Great Temple of Balthazar.
 
-Step order follows `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py`. Minister Cho's Estate and Zen Daijun use the mission routes from ZaishenRunner.
+Step order follows `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py` through the Eye of the North pool. After the pool the route is Gunnar's Hold, Kilroy Stonekin, the level 20 farm, An Unwelcome Guest, Lion's Arch, Kamadan, Consulate Docks, and Olias. Minister Cho's Estate and Zen Daijun use the mission routes from ZaishenRunner.
 
-The main script is `Factions_Character_Leveler.au3`. It includes `../../API/_GwAu3.au3` and the Pathfinder plugin.
+The main script is `Factions_Character_Leveler.au3`. The step modules live in `Leveler/`. The main script includes `../../API/_GwAu3.au3` and the Pathfinder plugin.
 
 ## Credit
 
@@ -24,19 +24,16 @@ Completed steps are written to `Progress\<Character Name>.txt` next to the scrip
 
 A character with no progress file is checked from the quest log, map, and gear. The first unfinished step is written into the file and the run starts there. A character still on the first step is not written until that step finishes, so a quest log that has not loaded yet can be checked again on the next start.
 
-**Unlock All Secondary Professions** is off by default. Leave it off when gold is short. Tick it to pay the Great Temple trainers, including Paragon and Dervish.
-
 **Inf Ident/Salvage Pick Up** claims the infinite kits from the Purveyor after the Great Temple can be traveled to.
 
 **Auto Sell** is off by default. Tick it to sell merchant-sellable drops in town. Materials and equipped armor and weapons stay in the bags. Kits, bags, and quest items stay as well.
 
 ## Scope
 
-1. Shing Jea start: secondary, Xunlai, weapon, monastery armor, starter armor, bags.
+1. Shing Jea start: secondary, Xunlai, weapon, monastery armor, starter armor, bags, and a Small Equipment Pack.
 2. Minister Cho's Estate, then the Shing Jea skill trainer, then the Zaishen Minister Cho mission.
 3. Island story: Lost Treasure, Tengu quests, Seitung armor, Zen Daijun, the second trainer visit, then the Zaishen Zen Daijun mission.
 4. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox.
-5. Eye of the North pool and heroes, then Auspicious Beginnings until level 20.
-6. An Unwelcome Guest, Gunnar's Hold, Kilroy Stonekin, Lion's Arch, Kamadan, Consulate Docks, and Olias.
-7. Remaining secondaries stay optional. Mercenary heroes are unlocked at the Great Temple. Assassin and Mesmer characters also unlock Longeye's Edge and the Vaettir NPC.
-8. Mainland Factions missions after Kaineng are left undone.
+5. Eye of the North pool and heroes, then Gunnar's Hold, Kilroy Stonekin, and Punch-Out Extravaganza until level 20.
+6. An Unwelcome Guest after level 20, then Lion's Arch, Kamadan, Consulate Docks, and Olias. Lion's Arch is map 55, or map 809 during Wintersday. Kamadan is map 449, or map 819 during Wintersday.
+7. After Olias, unlock the remaining secondary professions at the Great Temple of Balthazar. The route ends after that step.

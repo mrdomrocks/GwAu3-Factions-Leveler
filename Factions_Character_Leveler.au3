@@ -5,7 +5,7 @@
 ; Do not use #RequireAdmin. AutoIt always exits to relaunch elevated, and under Wine
 ; that relaunch never shows a window. Native Windows still needs an admin token to
 ; read gw.exe, so Leveler_EnsureAdmin() relaunches only when this is not Wine.
-; Includes GwAu3 API, Pathfinder, then Leveler_* modules (Const first).
+; Includes GwAu3 API, Pathfinder, then the Leveler modules in Leveler/ (Const first).
 
 Opt("GUIOnEventMode", True)
 Opt("GUICloseOnESC", False)
@@ -18,18 +18,18 @@ Leveler_EnsureAdmin()
 
 #include "../../API/_GwAu3.au3"
 #include "../../API/Plugins/Pathfinder/_Pathfinder.au3"
-#include "Leveler_Const.au3"
-#include "Leveler_UtilityAI.au3"
-#include "Leveler_Pathfinder.au3"
-#include "Leveler_Move.au3"
-#include "Leveler_Quest.au3"
-#include "Leveler_Prof.au3"
-#include "Leveler_Henchman.au3"
-#include "Leveler_Party.au3"
-#include "Leveler_Mission.au3"
-#include "Leveler_Craft.au3"
-#include "Leveler_Status.au3"
-#include "Leveler_Steps.au3"
+#include "Leveler/Leveler_Const.au3"
+#include "Leveler/Leveler_UtilityAI.au3"
+#include "Leveler/Leveler_Pathfinder.au3"
+#include "Leveler/Leveler_Move.au3"
+#include "Leveler/Leveler_Quest.au3"
+#include "Leveler/Leveler_Prof.au3"
+#include "Leveler/Leveler_Henchman.au3"
+#include "Leveler/Leveler_Party.au3"
+#include "Leveler/Leveler_Mission.au3"
+#include "Leveler/Leveler_Craft.au3"
+#include "Leveler/Leveler_Status.au3"
+#include "Leveler/Leveler_Steps.au3"
 
 Global Const $GC_B_LOAD_LOGGED_CHARS = True
 
@@ -37,12 +37,11 @@ $DLL_PATH = @ScriptDir & "\..\..\API\Plugins\Pathfinder\GWPathfinder.dll"
 
 #Region Declarations
 Global $g_i_ProcessID = ""
-Global $g_i_Timer = TimerInit()
 Global $g_b_BotRunning = False
 Global $g_b_BotCoreInitialized = False
+Global $g_h_LogEdit = 0
 Global Const $GC_S_BOT_TITLE = "Factions Character Leveler"
 
-$g_b_AutoStart = False
 $g_s_MainCharName = ""
 #EndRegion Declarations
 
@@ -51,7 +50,6 @@ For $i = 1 To $CmdLine[0]
 		$g_s_MainCharName = $CmdLine[$i + 1]
 		; Core_AutoStart() reads $g_bAutoStart from GwAu3_Const_Core.au3.
 		$g_bAutoStart = True
-		$g_b_AutoStart = True
 		ExitLoop
 	EndIf
 Next
@@ -59,7 +57,7 @@ Next
 #Region GUI
 $g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 640, 480, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
 GUISetBkColor(0xEAEAEA, $g_h_MainGui)
-GUICtrlCreateGroup("Factions Leveler  -  through remaining secondary professions", 8, 8, 624, 464)
+GUICtrlCreateGroup("Factions Leveler", 8, 8, 624, 464)
 
 Global $g_h_NameCombo
 If $GC_B_LOAD_LOGGED_CHARS Then
@@ -74,16 +72,12 @@ GUICtrlSetState($g_h_OnTopCheckbox, $GUI_CHECKED)
 GUICtrlSetOnEvent($g_h_OnTopCheckbox, "GuiButtonHandler")
 
 $g_h_DebugCheckbox = GUICtrlCreateCheckbox("Debug", 286, 31, 56, 24)
-GUICtrlSetState($g_h_DebugCheckbox, $GUI_CHECKED)
 GUICtrlSetOnEvent($g_h_DebugCheckbox, "GuiButtonHandler")
 
 $g_h_InfKitCheckbox = GUICtrlCreateCheckbox("Inf Ident/Salvage Pick Up", 348, 31, 260, 24)
 GUICtrlSetOnEvent($g_h_InfKitCheckbox, "GuiButtonHandler")
 
-$g_h_UnlockProfsCheckbox = GUICtrlCreateCheckbox("Unlock All Secondary Professions", 24, 104, 250, 22)
-GUICtrlSetOnEvent($g_h_UnlockProfsCheckbox, "GuiButtonHandler")
-
-$g_h_AutoSellCheckbox = GUICtrlCreateCheckbox("Auto Sell", 24, 128, 200, 22)
+$g_h_AutoSellCheckbox = GUICtrlCreateCheckbox("Auto Sell", 24, 104, 200, 22)
 GUICtrlSetOnEvent($g_h_AutoSellCheckbox, "GuiButtonHandler")
 
 $g_h_StartButton = GUICtrlCreateButton("Start", 24, 72, 80, 25)
@@ -113,8 +107,10 @@ GUIRegisterMsg($WM_NOTIFY, "Leveler_WM_NOTIFY")
 
 Global Const $LEVELER_TAG_NMLVCUSTOMDRAW = $tagNMHDR & ";dword dwDrawStage;handle hdc;int Left;int Top;int Right;int Bottom;dword_ptr dwItemSpec;uint uItemState;lparam lItemlParam;dword clrText;dword clrTextBk;int iSubItem"
 
-$g_h_EditText = _GUICtrlRichEdit_Create($g_h_MainGui, "", 16, 154, 356, 306, BitOR($ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL, $ES_READONLY))
-_GUICtrlRichEdit_SetBkColor($g_h_EditText, $COLOR_WHITE)
+; Same plain Edit pane as the Zaishen Runner log. The API must not write into it directly.
+$g_h_LogEdit = GUICtrlCreateEdit("", 16, 154, 356, 306, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
+$g_h_EditText = 0
+$g_s_Log_Callback = "Leveler_LogCallback"
 
 GUICtrlCreateGroup("", -99, -99, 1, 1)
 GUISetOnEvent($GUI_EVENT_CLOSE, "_Exit")
@@ -133,8 +129,8 @@ Else
 	Out("Character listed: " & $l_s_ListedChar)
 EndIf
 
-; GwAu3 Log_Message scrolls this control with Edit APIs. That crashes AutoIt on a RichEdit.
-$g_s_Log_Callback = "Leveler_LogCallback"
+; Info lines stay out of the console, as on Zaishen Runner.
+Log_SetDebugMode(False)
 
 #Region Main Loop
 Core_AutoStart()
@@ -149,6 +145,7 @@ While 1
 		Leveler_ApplyPendingStepPick()
 	EndIf
 	If $g_b_BotCoreInitialized And $g_b_BotRunning And Not $g_b_LevelerPaused Then
+		Leveler_SkipCinematic()
 		If $g_b_NeedProgressResume Then
 			; A first-time map setup takes minutes. In town it is done now, not later inside a mission.
 			; Download and set up the Pathfinder maps before the first walk when they are missing.
@@ -156,10 +153,20 @@ While 1
 			Leveler_ResumeFromProgress()
 			$g_b_NeedProgressResume = False
 		ElseIf $g_i_Step >= $LEVELER_STEP_DONE Then
-			Out("Py4GW route complete. Leveler is done.")
-			$g_b_BotRunning = False
-			GUICtrlSetData($g_h_StartButton, "Start")
-			GUICtrlSetState($g_h_PauseButton, $GUI_DISABLE)
+			; Step 38 still has to visit the Great Temple Profession Changer.
+			If Not Leveler_RemainingSecondariesUnlocked() Then
+				Out("Going to the Great Temple of Balthazar to unlock secondary professions.")
+				$g_i_Step = $LEVELER_STEP_UNLOCK_PROFS
+				Leveler_UpdateStepCombo()
+			Else
+				$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = True
+				$g_ab_StepDone[$LEVELER_STEP_DONE] = True
+				Leveler_UpdateStepCombo()
+				Out("Route complete. Leveler is done.")
+				$g_b_BotRunning = False
+				GUICtrlSetData($g_h_StartButton, "Start")
+				GUICtrlSetState($g_h_PauseButton, $GUI_DISABLE)
+			EndIf
 		Else
 			If Not Leveler_ExecuteStep($g_i_Step) Then Sleep(500)
 		EndIf
@@ -296,18 +303,17 @@ Func StartBot()
 	$g_b_BotRunning = True
 	$g_b_BotCoreInitialized = True
 	$g_b_LevelerPaused = False
-	$g_b_LevelerFailed = False
 	$g_b_NeedProgressResume = True
 	$g_b_PunchClownSettled = False
 	$g_b_InfKitsClaimed = False
 	$g_i_InfKitTravelFails = 0
 	$g_b_InfKitsNoSpace = False
-	$g_b_LostTreasureToTenguOnce = False
 	$g_b_ExplorableResume = True
 	$g_b_CureStepLocked = False
 	Leveler_RefreshQuestFlags(True)
 
 	Out("Initialized for " & Leveler_NormCharName(Player_GetCharName()) & ".")
+	Out("Step 38 unlocks secondary professions at the Great Temple of Balthazar.")
 	If Not Leveler_IsOutpost() Then Out("Not in an outpost. The current step resumes here when its quest is in the log.")
 EndFunc
 
@@ -625,13 +631,6 @@ Func GuiButtonHandler()
 				Out("Inf Ident/Salvage Pick Up is off.")
 			EndIf
 
-		Case $g_h_UnlockProfsCheckbox
-			If GetChecked($g_h_UnlockProfsCheckbox) Then
-				Out("Unlock All Secondary Professions is on. Trainers at the Great Temple will be paid.")
-			Else
-				Out("Unlock All Secondary Professions is off. That step will be skipped.")
-			EndIf
-
 		Case $g_h_AutoSellCheckbox
 			If GetChecked($g_h_AutoSellCheckbox) Then
 				$g_i_WhiteSellMap = -1
@@ -645,40 +644,39 @@ Func GuiButtonHandler()
 	EndSwitch
 EndFunc
 
-; Append a line to the log pane, clearing it if it is about to overflow.
+; Append a timestamped line to the log pane.
 Func Out($a_s_Text)
-	Leveler_LogLine($a_s_Text, 0x000000)
+	Leveler_LogLine($a_s_Text)
 EndFunc
 
-; RichEdit only. _GUICtrlEdit_* on this control crashes AutoIt during init logging.
-Func Leveler_LogLine($a_s_Text, $a_i_Color = 0x000000)
-	If $g_h_EditText = 0 Then Return
-	If _GUICtrlRichEdit_GetTextLength($g_h_EditText) > 30000 Then _GUICtrlRichEdit_SetText($g_h_EditText, "")
-	_GUICtrlRichEdit_SetSel($g_h_EditText, -1, -1)
-	_GUICtrlRichEdit_SetCharColor($g_h_EditText, $a_i_Color)
-	_GUICtrlRichEdit_AppendText($g_h_EditText, $a_s_Text & @CRLF)
+; Zaishen Runner console line: [hour:min:sec] text. Oldest lines are trimmed on a long run.
+Func Leveler_LogLine($a_s_Text)
+	If $g_h_LogEdit = 0 Then Return
+	Local $l_s_Line = "[" & @HOUR & ":" & @MIN & ":" & @SEC & "] " & $a_s_Text
+	Local $l_h_Edit = GUICtrlGetHandle($g_h_LogEdit)
+	Local Const $l_i_Max = 400000
+	If _GUICtrlEdit_GetLimitText($l_h_Edit) < $l_i_Max * 2 Then _GUICtrlEdit_SetLimitText($l_h_Edit, $l_i_Max * 2)
+	If _GUICtrlEdit_GetTextLen($l_h_Edit) > $l_i_Max Then
+		Local $l_s_Text = _GUICtrlEdit_GetText($l_h_Edit)
+		Local $l_i_Cut = StringInStr($l_s_Text, @CRLF, 0, 1, StringLen($l_s_Text) - Int($l_i_Max / 2))
+		If $l_i_Cut > 0 Then _GUICtrlEdit_SetText($l_h_Edit, StringMid($l_s_Text, $l_i_Cut + 2))
+	EndIf
+	_GUICtrlEdit_AppendText($l_h_Edit, $l_s_Line & @CRLF)
 EndFunc
 
-; GwAu3 log hook. Writes API messages into the GUI log pane.
+; GwAu3 log hook. Info stays out of the pane. Debug appears only when the Debug box is on.
 Func Leveler_LogCallback($a_s_Message, $a_i_MsgType, $a_s_Author)
-	Local $l_i_Color = 0x008000
-	Local $l_s_Type = "INFO"
 	Switch $a_i_MsgType
 		Case $GC_I_LOG_MSGTYPE_DEBUG
 			If Not $g_b_DebugMode Then Return
-			$l_s_Type = "DEBUG"
-			$l_i_Color = 0xFFA500
+			Leveler_LogLine($a_s_Message)
 		Case $GC_I_LOG_MSGTYPE_WARNING
-			$l_s_Type = "WARNING"
-			$l_i_Color = 0x00C8FF
+			Leveler_LogLine("WARNING: " & $a_s_Message)
 		Case $GC_I_LOG_MSGTYPE_ERROR
-			$l_s_Type = "ERROR"
-			$l_i_Color = 0x0000CC
+			Leveler_LogLine("ERROR: " & $a_s_Message)
 		Case $GC_I_LOG_MSGTYPE_CRITICAL
-			$l_s_Type = "CRITICAL"
-			$l_i_Color = 0x0000FF
+			Leveler_LogLine("CRITICAL: " & $a_s_Message)
 	EndSwitch
-	Leveler_LogLine("[" & $l_s_Type & "] [" & $a_s_Author & "] " & $a_s_Message, $l_i_Color)
 EndFunc
 
 ; True when the checkbox is checked.

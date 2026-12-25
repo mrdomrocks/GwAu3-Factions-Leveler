@@ -1,7 +1,8 @@
 #include-once
 
 ; Ui_EnterChallenge for Cho / Zen (native Canthan), and the wait for the next outpost after a mission.
-; Caller adds henchmen, walks out the portal and back, then Leveler_EnterMission.
+; Cho adds henchmen, walks out the portal and back, then Leveler_EnterMission.
+; Zen adds henchmen, walks out, map travels back, waits 30 seconds, then enters.
 ; Enter Challenge in the same instance that just changed the party crashes the client with 007.
 
 #Region Mission
@@ -15,6 +16,13 @@ Func Leveler_InMissionInstance($a_i_MapID = 0)
 	; Cho and Zen sometimes keep the outpost map ID. The mission area is 257 / 258 when it does not.
 	If Map_GetMapID() = $MAP_CHO_OUTPOST Or Map_GetMapID() = $MAP_CHO_MISSION Then Return True
 	If Map_GetMapID() = $MAP_ZEN_OP Or Map_GetMapID() = $MAP_ZEN_MISSION Or Map_GetMapID() = $MAP_ZEN_EXP Then Return True
+	; Vizunah and Nahpui load as the mission map, or keep the outpost id while the instance is a fight.
+	If $a_i_MapID = 0 Or $a_i_MapID = $MAP_VIZUNAH Or $a_i_MapID = $MAP_VIZUNAH_MISSION Then
+		If Map_GetMapID() = $MAP_VIZUNAH Or Map_GetMapID() = $MAP_VIZUNAH_MISSION Then Return True
+	EndIf
+	If $a_i_MapID = 0 Or $a_i_MapID = $MAP_NAHPUI Or $a_i_MapID = $MAP_NAHPUI_MISSION Then
+		If Map_GetMapID() = $MAP_NAHPUI Or Map_GetMapID() = $MAP_NAHPUI_MISSION Then Return True
+	EndIf
 	Return False
 EndFunc
 
@@ -68,46 +76,38 @@ EndFunc
 ; game loads. Do not travel and do not require a specific map ID.
 Func Leveler_WaitMissionOutpost($a_i_Timeout = 60000)
 	Local $l_i_StartMap = Map_GetMapID()
-	If Leveler_IsOutpost() And Not Map_GetInstanceInfo("IsLoading") And Not Game_GetGameInfo("IsCinematic") Then
+	If Leveler_IsOutpost() And Not Map_GetInstanceInfo("IsLoading") And Not Leveler_InCinematic() Then
 		If Not Leveler_InMissionInstance() Then Return True
 	EndIf
 
 	Local $l_h_Timer = TimerInit()
 	Local $l_b_Skipped = False
-	While TimerDiff($l_h_Timer) < 20000
-		If $g_b_LevelerPaused Then Return False
-		If Game_GetGameInfo("IsCinematic") Or Leveler_InCinematic() Then ExitLoop
-		If Map_GetInstanceInfo("IsLoading") Then ExitLoop
-		If Leveler_IsOutpost() And Map_GetMapID() <> $l_i_StartMap Then
-			Out("[Step] Next outpost loaded: map " & Map_GetMapID())
-			Return True
-		EndIf
-		Sleep(200)
-	WEnd
-
-	If (Game_GetGameInfo("IsCinematic") Or Leveler_InCinematic()) And Not Map_GetInstanceInfo("IsLoading") Then
-		Other_PingSleep(1500)
-		Local $l_h_Skip = TimerInit()
-		While (Game_GetGameInfo("IsCinematic") Or Leveler_InCinematic()) And Not Map_GetInstanceInfo("IsLoading") And TimerDiff($l_h_Skip) < 8000
-			Cinematic_SkipCinematic()
-			$l_b_Skipped = True
-			Sleep(250)
-		WEnd
-		If $l_b_Skipped Then Out("[Step] Skipped mission cinematic")
-	EndIf
-
+	; End cinematics can stay on screen after the cinematic flag clears.
+	; Start sending skip as soon as the mission fight is over, while still in that instance.
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
-		If (Game_GetGameInfo("IsCinematic") Or Leveler_InCinematic()) And Not Map_GetInstanceInfo("IsLoading") Then
-			Cinematic_SkipCinematic()
-			Sleep(250)
-			ContinueLoop
-		EndIf
 		If Map_GetInstanceInfo("IsLoading") Then
 			Sleep(250)
 			ContinueLoop
 		EndIf
+		If Map_GetMapID() = $l_i_StartMap And Not Leveler_IsOutpost() Then
+			If Leveler_PlayingCinematic() Or Leveler_InCinematic() Then
+				Leveler_SkipCinematic()
+			Else
+				Cinematic_SkipCinematic()
+			EndIf
+			$l_b_Skipped = True
+			Sleep(250)
+			ContinueLoop
+		EndIf
+		If Leveler_InCinematic() Or Leveler_PlayingCinematic() Then
+			Leveler_SkipCinematic()
+			$l_b_Skipped = True
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		If Leveler_IsOutpost() And Leveler_ClientIsReady() Then
+			If $l_b_Skipped Then Out("[Step] Skipped mission cinematic")
 			Out("[Step] Next outpost loaded: map " & Map_GetMapID())
 			Return True
 		EndIf
@@ -307,6 +307,55 @@ Func Leveler_SettlePartyForMission($a_i_Outpost)
 		Return False
 	EndIf
 	Return Leveler_ReturnToMissionOutpost($a_i_Outpost)
+EndFunc
+
+; Hold still after a Zen zone. Pause or a dropped client ends the wait.
+Func Leveler_WaitMissionSettle($a_i_Ms = 30000)
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Ms
+		If $g_b_LevelerPaused Then Return False
+		If Leveler_ClientDisconnected() Then
+			$g_b_ConnectionLost = True
+			If Not Leveler_WaitUntilMapReady() Then Return False
+		EndIf
+		Sleep(250)
+	WEnd
+	Return Leveler_WaitUntilMapReady()
+EndFunc
+
+; Zen: walk out to Haiju, map travel back, wait. Do not walk the portal back in.
+Func Leveler_SettleZenPartyForMission()
+	If Leveler_InMissionInstance($MAP_ZEN_OP) Then Return True
+	If Map_GetMapID() <> $MAP_ZEN_OP Or Not Leveler_IsOutpost() Then
+		If Leveler_MissionPortalMap($MAP_ZEN_OP, Map_GetMapID()) Then
+			If Not Leveler_ReturnToMissionOutpost($MAP_ZEN_OP) Then Return False
+		Else
+			If Not Leveler_Travel($MAP_ZEN_OP) Then Return False
+		EndIf
+	EndIf
+	If Map_GetMapID() <> $MAP_ZEN_OP Or Not Leveler_IsOutpost() Then
+		Out("[Step] Not in Zen Daijun outpost before walking out (map " & Map_GetMapID() & ")")
+		Return False
+	EndIf
+
+	Out("[Step] Party stays as it is. Walking out of Zen Daijun")
+	If Not Leveler_LeaveViaPortal($MAP_ZEN_OP) Then Return False
+	If Leveler_InMissionInstance($MAP_ZEN_OP) Then Return True
+	If Not Leveler_InFightInstance() Then
+		Out("[Step] Portal did not reach an explorable (map " & Map_GetMapID() & ", type " & Map_GetInstanceInfo("Type") & ")")
+		Return False
+	EndIf
+	If Not Leveler_WaitUntilMapReady() Then Return False
+
+	Out("[Step] Map travel back into Zen Daijun")
+	If Not Leveler_Travel($MAP_ZEN_OP) Then Return False
+	If Map_GetMapID() <> $MAP_ZEN_OP Or Not Leveler_IsOutpost() Then
+		Out("[Step] Map travel did not reach Zen Daijun outpost (map " & Map_GetMapID() & ", type " & Map_GetInstanceInfo("Type") & ")")
+		Return False
+	EndIf
+	Out("[Step] Waiting 30 seconds in Zen Daijun before the mission")
+	If Not Leveler_WaitMissionSettle(30000) Then Return False
+	Return Map_GetMapID() = $MAP_ZEN_OP And Leveler_IsOutpost()
 EndFunc
 
 #EndRegion Mission

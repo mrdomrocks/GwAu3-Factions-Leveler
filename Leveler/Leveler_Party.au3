@@ -31,68 +31,10 @@ Func Leveler_IsMesmer()
 	Return Leveler_PrimaryProfession() = $GC_I_PROFESSION_MESMER
 EndFunc
 
-; Py4GW runs Longeye and the Vaettir NPC only for Assassin or Mesmer.
-Func Leveler_NeedsVaettirPath()
-	Local $l_i_Prof = Leveler_PrimaryProfession()
-	Return $l_i_Prof = $GC_I_PROFESSION_ASSASSIN Or $l_i_Prof = $GC_I_PROFESSION_MESMER
-EndFunc
-
-; Bitmask of professions this character can select (PartyProfession.unlocked_professions).
-Func Leveler_UnlockedProfessionFlags()
-	Local $l_i_MyID = Agent_GetMyID()
-	Local $l_i_Primary = Agent_GetAgentInfo(-2, "Primary")
-	Local $l_i_Secondary = Agent_GetAgentInfo(-2, "Secondary")
-	Local $l_p_Ptr = World_GetWorldInfo("PartyProfessionArray")
-	Local $l_i_Size = World_GetWorldInfo("PartyProfessionArraySize")
-	If $l_p_Ptr = 0 Then Return 0
-	If $l_i_Size <= 0 Then $l_i_Size = 1
-	Local $l_i_Fallback = 0
-	Local $i
-	For $i = 0 To $l_i_Size - 1
-		Local $l_p_Entry = $l_p_Ptr + ($i * 0x14)
-		Local $l_i_Agent = Memory_Read($l_p_Entry, "dword")
-		Local $l_i_Flags = Memory_Read($l_p_Entry + 0xC, "dword")
-		If $l_i_Agent = $l_i_MyID Then Return $l_i_Flags
-		If Memory_Read($l_p_Entry + 0x4, "dword") = $l_i_Primary And Memory_Read($l_p_Entry + 0x8, "dword") = $l_i_Secondary And $l_i_Flags <> 0 Then $l_i_Fallback = $l_i_Flags
-	Next
-	Return $l_i_Fallback
-EndFunc
-
-; Accept both 1<<profession and 1<<(profession-1) bit layouts.
-Func Leveler_ProfessionBitOn($a_i_Flags, $a_i_Prof)
-	If $a_i_Prof < $GC_I_PROFESSION_WARRIOR Or $a_i_Prof > $GC_I_PROFESSION_DERVISH Then Return False
-	If BitAND($a_i_Flags, BitShift(1, -$a_i_Prof)) <> 0 Then Return True
-	If BitAND($a_i_Flags, BitShift(1, -($a_i_Prof - 1))) <> 0 Then Return True
-	Return False
-EndFunc
-
-; How many of the ten professions are set in the unlock bitfield.
-Func Leveler_ProfessionUnlockCount($a_i_Flags)
-	Local $l_i_Count = 0
-	Local $i
-	For $i = $GC_I_PROFESSION_WARRIOR To $GC_I_PROFESSION_DERVISH
-		If Leveler_ProfessionBitOn($a_i_Flags, $i) Then $l_i_Count += 1
-	Next
-	Return $l_i_Count
-EndFunc
-
-; True only when the GUI tick box for buying every remaining secondary is checked.
-Func Leveler_WantsAllSecondaries()
-	If $g_h_UnlockProfsCheckbox = 0 Then Return False
-	Return GetChecked($g_h_UnlockProfsCheckbox)
-EndFunc
-
-; GToB trainers unlock every secondary, including Paragon and Dervish.
+; The temple trip is done only after the Profession Changer dialogs have been sent.
+; Unlock flags are not used to skip the trip. A shifted bitfield can look complete.
 Func Leveler_RemainingSecondariesUnlocked()
-	If $g_b_SecondaryProfsTalked Then Return True
-	Local $l_i_Flags = Leveler_UnlockedProfessionFlags()
-	If $l_i_Flags = 0 Then Return False
-	Local $i
-	For $i = $GC_I_PROFESSION_WARRIOR To $GC_I_PROFESSION_DERVISH
-		If Not Leveler_ProfessionBitOn($l_i_Flags, $i) Then Return False
-	Next
-	$g_b_SecondaryProfsTalked = True
-	Return True
+	Return $g_b_SecondaryProfsTalked
 EndFunc
 
 #EndRegion Profession
@@ -133,7 +75,7 @@ Func Leveler_HasMoxUnlocked()
 		EndIf
 	EndIf
 	Local $l_i_Map = Map_GetMapID()
-	If Map_IsMapUnlocked($MAP_EOTN) Or $l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_BOREAL Or $l_i_Map = $MAP_ICE_CLIFF Then
+	If Leveler_EotnUnlocked() Or Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_BOREAL Or $l_i_Map = $MAP_ICE_CLIFF Then
 		$g_b_MoxUnlocked = True
 		Return True
 	EndIf
@@ -226,15 +168,13 @@ Func Leveler_ConfirmOliasInHeroList()
 	Return False
 EndFunc
 
-; Add Gwen, Vekk, Ogden, and Mox and load their bars.
-Func Leveler_AddHeroTeam($a_b_Olias = False)
+; Gwen, Vekk, Ogden, and Mox or Olias.
+Func Leveler_FillHeroTeam($a_b_Olias, ByRef $a_ai_Heroes, ByRef $a_as_Bars)
 	Local $l_i_Fourth = $GC_I_HERO_ID_MOX
 	Local $l_s_FourthBar = "OgCikys8wchuD4xb5VAAAAAA"
-	Local $l_s_FourthName = "MOX"
 	If $a_b_Olias Then
 		$l_i_Fourth = $GC_I_HERO_ID_OLIAS
-		$l_s_FourthBar = "OAhjQoGYIP3hhWVVaO5EeDTqNA"
-		$l_s_FourthName = "Olias"
+		$l_s_FourthBar = "OABBYJ8YmVhmZCAAAA"
 	EndIf
 	Local $l_ai_Heroes[4] = [$GC_I_HERO_ID_GWEN, $GC_I_HERO_ID_VEKK, $GC_I_HERO_ID_OGDEN_STONEHEALER, $l_i_Fourth]
 	Local $l_as_Bars[4] = [ _
@@ -243,30 +183,301 @@ Func Leveler_AddHeroTeam($a_b_Olias = False)
 			"OwUUMsG/E4GgMnZskzkIZQAA", _
 			$l_s_FourthBar _
 			]
+	$a_ai_Heroes = $l_ai_Heroes
+	$a_as_Bars = $l_as_Bars
+EndFunc
+
+; Party slot of this hero, or 0 when the hero is not in the party.
+Func Leveler_PartyHeroIndex($a_i_HeroID)
+	If $a_i_HeroID <= 0 Then Return 0
+	Local $l_i_Count = Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
+	If Leveler_HeroCount() > $l_i_Count Then $l_i_Count = Leveler_HeroCount()
 	Local $i
-	For $i = 0 To 3
-		Party_AddHero($l_ai_Heroes[$i])
-		Sleep(250)
+	For $i = 1 To $l_i_Count
+		If Party_GetMyPartyHeroInfo($i, "HeroID") = $a_i_HeroID Then Return $i
 	Next
-	Sleep(800)
-	For $i = 0 To 3
-		Attribute_LoadSkillTemplate($l_as_Bars[$i], $i + 1)
-		Sleep(400)
-		Party_SetHeroAggression($i + 1, 1)
+	Return 0
+EndFunc
+
+; True when this hero id belongs on the requested team.
+Func Leveler_HeroIsWanted($a_i_HeroID, $a_b_Olias)
+	If $a_i_HeroID = $GC_I_HERO_ID_GWEN Then Return True
+	If $a_i_HeroID = $GC_I_HERO_ID_VEKK Then Return True
+	If $a_i_HeroID = $GC_I_HERO_ID_OGDEN_STONEHEALER Then Return True
+	If $a_b_Olias Then Return $a_i_HeroID = $GC_I_HERO_ID_OLIAS
+	Return $a_i_HeroID = $GC_I_HERO_ID_MOX
+EndFunc
+
+; True when any skill slot on this hero bar is filled.
+Func Leveler_HeroBarEquipped($a_i_HeroNumber)
+	If $a_i_HeroNumber < 1 Then Return False
+	Local $i
+	For $i = 1 To 8
+		If Skill_GetSkillbarInfo($i, "SkillID", $a_i_HeroNumber) <> 0 Then Return True
 	Next
-	Out("[Party] Added Gwen, Vekk, Ogden, " & $l_s_FourthName)
+	Return False
+EndFunc
+
+; True when the player bar can stay as it is.
+Func Leveler_PlayerBuildReady()
+	If Not Leveler_IsOutpost() Then Return True
+	If Leveler_LiveSkillBarEmpty() Then Return False
+	If Leveler_InterruptSkillsUnlocked() And Not Leveler_TrainerSkillsOnBar() Then Return False
 	Return True
 EndFunc
 
-; Leave the group, equip the player bar, add the hero team, then optional henchmen.
+; True when every wanted hero is in the party and no other hero is.
+Func Leveler_HeroTeamInParty($a_b_Olias)
+	Local $l_ai_Heroes[4]
+	Local $l_as_Bars[4]
+	Leveler_FillHeroTeam($a_b_Olias, $l_ai_Heroes, $l_as_Bars)
+	Local $i
+	For $i = 0 To 3
+		If Leveler_PartyHeroIndex($l_ai_Heroes[$i]) = 0 Then Return False
+	Next
+	Local $l_i_Count = Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
+	If Leveler_HeroCount() > $l_i_Count Then $l_i_Count = Leveler_HeroCount()
+	For $i = 1 To $l_i_Count
+		Local $l_i_HeroID = Party_GetMyPartyHeroInfo($i, "HeroID")
+		If $l_i_HeroID = 0 Then ContinueLoop
+		If Not Leveler_HeroIsWanted($l_i_HeroID, $a_b_Olias) Then Return False
+	Next
+	Return True
+EndFunc
+
+; True when every wanted hero already has a build on the bar.
+Func Leveler_HeroTeamBuildsEquipped($a_b_Olias)
+	Local $l_ai_Heroes[4]
+	Local $l_as_Bars[4]
+	Leveler_FillHeroTeam($a_b_Olias, $l_ai_Heroes, $l_as_Bars)
+	Local $i
+	For $i = 0 To 3
+		Local $l_i_Index = Leveler_PartyHeroIndex($l_ai_Heroes[$i])
+		If $l_i_Index = 0 Then Return False
+		If Not Leveler_HeroBarEquipped($l_i_Index) Then Return False
+	Next
+	Return True
+EndFunc
+
+; Open party slots on this map.
+Func Leveler_PartyRoom()
+	Local $l_i_Max = Map_GetCurrentAreaInfo("MaxPartySize")
+	If $l_i_Max < 1 Then $l_i_Max = 8
+	Local $l_i_Room = $l_i_Max - 1 - Leveler_HeroCount() - Leveler_HenchmanCount()
+	If $l_i_Room < 0 Then Return 0
+	Return $l_i_Room
+EndFunc
+
+; Name used in the party check log.
+Func Leveler_HeroLogName($a_i_HeroID)
+	If $a_i_HeroID = $GC_I_HERO_ID_GWEN Then Return "Gwen"
+	If $a_i_HeroID = $GC_I_HERO_ID_VEKK Then Return "Vekk"
+	If $a_i_HeroID = $GC_I_HERO_ID_OGDEN_STONEHEALER Then Return "Ogden"
+	If $a_i_HeroID = $GC_I_HERO_ID_OLIAS Then Return "Olias"
+	If $a_i_HeroID = $GC_I_HERO_ID_MOX Then Return "Mox"
+	Return "Hero " & $a_i_HeroID
+EndFunc
+
+; Combat status name. 0 = Fight, 1 = Guard, 2 = Avoid.
+Func Leveler_HeroCombatName($a_i_Behavior)
+	If $a_i_Behavior = 1 Then Return "Guard"
+	If $a_i_Behavior = 2 Then Return "Avoid"
+	Return "Fight"
+EndFunc
+
+; Log whether each wanted hero is present, has a build, and what combat status is set.
+; This does not change the party, the bars, or combat status.
+Func Leveler_LogHeroTeamCheck($a_b_Olias, $a_i_WantHench)
+	Local $l_ai_Heroes[4]
+	Local $l_as_Bars[4]
+	Leveler_FillHeroTeam($a_b_Olias, $l_ai_Heroes, $l_as_Bars)
+	Local $i
+	For $i = 0 To 3
+		Local $l_s_Name = Leveler_HeroLogName($l_ai_Heroes[$i])
+		Local $l_i_Index = Leveler_PartyHeroIndex($l_ai_Heroes[$i])
+		If $l_i_Index = 0 Then
+			Out("[Party] Check: " & $l_s_Name & " is not in the party")
+			ContinueLoop
+		EndIf
+		Local $l_s_Build = "build missing"
+		If Leveler_HeroBarEquipped($l_i_Index) Then $l_s_Build = "build equipped"
+		Local $l_i_Behavior = Party_GetHeroFlagInfo($l_i_Index, "Behavior")
+		Out("[Party] Check: " & $l_s_Name & " in party, " & $l_s_Build & ", combat " & Leveler_HeroCombatName($l_i_Behavior))
+	Next
+	If $a_i_WantHench > 0 Then Out("[Party] Check: henchmen " & Leveler_HenchmanCount() & "/" & $a_i_WantHench)
+EndFunc
+
+; Kick a hero who is not on the requested team. Wanted heroes stay.
+Func Leveler_KickUnwantedHeroes($a_b_Olias)
+	Local $l_i_Count = Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
+	If Leveler_HeroCount() > $l_i_Count Then $l_i_Count = Leveler_HeroCount()
+	Local $i
+	For $i = $l_i_Count To 1 Step -1
+		Local $l_i_HeroID = Party_GetMyPartyHeroInfo($i, "HeroID")
+		If $l_i_HeroID = 0 Then ContinueLoop
+		If Leveler_HeroIsWanted($l_i_HeroID, $a_b_Olias) Then ContinueLoop
+		Out("[Party] Removing " & Leveler_HeroLogName($l_i_HeroID) & " from the party")
+		Party_KickHero($l_i_HeroID)
+		Sleep(300)
+	Next
+EndFunc
+
+; Add only the wanted heroes who are not already in the party.
+Func Leveler_AddMissingHeroes($a_b_Olias)
+	Local $l_ai_Heroes[4]
+	Local $l_as_Bars[4]
+	Leveler_FillHeroTeam($a_b_Olias, $l_ai_Heroes, $l_as_Bars)
+	Local $i
+	For $i = 0 To 3
+		If Leveler_PartyHeroIndex($l_ai_Heroes[$i]) <> 0 Then ContinueLoop
+		Party_AddHero($l_ai_Heroes[$i])
+		Sleep(300)
+	Next
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < 4000
+		If Leveler_HeroTeamInParty($a_b_Olias) Then Return True
+		Sleep(200)
+	WEnd
+	Return Leveler_HeroTeamInParty($a_b_Olias)
+EndFunc
+
+; Load the leveler bar only for a wanted hero whose bar is empty.
+Func Leveler_LoadMissingHeroBuilds($a_b_Olias)
+	Local $l_ai_Heroes[4]
+	Local $l_as_Bars[4]
+	Leveler_FillHeroTeam($a_b_Olias, $l_ai_Heroes, $l_as_Bars)
+	Local $i
+	For $i = 0 To 3
+		Local $l_i_Index = Leveler_PartyHeroIndex($l_ai_Heroes[$i])
+		If $l_i_Index = 0 Then ContinueLoop
+		If Leveler_HeroBarEquipped($l_i_Index) Then ContinueLoop
+		Out("[Party] Loading " & Leveler_HeroLogName($l_ai_Heroes[$i]) & " build")
+		Attribute_LoadSkillTemplate($l_as_Bars[$i], $l_i_Index)
+		Sleep(400)
+	Next
+EndFunc
+
+; Ogden guards. Gwen, Vekk, and the fourth hero fight. 0 = Fight, 1 = Guard.
+Func Leveler_ApplyHeroTeamBehavior()
+	Local $l_i_Count = Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
+	If $l_i_Count < 1 Then Return
+	Local $i
+	For $i = 1 To $l_i_Count
+		If Party_GetMyPartyHeroInfo($i, "AgentID") = 0 Then ContinueLoop
+		If Party_GetMyPartyHeroInfo($i, "HeroID") = $GC_I_HERO_ID_OGDEN_STONEHEALER Then
+			Party_SetHeroAggression($i, 1)
+		Else
+			Party_SetHeroAggression($i, 0)
+		EndIf
+		Sleep(150)
+	Next
+EndFunc
+
+; True when Ogden is on Guard and the other wanted heroes are on Fight.
+Func Leveler_HeroTeamCombatMatches($a_b_Olias)
+	Local $l_ai_Heroes[4]
+	Local $l_as_Bars[4]
+	Leveler_FillHeroTeam($a_b_Olias, $l_ai_Heroes, $l_as_Bars)
+	Local $i
+	For $i = 0 To 3
+		Local $l_i_Index = Leveler_PartyHeroIndex($l_ai_Heroes[$i])
+		If $l_i_Index = 0 Then Return False
+		Local $l_i_Want = 0
+		If $l_ai_Heroes[$i] = $GC_I_HERO_ID_OGDEN_STONEHEALER Then $l_i_Want = 1
+		If Party_GetHeroFlagInfo($l_i_Index, "Behavior") <> $l_i_Want Then Return False
+	Next
+	Return True
+EndFunc
+
+; Invite henchmen only when the party is short of the requested count.
+Func Leveler_AddMissingHenchmen(ByRef $a_ai_Hench)
+	Local $l_i_Want = UBound($a_ai_Hench)
+	If Leveler_HenchmanCount() >= $l_i_Want Then Return True
+	Leveler_AddHenchmanList($a_ai_Hench)
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < 5000
+		If Leveler_HenchmanCount() >= $l_i_Want Then ExitLoop
+		Sleep(250)
+	WEnd
+	Return Leveler_HenchmanCount() >= $l_i_Want
+EndFunc
+
+; Keep heroes and henchmen who are already in the party with builds equipped.
+; In that case only check the party, builds, and combat status.
+; Add anyone missing, then check builds and combat status.
 Func Leveler_PrepareHeroTeam($a_ai_Hench = 0, $a_b_Olias = False)
-	$g_b_CombatMode = True
-	$g_b_UAIReady = False
-	Leveler_EquipSkillBar()
-	Party_LeaveGroup(True)
-	Sleep(400)
-	Leveler_AddHeroTeam($a_b_Olias)
-	If IsArray($a_ai_Hench) Then Leveler_AddHenchmanList($a_ai_Hench)
+	Local $l_i_WantHench = 0
+	If IsArray($a_ai_Hench) Then $l_i_WantHench = UBound($a_ai_Hench)
+
+	Local $l_b_Heroes = Leveler_HeroTeamInParty($a_b_Olias)
+	Local $l_b_Builds = $l_b_Heroes And Leveler_HeroTeamBuildsEquipped($a_b_Olias)
+	Local $l_b_Hench = True
+	If $l_i_WantHench > 0 Then $l_b_Hench = Leveler_HenchmanCount() >= $l_i_WantHench
+	Local $l_b_Player = Leveler_PlayerBuildReady()
+
+	If $l_b_Heroes And $l_b_Builds And $l_b_Hench And $l_b_Player Then
+		Leveler_LogHeroTeamCheck($a_b_Olias, $l_i_WantHench)
+		Out("[Party] Heroes and henchmen are already in the party with builds equipped")
+		Return True
+	EndIf
+
+	If Not $l_b_Player Then
+		$g_b_UAIReady = False
+		Leveler_EquipSkillBar()
+	EndIf
+
+	Leveler_KickUnwantedHeroes($a_b_Olias)
+
+	Local $l_i_MissingHeroes = 0
+	Local $l_ai_Heroes[4]
+	Local $l_as_Bars[4]
+	Leveler_FillHeroTeam($a_b_Olias, $l_ai_Heroes, $l_as_Bars)
+	Local $i
+	For $i = 0 To 3
+		If Leveler_PartyHeroIndex($l_ai_Heroes[$i]) = 0 Then $l_i_MissingHeroes += 1
+	Next
+
+	Local $l_b_HeroAdded = False
+	If $l_i_MissingHeroes > 0 And Leveler_PartyRoom() < $l_i_MissingHeroes Then
+		Out("[Party] Party has no room for the missing heroes. Leaving and adding them.")
+		Party_LeaveGroup(True)
+		Sleep(400)
+		$l_b_HeroAdded = True
+	EndIf
+
+	If Not Leveler_HeroTeamInParty($a_b_Olias) Then
+		Leveler_AddMissingHeroes($a_b_Olias)
+		$l_b_HeroAdded = True
+	EndIf
+
+	If Not Leveler_HeroTeamInParty($a_b_Olias) Then
+		Out("[Party] Wanted heroes are still missing. Leaving and adding the hero team.")
+		Party_LeaveGroup(True)
+		Sleep(400)
+		Leveler_AddMissingHeroes($a_b_Olias)
+		$l_b_HeroAdded = True
+	EndIf
+
+	Leveler_LoadMissingHeroBuilds($a_b_Olias)
+
+	If $l_i_WantHench > 0 And Leveler_HenchmanCount() < $l_i_WantHench Then
+		Local $l_i_Need = $l_i_WantHench - Leveler_HenchmanCount()
+		If Leveler_PartyRoom() < $l_i_Need Then
+			Out("[Party] Party has no room for the missing henchmen. Leaving and adding the party.")
+			Party_LeaveGroup(True)
+			Sleep(400)
+			Leveler_AddMissingHeroes($a_b_Olias)
+			Leveler_LoadMissingHeroBuilds($a_b_Olias)
+			$l_b_HeroAdded = True
+		EndIf
+		Leveler_AddMissingHenchmen($a_ai_Hench)
+	EndIf
+
+	Leveler_LoadMissingHeroBuilds($a_b_Olias)
+	Leveler_LogHeroTeamCheck($a_b_Olias, $l_i_WantHench)
+
+	; Heroes who were already in the party keep their combat status. After a hero add, set it if the check finds it off.
+	If $l_b_HeroAdded And Not Leveler_HeroTeamCombatMatches($a_b_Olias) Then Leveler_ApplyHeroTeamBehavior()
 	Return True
 EndFunc
 
@@ -276,7 +487,6 @@ EndFunc
 
 ; Cache the UtilityAI skill bar for this fight instance.
 Func Leveler_PrepareCombatAI()
-	$g_b_CombatMode = True
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map <> $g_i_LastUAIMap Then $g_b_UAIReady = False
 	If Not Leveler_ShouldFightHere() Then
@@ -310,7 +520,6 @@ EndFunc
 
 ; After a map load the old instance cache is invalid. Wait until this map can fight, then recache.
 Func Leveler_CacheUtilityAIForMap($a_i_MapID)
-	$g_b_CombatMode = True
 	$g_b_UAIReady = False
 	$g_i_LastUAIMap = 0
 	Local $l_h_Timer = TimerInit()
@@ -379,7 +588,7 @@ Func Leveler_SkillBarBlankFromDown()
 	Return False
 EndFunc
 
-; True when every live skill id is in the static cache and has BestTarget and CanUse names.
+; True when every live skill id is in the static cache and has a BestTarget name.
 Func Leveler_SkillCacheMatchesBar()
 	If Not Leveler_RebindSkillbarPtr() Then Return False
 	If Leveler_LiveSkillBarEmpty() Then
@@ -394,7 +603,10 @@ Func Leveler_SkillCacheMatchesBar()
 		Local $l_i_Live = Skill_GetSkillbarInfo($i, "SkillID")
 		If $l_i_Live = 0 Then ContinueLoop
 		If UAI_GetStaticSkillInfo($i, $GC_UAI_STATIC_SKILL_SkillID) <> $l_i_Live Then Return False
-		If $g_as_BestTargetCache[$i] = "" Or $g_as_CanUseCache[$i] = "" Then Return False
+		If $g_as_BestTargetCache[$i] = "" Or $g_as_CanUseCache[$i] = "" Then
+			; An unmapped skill has no handler. The two signets are bound by the leveler.
+			If $l_i_Live = $SKILL_SIGNET_OF_DISRUPTION Or $l_i_Live = $SKILL_LEECH_SIGNET Then Return False
+		EndIf
 	Next
 	Return True
 EndFunc
@@ -467,7 +679,6 @@ EndFunc
 
 ; Turn combat mode off so pathing does not fight.
 Func Leveler_SetPacifist()
-	$g_b_CombatMode = False
 	Return True
 EndFunc
 
