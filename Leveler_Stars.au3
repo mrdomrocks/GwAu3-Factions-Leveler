@@ -73,7 +73,8 @@ Func Leveler_StarsHenchThree()
 	Return $l_ai_Three
 EndFunc
 
-; Heroes and three henchmen in an outpost. In an explorable, keep the party and cache the bar.
+; In an outpost, check the hero team and three henchmen. Add only who is missing.
+; In an explorable, keep the party and cache the bar.
 Func Leveler_StarsPrepareParty()
 	If Leveler_IsOutpost() Then
 		Local $l_ai_Hench = Leveler_StarsHenchThree()

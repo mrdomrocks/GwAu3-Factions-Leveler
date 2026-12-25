@@ -3665,8 +3665,6 @@ Func Leveler_TalkToLionguardFigo()
 		Sleep(300)
 		If Not Leveler_Travel($MAP_LIONS_ARCH) Then Return False
 	EndIf
-	Party_LeaveGroup(True)
-	Sleep(300)
 	Local $l_ai_Hench[1] = [1]
 	Leveler_PrepareHeroTeam($l_ai_Hench)
 	If Leveler_IsLionsArchMap() And Agent_GetDistanceToXY($l_f_FigoX, $l_f_FigoY) < 600 Then
