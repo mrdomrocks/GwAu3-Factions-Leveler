@@ -3853,6 +3853,7 @@ Func Leveler_Step_UnlockSecondaryProfs()
 	Out("=== " & $g_s_CurrentHeader & " ===")
 	If $g_b_SecondaryProfsTalked Then
 		Out("[Step] Profession Changer dialogs were already sent.")
+		Leveler_MarkProfessionUnlockDone()
 		Return True
 	EndIf
 	Out("[Step] Traveling to the Great Temple of Balthazar for the Profession Changer.")
@@ -3862,6 +3863,7 @@ Func Leveler_Step_UnlockSecondaryProfs()
 	If Not Leveler_SendProfessionChangerDialogs() Then Return False
 	$g_b_SecondaryProfsTalked = True
 	Out("[Step] Profession Changer dialogs sent at the Great Temple of Balthazar.")
+	Leveler_MarkProfessionUnlockDone()
 	Return True
 EndFunc
 

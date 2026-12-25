@@ -162,6 +162,9 @@ While 1
 				$g_i_Step = $LEVELER_STEP_UNLOCK_PROFS
 				Leveler_UpdateStepCombo()
 			Else
+				$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = True
+				$g_ab_StepDone[$LEVELER_STEP_DONE] = True
+				Leveler_UpdateStepCombo()
 				Out("Route complete. Leveler is done.")
 				$g_b_BotRunning = False
 				GUICtrlSetData($g_h_StartButton, "Start")
