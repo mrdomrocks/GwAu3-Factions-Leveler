@@ -748,13 +748,8 @@ Func Leveler_StatusCheck()
 		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_OLIAS] = False
 		Out("All for One and One for Justice needs Kamadan. Staying on Unlock Olias.")
 	EndIf
-	; Remaining secondaries are optional. Without the tick box, skip them.
-	; With the tick box, the Great Temple trip still runs even if unlock flags look complete.
-	If Leveler_WantsAllSecondaries() Then
-		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = $g_b_SecondaryProfsTalked
-	Else
-		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = True
-	EndIf
+	; Step 38 always unlocks secondary professions at the Great Temple.
+	$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = $g_b_SecondaryProfsTalked
 	$g_ab_StepDone[$LEVELER_STEP_DONE] = $g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] And $g_ab_StepDone[$LEVELER_STEP_UNLOCK_OLIAS]
 
 	; No fill-forward. Account skills, storage pointers, and courtyard unlocks
@@ -1134,10 +1129,9 @@ Func Leveler_ResumeFromProgress()
 			EndIf
 		EndIf
 	EndIf
-	; A finished or skipped trainer visit can resume as complete. Reopen it when
-	; the optional box is on and the professions are still locked.
-	If $l_i_Next >= $LEVELER_STEP_DONE And Leveler_WantsAllSecondaries() And Not Leveler_RemainingSecondariesUnlocked() Then
-		Out("Unlock All Secondary Professions is on. Going to the Great Temple of Balthazar.")
+	; A skipped trainer visit can resume as complete. Reopen it until the changer dialogs are sent.
+	If $l_i_Next >= $LEVELER_STEP_DONE And Not Leveler_RemainingSecondariesUnlocked() Then
+		Out("Going to the Great Temple of Balthazar to unlock secondary professions.")
 		$l_i_Next = $LEVELER_STEP_UNLOCK_PROFS
 		$l_i_Last = $LEVELER_STEP_UNLOCK_OLIAS
 		If $l_s_Name <> "" Then

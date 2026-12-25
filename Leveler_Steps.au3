@@ -164,7 +164,7 @@ Func Leveler_ExecuteStep($a_i_Step)
 			Out("[Step] Olias is not on the hero list. Staying on Unlock Olias.")
 			Return False
 		EndIf
-		If $a_i_Step = $LEVELER_STEP_UNLOCK_PROFS And Leveler_WantsAllSecondaries() And Not Leveler_RemainingSecondariesUnlocked() Then
+		If $a_i_Step = $LEVELER_STEP_UNLOCK_PROFS And Not Leveler_RemainingSecondariesUnlocked() Then
 			Out("[Step] Not every profession (including Paragon and Dervish) is selectable yet. Staying on this step.")
 			Return False
 		EndIf
@@ -3851,10 +3851,6 @@ EndFunc
 Func Leveler_Step_UnlockSecondaryProfs()
 	$g_s_CurrentHeader = "Unlock Remaining Secondary Professions"
 	Out("=== " & $g_s_CurrentHeader & " ===")
-	If Not Leveler_WantsAllSecondaries() Then
-		Out("[Step] Unlock All Secondary Professions is off. Not spending gold at the Profession Changer.")
-		Return True
-	EndIf
 	If $g_b_SecondaryProfsTalked Then
 		Out("[Step] Profession Changer dialogs were already sent.")
 		Return True

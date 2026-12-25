@@ -597,8 +597,6 @@ Global $g_b_CureStepLocked = False
 Global $g_b_ReachedGunnar = False
 ; GUI option. One trip to The Purveyor once the Great Temple of Balthazar is unlocked.
 Global $g_h_InfKitCheckbox = 0
-; GUI option. Off unless ticked: trainer unlocks cost gold the character may not have.
-Global $g_h_UnlockProfsCheckbox = 0
 ; GUI option. Sell merchant-sellable drops. Materials and equipped armor or weapons stay.
 Global $g_h_AutoSellCheckbox = 0
 ; Outpost map where drops were already offered to the merchant this visit.

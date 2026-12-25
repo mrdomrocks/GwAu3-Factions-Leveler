@@ -70,12 +70,6 @@ Func Leveler_ProfessionUnlockCount($a_i_Flags)
 	Return $l_i_Count
 EndFunc
 
-; True only when the GUI tick box for buying every remaining secondary is checked.
-Func Leveler_WantsAllSecondaries()
-	If $g_h_UnlockProfsCheckbox = 0 Then Return False
-	Return GetChecked($g_h_UnlockProfsCheckbox)
-EndFunc
-
 ; The temple trip is done only after the Profession Changer dialogs have been sent.
 ; Unlock flags are not used to skip the trip. A shifted bitfield can look complete.
 Func Leveler_RemainingSecondariesUnlocked()
