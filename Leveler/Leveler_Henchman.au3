@@ -162,7 +162,6 @@ EndFunc
 ; Skipping Leave when HenchmanCount looks full left new characters without henchmen
 ; when the count API was stale, which breaks Forming A Party.
 Func Leveler_PrepareForBattle()
-	$g_b_CombatMode = True
 	$g_b_UAIReady = False
 	Leveler_EquipSkillBar()
 	Ui_SetDifficulty(False)
@@ -179,7 +178,6 @@ EndFunc
 
 ; Add missing mission henchmen without leaving the party (Enter Challenge path).
 Func Leveler_PrepareMissionParty()
-	$g_b_CombatMode = True
 	Local $l_ai_Want = Leveler_HenchmenForMap()
 	Local $l_i_Want = UBound($l_ai_Want)
 	If Leveler_HenchmanCount() < $l_i_Want Then

@@ -586,7 +586,7 @@ Func Leveler_PathToMichiko()
 			[2375.00, 597.00], _
 			[1169.00, 611.00], _
 			[374.00, 926.00], _
-			[413.00, 1312.00] _
+			[$MICHIKO_KAINENG_X, $MICHIKO_KAINENG_Y] _
 			]
 	If Not Leveler_FollowCoords($l_af_Path, False) Then Return False
 	Return True
@@ -1398,7 +1398,6 @@ Func Leveler_HandInTenguAtSoar()
 		Return False
 	EndIf
 	If Not Leveler_ForceCompleteDialog($QUEST_WARNING_TENGU, $TENGU_SOAR_X, $TENGU_SOAR_Y, $DIALOG_TENGU_COMPLETE, 0, "Soar") Then Return False
-	$g_b_LostTreasureToTenguOnce = True
 	Return True
 EndFunc
 
@@ -1668,7 +1667,6 @@ Func Leveler_Step_TheRoadLessTraveled()
 		EndIf
 		If Not Map_GetInstanceInfo("IsOutpost") Then Return False
 		Out("[Step] Forming the party in Shing Jea, then entering Linnok Courtyard")
-		$g_b_CombatMode = True
 		Ui_SetDifficulty(False)
 		Local $l_ai_Hench = Leveler_FormingPartyHenchIDs()
 		Leveler_AddHenchmanList($l_ai_Hench)
@@ -1858,7 +1856,6 @@ Func Leveler_Step_ZenDaijunMission()
 
 	$g_b_SpiritRiftWatch = True
 	$g_h_RiftCooldown = TimerInit()
-	$g_b_CombatMode = True
 
 	Local $l_b_Ok = Leveler_ZenDaijunRoute()
 	$g_b_SpiritRiftWatch = False
@@ -2696,112 +2693,6 @@ Func Leveler_Step_UnlockEotnPool()
 	Return True
 EndFunc
 
-; Remaining uses on this kit model. Value is uses times the kit's value-per-use.
-Func Leveler_ModelUses($a_i_Model, $a_f_ValuePerUse)
-	If $a_f_ValuePerUse <= 0 Then Return 0
-	Local $l_av_Inv = Item_GetInventoryArray()
-	If Not IsArray($l_av_Inv) Then Return 0
-	Local $l_i_Uses = 0
-	Local $i
-	For $i = 0 To UBound($l_av_Inv) - 1
-		If $l_av_Inv[$i][$GC_I_INVENTORY_MODELID] <> $a_i_Model Then ContinueLoop
-		$l_i_Uses += Int($l_av_Inv[$i][$GC_I_INVENTORY_VALUE] / $a_f_ValuePerUse)
-	Next
-	Return $l_i_Uses
-EndFunc
-
-; Remaining identification uses, or 999 when the infinite kit is owned.
-Func Leveler_IdentifyKitUses()
-	If Leveler_CountModel($GC_I_MODELID_INFINITE_IDENTIFICATION_KIT, False) > 0 Then Return 999
-	Return Leveler_ModelUses($GC_I_MODELID_IDENTIFICATION_KIT, 2) + Leveler_ModelUses($GC_I_MODELID_SUPERIOR_IDENTIFICATION_KIT, 2.5)
-EndFunc
-
-; Remaining salvage uses, or 999 when the infinite kit is owned.
-Func Leveler_SalvageKitUses()
-	If Leveler_CountModel($GC_I_MODELID_INFINITE_SALVAGE_KIT, False) > 0 Then Return 999
-	Return Leveler_ModelUses($GC_I_MODELID_SALVAGE_KIT, 2) _
-			+ Leveler_ModelUses($GC_I_MODELID_EXPERT_SALVAGE_KIT, 8) _
-			+ Leveler_ModelUses($GC_I_MODELID_SUPERIOR_SALVAGE_KIT, 10) _
-			+ Leveler_ModelUses($GC_I_MODELID_CHARR_SALVAGE_KIT, 1) _
-			+ Leveler_ModelUses($GC_I_MODELID_PERFECT_SALVAGE_KIT, 10)
-EndFunc
-
-; Buy one basic kit from the open Eye of the North merchant.
-Func Leveler_BuyFarmKit($a_i_Model, $a_s_Label)
-	Local $l_i_Bag, $l_i_Slot
-	If Not Leveler_FindEmptyInventorySlot($l_i_Bag, $l_i_Slot) Then
-		Out("[Farm] No empty bag slot for a " & $a_s_Label)
-		Return False
-	EndIf
-	If Not Leveler_WaitForCrafterOffer($a_i_Model) Then
-		Out("[Farm] Merchant is not selling " & $a_s_Label & " (model " & $a_i_Model & ")")
-		Return False
-	EndIf
-	If Not Leveler_EnsureCharacterGold($KIT_GOLD_COST) Then
-		Out("[Farm] Need " & $KIT_GOLD_COST & " gold for a " & $a_s_Label)
-		Return False
-	EndIf
-	Local $l_i_Before = Leveler_CountModel($a_i_Model, False)
-	Out("[Farm] Buying " & $a_s_Label & " (model " & $a_i_Model & ")")
-	If Not Merchant_BuyItem($a_i_Model, 1, False) Then
-		Out("[Farm] Buy failed for " & $a_s_Label)
-		Return False
-	EndIf
-	Local $l_h_Timer = TimerInit()
-	While TimerDiff($l_h_Timer) < 4000
-		Sleep(250)
-		If Leveler_CountModel($a_i_Model, False) > $l_i_Before Then Return True
-	WEnd
-	Out("[Farm] " & $a_s_Label & " did not arrive in the bags")
-	Return False
-EndFunc
-
-; Travel to Eye of the North and buy kits when identify or salvage uses are low.
-Func Leveler_RestockFarmKits()
-	Local $l_i_Id = Leveler_IdentifyKitUses()
-	Local $l_i_Salvage = Leveler_SalvageKitUses()
-	If $l_i_Id >= $FARM_KIT_MIN_USES And $l_i_Salvage >= $FARM_KIT_MIN_USES Then
-		Out("[Farm] Kits ready (identify " & $l_i_Id & " uses, salvage " & $l_i_Salvage & " uses)")
-		Return True
-	EndIf
-
-	Out("[Farm] Identify " & $l_i_Id & " uses, salvage " & $l_i_Salvage & " uses. Traveling to Eye of the North for kits.")
-	Party_LeaveGroup(True)
-	Sleep(400)
-	If Map_GetInstanceInfo("IsLoading") Then
-		If Not Leveler_WaitUntilMapReady() Then Return False
-	EndIf
-	If Not Leveler_Travel($MAP_EOTN) Then Return False
-
-	Leveler_OutpostMove($EOTN_MERCHANT_X, $EOTN_MERCHANT_Y)
-	Local $l_b_Open = False
-	Local $l_i_Try
-	For $l_i_Try = 1 To 3
-		If Not Leveler_InteractNpcAt($EOTN_MERCHANT_X, $EOTN_MERCHANT_Y, False) Then
-			Out("[Farm] Failed to reach the Eye of the North merchant (try " & $l_i_Try & ")")
-			ContinueLoop
-		EndIf
-		If Leveler_WaitForMerchantWindow(5000) Then
-			$l_b_Open = True
-			ExitLoop
-		EndIf
-		Sleep(400)
-	Next
-	If Not $l_b_Open Then
-		Out("[Farm] Eye of the North merchant window did not open")
-		Return False
-	EndIf
-
-	If $l_i_Id < $FARM_KIT_MIN_USES Then
-		If Not Leveler_BuyFarmKit($GC_I_MODELID_IDENTIFICATION_KIT, "Identification Kit") Then Return False
-	EndIf
-	If $l_i_Salvage < $FARM_KIT_MIN_USES Then
-		If Not Leveler_BuyFarmKit($GC_I_MODELID_SALVAGE_KIT, "Salvage Kit") Then Return False
-	EndIf
-	Out("[Farm] Kits bought. Identify " & Leveler_IdentifyKitUses() & " uses, salvage " & Leveler_SalvageKitUses() & " uses.")
-	Return True
-EndFunc
-
 ; Repeat Kilroy Punch-Out Extravaganza in Gunnar's Hold until the character is level 20.
 Func Leveler_Step_FarmUntil20()
 	$g_s_CurrentHeader = "Farm Until Level 20"
@@ -2988,7 +2879,6 @@ EndFunc
 ; Clear Fronis Irontoe's Lair, take the chest, and return the Punch-Out reward.
 Func Leveler_RunFronisInstance()
 	If Map_GetMapID() <> $MAP_FRONIS Then Return False
-	$g_b_CombatMode = True
 	$g_b_KilroyMode = True
 	If Not Leveler_WaitPunchoutInstance($MAP_FRONIS) Then Return False
 	Out("[Farm] Fronis loaded. Equipping brass knuckles.")
@@ -3110,7 +3000,6 @@ Func Leveler_Step_AnUnwelcomeGuest()
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	Out("[Step] Zen Daijun explorable. Caching UtilityAI for An Unwelcome Guest.")
 	If Not Leveler_CacheUtilityAIForMap($MAP_ZEN_EXP) Then Return False
-	$g_b_CombatMode = True
 	Local $l_af_Out[11][2] = [ _
 			[-13959.50, 6375.26], _
 			[-14567.47, 1775.31], _
@@ -3129,23 +3018,19 @@ Func Leveler_Step_AnUnwelcomeGuest()
 	If Not Leveler_MoveTo(-9643.93, 7759.69, True) Then Return False
 	If Not Leveler_WaitMs(5000) Then Return False
 
-	$g_b_CombatMode = False
 	If Not Leveler_MoveTo(-8294.21, 10061.62, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
 	If Not Leveler_MoveTo(-6473.26, 8771.21, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
 	If Not Leveler_MoveTo(-6365.32, 10234.20, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	$g_b_CombatMode = True
 	If Not Leveler_MoveTo(-8655.04, -769.98, True) Then Return False
 	If Not Leveler_WaitMs(5000) Then Return False
 
-	$g_b_CombatMode = False
 	If Not Leveler_MoveTo(-6744.75, -1842.97, False) Then Return False
 	If Not Leveler_CombatBurst(10000) Then Return False
 	If Not Leveler_MoveTo(-7720.80, -905.19, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	$g_b_CombatMode = True
 
 	Local $l_af_Return[13][2] = [ _
 			[-5016.76, -8800.93], _
@@ -3165,28 +3050,23 @@ Func Leveler_Step_AnUnwelcomeGuest()
 	If Not Leveler_FollowCoords($l_af_Return, True) Then Return False
 	If Not Leveler_InteractGadgetAt(11665, 11386, True) Then Return False
 
-	$g_b_CombatMode = False
 	If Not Leveler_MoveTo(12954.96, 9288.47, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
 	If Not Leveler_MoveTo(12507.05, 11450.91, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	$g_b_CombatMode = True
 	If Not Leveler_MoveTo(7709.06, 4550.47, True) Then Return False
 	If Not Leveler_WaitMs(5000) Then Return False
 
-	$g_b_CombatMode = False
 	If Not Leveler_MoveTo(9334.25, 5746.98, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
 	If Not Leveler_MoveTo(7554.94, 6159.84, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
 	If Not Leveler_MoveTo(9242.30, 6127.45, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	$g_b_CombatMode = True
 	If Not Leveler_MoveTo(4855.66, 1521.21, True) Then Return False
 	If Not Leveler_InteractGadgetAt(4754, 1451, True) Then Return False
 	If Not Leveler_MoveTo(2958.13, 6410.57, True) Then Return False
 
-	$g_b_CombatMode = False
 	If Not Leveler_MoveTo(2683.69, 8036.28, False) Then Return False
 	If Not Leveler_CombatBurst(8000) Then Return False
 	If Not Leveler_MoveTo(3366.55, -5996.11, False) Then Return False
@@ -3197,7 +3077,6 @@ Func Leveler_Step_AnUnwelcomeGuest()
 	If Not Leveler_CombatBurst(5000) Then Return False
 	If Not Leveler_MoveTo(1855.78, -5376.80, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	$g_b_CombatMode = True
 	If Not Leveler_MoveTo(-8655.04, -769.98, True) Then Return False
 	If Not Leveler_MoveTo(-7453.22, -1483.71, True) Then Return False
 	If Not Leveler_WaitOutOfCombat(120000) Then Return False
@@ -3233,7 +3112,6 @@ Func Leveler_Step_ToGunnarsHold()
 	EndIf
 
 	If Map_GetMapID() = $MAP_ICE_CLIFF Then
-		$g_b_CombatMode = True
 		If Not Leveler_TalkJoraOnIceCliff() Then Return False
 		Out("[Step] Tracking the Nornbear is in the quest log. Continuing to Gunnar's Hold.")
 		Local $l_af_Ice[4][2] = [ _
@@ -3246,7 +3124,6 @@ Func Leveler_Step_ToGunnarsHold()
 		If Not Leveler_WaitForMap($MAP_NORRHART, 45000) Then Return False
 	EndIf
 
-	$g_b_CombatMode = True
 	If Not Leveler_MoveTo(14546.0, -6043.0, True) Then Return False
 	If Not Leveler_MoveAndExit(15578, -6548, $MAP_GUNNAR, True) Then Return False
 	If Not Leveler_HasNornbearTracking() Then
@@ -3263,7 +3140,6 @@ Func Leveler_FinishPunchClownFight()
 	Local Const $l_f_ArenaY = -11552.23
 
 	Out("[Step] Fighting Punch the Clown. Staying in the instance until it ends.")
-	$g_b_CombatMode = True
 	If Not Leveler_PrepareKilroyCombat() Then Return False
 
 	; One walk to the arena — do not restart MoveAndFight every half-second.
@@ -3319,7 +3195,6 @@ Func Leveler_Step_UnlockKilroy()
 	EndIf
 	If $g_b_PunchClownSettled Or Leveler_SkipIfQuestDone($QUEST_PUNCH_CLOWN, "Punch the Clown") Then Return True
 
-	$g_b_CombatMode = True
 	$g_b_KilroyMode = True
 
 	If Map_GetMapID() = $MAP_KILROY Or (Map_GetInstanceInfo("IsLoading") And Map_GetMapID() <> $MAP_GUNNAR And Map_GetMapID() <> $MAP_FRONIS) Then
@@ -3531,7 +3406,6 @@ Func Leveler_Step_ToKamadan()
 	EndIf
 
 	If Map_GetMapID() = $MAP_KC_SUNSPEARS Then
-		$g_b_CombatMode = True
 		Local $l_af_A[3][2] = [[-1712.16, -700.23], [-907.97, -2862.29], [742.42, -4167.73]]
 		If Not Leveler_FollowCoords($l_af_A, True) Then Return False
 		If Not Leveler_WaitMs(10000) Then Return False
@@ -3696,7 +3570,6 @@ Func Leveler_Step_UnlockOlias()
 		If Not Leveler_QuestLoop($QUEST_OLIAS, 5117.00, 10515.00, $DIALOG_OLIAS_STEP2, "step") Then
 			Out("[Step] Olias step 2 dialog failed; continuing the path")
 		EndIf
-		$g_b_CombatMode = True
 		If Not Leveler_MoveTo(8518.10, 9309.66, True) Then Return False
 		If Not Leveler_MoveTo(8067.40, 5703.23, True) Then Return False
 		If Not Leveler_MoveTo(5657.20, 4485.55, True) Then Return False
@@ -3717,7 +3590,6 @@ EndFunc
 ; Travel to Kamadan and hand in All for One and One for Justice.
 Func Leveler_OliasReturnToKamadan()
 	$g_b_OliasFenDone = True
-	$g_b_CombatMode = False
 	Out("[Step] Quest updated. Returning to Kamadan.")
 	If Map_GetMapID() = $MAP_BLOODSTONE_FEN Then
 		If Not Leveler_WaitForMap($MAP_LIONS_ARCH, 30000) Then

@@ -31,45 +31,6 @@ Func Leveler_IsMesmer()
 	Return Leveler_PrimaryProfession() = $GC_I_PROFESSION_MESMER
 EndFunc
 
-; Bitmask of professions this character can select (PartyProfession.unlocked_professions).
-Func Leveler_UnlockedProfessionFlags()
-	Local $l_i_MyID = Agent_GetMyID()
-	Local $l_i_Primary = Agent_GetAgentInfo(-2, "Primary")
-	Local $l_i_Secondary = Agent_GetAgentInfo(-2, "Secondary")
-	Local $l_p_Ptr = World_GetWorldInfo("PartyProfessionArray")
-	Local $l_i_Size = World_GetWorldInfo("PartyProfessionArraySize")
-	If $l_p_Ptr = 0 Then Return 0
-	If $l_i_Size <= 0 Then $l_i_Size = 1
-	Local $l_i_Fallback = 0
-	Local $i
-	For $i = 0 To $l_i_Size - 1
-		Local $l_p_Entry = $l_p_Ptr + ($i * 0x14)
-		Local $l_i_Agent = Memory_Read($l_p_Entry, "dword")
-		Local $l_i_Flags = Memory_Read($l_p_Entry + 0xC, "dword")
-		If $l_i_Agent = $l_i_MyID Then Return $l_i_Flags
-		If Memory_Read($l_p_Entry + 0x4, "dword") = $l_i_Primary And Memory_Read($l_p_Entry + 0x8, "dword") = $l_i_Secondary And $l_i_Flags <> 0 Then $l_i_Fallback = $l_i_Flags
-	Next
-	Return $l_i_Fallback
-EndFunc
-
-; Accept both 1<<profession and 1<<(profession-1) bit layouts.
-Func Leveler_ProfessionBitOn($a_i_Flags, $a_i_Prof)
-	If $a_i_Prof < $GC_I_PROFESSION_WARRIOR Or $a_i_Prof > $GC_I_PROFESSION_DERVISH Then Return False
-	If BitAND($a_i_Flags, BitShift(1, -$a_i_Prof)) <> 0 Then Return True
-	If BitAND($a_i_Flags, BitShift(1, -($a_i_Prof - 1))) <> 0 Then Return True
-	Return False
-EndFunc
-
-; How many of the ten professions are set in the unlock bitfield.
-Func Leveler_ProfessionUnlockCount($a_i_Flags)
-	Local $l_i_Count = 0
-	Local $i
-	For $i = $GC_I_PROFESSION_WARRIOR To $GC_I_PROFESSION_DERVISH
-		If Leveler_ProfessionBitOn($a_i_Flags, $i) Then $l_i_Count += 1
-	Next
-	Return $l_i_Count
-EndFunc
-
 ; The temple trip is done only after the Profession Changer dialogs have been sent.
 ; Unlock flags are not used to skip the trip. A shifted bitfield can look complete.
 Func Leveler_RemainingSecondariesUnlocked()
@@ -445,7 +406,6 @@ EndFunc
 ; In that case only check the party, builds, and combat status.
 ; Add anyone missing, then check builds and combat status.
 Func Leveler_PrepareHeroTeam($a_ai_Hench = 0, $a_b_Olias = False)
-	$g_b_CombatMode = True
 	Local $l_i_WantHench = 0
 	If IsArray($a_ai_Hench) Then $l_i_WantHench = UBound($a_ai_Hench)
 
@@ -527,7 +487,6 @@ EndFunc
 
 ; Cache the UtilityAI skill bar for this fight instance.
 Func Leveler_PrepareCombatAI()
-	$g_b_CombatMode = True
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map <> $g_i_LastUAIMap Then $g_b_UAIReady = False
 	If Not Leveler_ShouldFightHere() Then
@@ -561,7 +520,6 @@ EndFunc
 
 ; After a map load the old instance cache is invalid. Wait until this map can fight, then recache.
 Func Leveler_CacheUtilityAIForMap($a_i_MapID)
-	$g_b_CombatMode = True
 	$g_b_UAIReady = False
 	$g_i_LastUAIMap = 0
 	Local $l_h_Timer = TimerInit()
@@ -670,7 +628,6 @@ EndFunc
 
 ; Turn combat mode off so pathing does not fight.
 Func Leveler_SetPacifist()
-	$g_b_CombatMode = False
 	Return True
 EndFunc
 

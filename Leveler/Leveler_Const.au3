@@ -5,7 +5,7 @@
 #Region Steps
 ; GUI / dispatcher order follows Py4GW create_bot_routine through the Eye of the North pool.
 ; After the pool: Gunnar's Hold, Kilroy Stonekin, farm until level 20, then An Unwelcome Guest.
-; After Olias, the optional secondary unlock is the last step.
+; After Olias, remaining secondary professions are unlocked at the Great Temple.
 ; Cho and Zen missions use the ZaishenRunner mission routes.
 Global Const $LEVELER_STEP_OVERLOOK = 0
 Global Const $LEVELER_STEP_PARTY = 1
@@ -336,7 +336,6 @@ Global Const $DIALOG_PROF_ASSASSIN = 0x784
 Global Const $DIALOG_PROF_RIT = 0x884
 Global Const $DIALOG_PROF_PARA = 0x984
 Global Const $DIALOG_PROF_DERV = 0xA84
-Global Const $DIALOG_AB_OFFSET = 0xE
 
 #EndRegion Unlocks
 
@@ -351,9 +350,6 @@ Global Const $MODEL_XUNLAI = 283
 Global Const $MODEL_LOST_TREASURE_GUARD = 3093
 Global Const $MODEL_RAITAHN_NEM = 3093
 Global Const $MODEL_SISTER_TAI = 3367
-Global Const $MODEL_BROTHER_TOSAI = 3171
-; Shared Canthan Peasant model. Jia uses it, and so do other peasants in Wajjun.
-Global Const $MODEL_BURDEN_NPC = 3307
 Global Const $TOGO_WAJJUN_X = -1893.00
 Global Const $TOGO_WAJJUN_Y = 6922.00
 Global Const $JIA_WAJJUN_X = 10774.00
@@ -372,11 +368,6 @@ Global Const $EOTN_POOL_X = -6662.00
 Global Const $EOTN_POOL_Y = 6234.60
 Global Const $EOTN_POOL_TILE_X = -6662.00
 Global Const $EOTN_POOL_TILE_Y = 6584.00
-; Eye of the North general merchant. Sells identification kits and salvage kits.
-Global Const $EOTN_MERCHANT_X = -2700.00
-Global Const $EOTN_MERCHANT_Y = 1075.00
-Global Const $FARM_KIT_MIN_USES = 10
-Global Const $KIT_GOLD_COST = 100
 Global Const $OGDEN_HOM_X = -6133.41
 Global Const $OGDEN_HOM_Y = 5717.30
 Global Const $VEKK_HOM_X = -5626.80
@@ -390,7 +381,6 @@ Global Const $MODEL_CHAOS_STEP2 = 2020
 Global Const $MODEL_CHAOS_STEP3 = 2011
 Global Const $MODEL_SUNSPEARS_NPC = 4914
 Global Const $MODEL_SUNSPEARS_COMPLETE = 4829
-Global Const $MODEL_GTOB_TRAINER = 201 ; Profession Changer at the Great Temple of Balthazar
 ; HelpTools Profession Changer approach. MoveTo uses a random offset of 30.
 Global Const $GTOB_CHANGER_X = -3071
 Global Const $GTOB_CHANGER_Y = -7258
@@ -440,8 +430,6 @@ Global Const $MAX_ARMOR_GOLD = 1000
 #Region Movement
 ; Arrive / aggro ranges used by pathing and combat.
 Global Const $LEVELER_ARRIVE_RANGE = 200
-; After a script start, a path resumes when the party is this close to one of its coordinates.
-Global Const $LEVELER_PATH_RESUME_RANGE = 4500
 Global Const $LEVELER_AGGRO = 1320
 Global Const $LEVELER_FIGHT_RANGE_OUT = 3500
 Global Const $LEVELER_AREA_RANGE = 322
@@ -551,9 +539,6 @@ Global $g_b_AcceptStepPick = False
 ; Step chosen in the list. Applied from the main loop, never from the list notification.
 Global $g_i_PendingStepPick = -1
 Global $g_b_LevelerPaused = False
-Global $g_b_LevelerFailed = False
-; True while pathing / fighting in explorables that need UtilityAI.
-Global $g_b_CombatMode = False
 ; Watch for spirit rift / farm-loop side effects.
 Global $g_b_SpiritRiftWatch = False
 ; Level-20 Punch-Out Extravaganza farm loop.
@@ -582,12 +567,9 @@ Global $g_i_ZenBarLoadedMap = 0
 Global $g_i_ChoLeg = 0
 ; Next Zen Daijun waypoint in this mission instance. 0 when the mission is entered.
 Global $g_i_ZenLeg = 0
-; One-time recovery after a completed Lost Treasure restart: path Cho -> Ran Musu -> Tengu.
-Global $g_b_LostTreasureToTenguOnce = False
 ; Set on Start only. Stay in an explorable after a client/script restart; do not block the next quest.
 Global $g_b_ExplorableResume = False
-; Map and position captured when the script starts or resumes. Path walks use this to continue from here.
-Global $g_b_StartResume = False
+; Map and position captured when the script starts or resumes.
 Global $g_i_StartResumeMap = 0
 Global $g_f_StartResumeX = 0
 Global $g_f_StartResumeY = 0
