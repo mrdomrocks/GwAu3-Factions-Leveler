@@ -61,7 +61,7 @@ Func Leveler_HenchmenForMap($a_i_Map = 0)
 		Local $l_ai_Boreal[7] = [7, 9, 2, 3, 4, 6, 5]
 		Return $l_ai_Boreal
 	EndIf
-	If $a_i_Map = $MAP_EOTN Or $a_i_Map = $MAP_HOM Then
+	If Leveler_IsEotnMap($a_i_Map) Or $a_i_Map = $MAP_HOM Then
 		; Talon, Aidan, Lina, Mhenlo, Eve, Cynn, Herta
 		Local $l_ai_Eotn[7] = [2, 3, 5, 6, 7, 9, 10]
 		Return $l_ai_Eotn

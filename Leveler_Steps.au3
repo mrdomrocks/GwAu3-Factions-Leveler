@@ -8,7 +8,7 @@ Func Leveler_ExecuteStep($a_i_Step)
 	If $g_b_LevelerPaused Then Return False
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	Local $l_i_Map = Map_GetMapID()
-	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And ($l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM) And $a_i_Step <> $LEVELER_STEP_EOTN_POOL Then
+	If Leveler_HasIncompleteQuest($QUEST_AGAINST_DESTROYERS) And Not Leveler_HomHeroesTalked() And (Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM) And $a_i_Step <> $LEVELER_STEP_EOTN_POOL Then
 		Out("[Step] Against the Destroyers is in the log. Not traveling for '" & $g_as_StepNames[$a_i_Step] & "'. Switching to Hall of Monuments.")
 		$g_i_Step = $LEVELER_STEP_EOTN_POOL
 		Leveler_UpdateStepCombo()
@@ -2572,7 +2572,7 @@ Func Leveler_Step_ToEyeOfTheNorth()
 		Out("[Step] Already in the Hall of Monuments")
 		Return True
 	EndIf
-	If Map_GetMapID() = $MAP_EOTN And Map_GetInstanceInfo("IsOutpost") Then
+	If Leveler_IsEotnMap() And Map_GetInstanceInfo("IsOutpost") Then
 		Out("[Step] At Eye of the North. Walking into the Hall of Monuments.")
 		Return Leveler_EnterHallOfMonuments()
 	EndIf
@@ -2606,7 +2606,7 @@ EndFunc
 ; Eye of the North outpost. Python walks (-4416.39, 4932.36) then the portal (-5198, 5595).
 Func Leveler_EnterHallOfMonuments()
 	If Map_GetMapID() = $MAP_HOM Then Return True
-	If Map_GetMapID() <> $MAP_EOTN Then
+	If Not Leveler_IsEotnMap() Then
 		If Not Leveler_Travel($MAP_EOTN) Then Return False
 	EndIf
 	Leveler_SetPacifist()
@@ -2685,7 +2685,7 @@ Func Leveler_Step_UnlockEotnPool()
 	If Map_GetMapID() = $MAP_HOM Then
 		If Not Leveler_Travel($MAP_EOTN) Then Return False
 	EndIf
-	If Map_GetMapID() <> $MAP_EOTN Then
+	If Not Leveler_IsEotnMap() Then
 		Out("[Step] Failed to reach Eye of the North from the Hall of Monuments")
 		Return False
 	EndIf

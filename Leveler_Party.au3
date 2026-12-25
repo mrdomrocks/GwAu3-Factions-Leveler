@@ -133,7 +133,7 @@ Func Leveler_HasMoxUnlocked()
 		EndIf
 	EndIf
 	Local $l_i_Map = Map_GetMapID()
-	If Map_IsMapUnlocked($MAP_EOTN) Or $l_i_Map = $MAP_EOTN Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_BOREAL Or $l_i_Map = $MAP_ICE_CLIFF Then
+	If Leveler_EotnUnlocked() Or Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_BOREAL Or $l_i_Map = $MAP_ICE_CLIFF Then
 		$g_b_MoxUnlocked = True
 		Return True
 	EndIf

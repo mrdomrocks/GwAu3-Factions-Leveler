@@ -129,6 +129,7 @@ Global Const $MAP_TUNNELS = 692 ; Tunnels Below Cantha
 Global Const $MAP_BOREAL = 675 ; Boreal Station
 Global Const $MAP_ICE_CLIFF = 499 ; Ice Cliff Chasms
 Global Const $MAP_EOTN = 642 ; Eye of the North
+Global Const $MAP_EOTN_EVENT = 821 ; Eye of the North during the current event
 Global Const $MAP_HOM = 646 ; Hall of Monuments
 Global Const $MAP_AB = 849 ; Auspicious Beginnings
 Global Const $MAP_NORRHART = 548 ; Norrhart Domains
