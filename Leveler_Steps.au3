@@ -3824,15 +3824,19 @@ Func Leveler_TravelDialogMapChange($a_i_StartMap, $a_i_ArriveMap)
 EndFunc
 
 ; Pathfinder to the travel NPC coordinates, open the dialog, and send the IDs immediately.
-; Outpost click-move does not complete this walk. The Embark mesh stops about 500 short of Nagi,
-; so the last stretch is Agent_GoNPC.
+; In Gunnar's Hold the scout walk stays inside the town and does not use the Norrhart portal.
+; The Embark mesh stops about 500 short of Nagi, so the last stretch is Agent_GoNPC.
 ; $a_i_ArriveMap is the map this dialog should load. Any other map change is a failed walk.
 Func Leveler_SendTravelDialogs($a_s_Name, $a_s_Fallback, $a_f_X, $a_f_Y, $a_i_Dialog1, $a_i_Dialog2 = 0, $a_i_ArriveMap = 0)
 	Local $l_i_StartMap = Map_GetMapID()
 	If Not Leveler_WaitStablePosition() Then Return False
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
 		Out("[Step] Walking to " & $a_s_Name & " at " & Round($a_f_X) & ", " & Round($a_f_Y))
-		Leveler_MoveTo($a_f_X, $a_f_Y, False)
+		If $l_i_StartMap = $MAP_GUNNAR Then
+			If Not Leveler_MoveToZaishenScout() Then Return False
+		Else
+			Leveler_MoveTo($a_f_X, $a_f_Y, False)
+		EndIf
 	EndIf
 	Local $l_i_Walked = Leveler_TravelDialogMapChange($l_i_StartMap, $a_i_ArriveMap)
 	If $l_i_Walked <> 0 Then Return $l_i_Walked > 0

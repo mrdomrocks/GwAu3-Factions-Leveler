@@ -157,6 +157,12 @@ Global Const $MAP_EMBARK = 857 ; Embark Beach
 ; Gunnar's Hold Zaishen Scout. Dialog 0x84 goes to Embark Beach.
 Global Const $EMBARK_TRAVEL_X = 6230.20
 Global Const $EMBARK_TRAVEL_Y = 1978.01
+; Norrhart exit in Gunnar's Hold. The scout walk stays on the town side of this gate.
+Global Const $GUNNAR_PORTAL_X = 15204.0
+Global Const $GUNNAR_PORTAL_Y = -6425.0
+Global Const $GUNNAR_SCOUT_GATE_X = 15530.0
+Global Const $GUNNAR_SCOUT_GATE_Y = -6600.0
+Global Const $GUNNAR_PORTAL_KEEP = 160
 ; Nagi on Embark Beach. 0x184 opens the travel list, 0x28A85 goes to Longeye's Ledge.
 Global Const $NAGI_EMBARK_X = 622.78
 Global Const $NAGI_EMBARK_Y = 1047.46
