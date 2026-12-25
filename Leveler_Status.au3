@@ -364,7 +364,7 @@ Func Leveler_ReachedGunnarsHold()
 		$g_b_ReachedGunnar = True
 		Return True
 	EndIf
-	If $l_i_Map = $MAP_KAMADAN Or $l_i_Map = $MAP_SUN_DOCKS Or $l_i_Map = $MAP_CONSULATE Or $l_i_Map = $MAP_DOCKS Or $l_i_Map = $MAP_BLOODSTONE_FEN Then
+	If Leveler_IsKamadanMap($l_i_Map) Or $l_i_Map = $MAP_SUN_DOCKS Or $l_i_Map = $MAP_CONSULATE Or $l_i_Map = $MAP_DOCKS Or $l_i_Map = $MAP_BLOODSTONE_FEN Then
 		$g_b_ReachedGunnar = True
 		Return True
 	EndIf
@@ -376,7 +376,7 @@ Func Leveler_ReachedGunnarsHold()
 		$g_b_ReachedGunnar = True
 		Return True
 	EndIf
-	If Map_IsMapUnlocked($MAP_GUNNAR) And (Leveler_LionsArchUnlocked() Or Map_IsMapUnlocked($MAP_KAMADAN) Or Map_IsMapUnlocked($MAP_DOCKS)) Then
+	If Map_IsMapUnlocked($MAP_GUNNAR) And (Leveler_LionsArchUnlocked() Or Leveler_KamadanUnlocked() Or Map_IsMapUnlocked($MAP_DOCKS)) Then
 		$g_b_ReachedGunnar = True
 		Return True
 	EndIf
@@ -398,7 +398,7 @@ Func Leveler_UnwelcomeGuestDone()
 	If Leveler_IsQuestDone($QUEST_UNWELCOME) Then Return True
 	If Leveler_QuestFinished($QUEST_UNWELCOME) Then Return True
 	; Already in Kryta or Cantha after Lion's Arch. Do not rewind to Seitung Harbor for Zunraa.
-	If Leveler_LionsArchUnlocked() Or Map_IsMapUnlocked($MAP_KAMADAN) Then Return True
+	If Leveler_LionsArchUnlocked() Or Leveler_KamadanUnlocked() Then Return True
 	Return False
 EndFunc
 
@@ -545,7 +545,7 @@ Func Leveler_IsPastCureMap($a_i_Map = -1)
 	Switch $a_i_Map
 		Case $MAP_BOREAL, $MAP_TUNNELS, $MAP_ICE_CLIFF, $MAP_EOTN, $MAP_EOTN_EVENT, $MAP_HOM, $MAP_AB, $MAP_NORRHART, _
 				$MAP_GUNNAR, $MAP_KILROY, $MAP_FRONIS, $MAP_LIONS_ARCH, $MAP_LIONS_ARCH_WINTERSDAY, $MAP_LIONS_GATE, $MAP_BEJUNKAN, _
-				$MAP_KAMADAN, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN, _
+				$MAP_KAMADAN, $MAP_KAMADAN_WINTERSDAY, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN, _
 				$MAP_LONGEYE, $MAP_BJORA, $MAP_JAGA, $MAP_EMBARK
 			Return True
 	EndSwitch
@@ -635,7 +635,7 @@ Func Leveler_StatusCheck()
 	Local $l_i_Level = Leveler_PlayerLevel()
 	Local $l_b_Gunnar = Map_IsMapUnlocked($MAP_GUNNAR) Or $l_i_Map = $MAP_GUNNAR Or $l_i_Map = $MAP_NORRHART
 	Local $l_b_Lions = Leveler_LionsArchUnlocked() Or Leveler_IsLionsArchMap($l_i_Map) Or $l_i_Map = $MAP_LIONS_GATE
-	Local $l_b_Kamadan = Map_IsMapUnlocked($MAP_KAMADAN) Or $l_i_Map = $MAP_KAMADAN Or $l_i_Map = $MAP_SUN_DOCKS Or $l_i_Map = $MAP_CONSULATE Or $l_i_Map = $MAP_DOCKS
+	Local $l_b_Kamadan = Leveler_KamadanUnlocked() Or Leveler_IsKamadanMap($l_i_Map) Or $l_i_Map = $MAP_SUN_DOCKS Or $l_i_Map = $MAP_CONSULATE Or $l_i_Map = $MAP_DOCKS
 	Local $l_b_Docks = Map_IsMapUnlocked($MAP_DOCKS) Or $l_i_Map = $MAP_DOCKS
 	Local $i
 

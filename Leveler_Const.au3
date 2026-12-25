@@ -140,6 +140,7 @@ Global Const $MAP_BEJUNKAN = 290 ; Bejunkan Pier
 Global Const $MAP_LIONS_GATE = 415 ; Lion's Gate
 Global Const $MAP_KC_SUNSPEARS = 400 ; Kaineng Center (Sunspears in Cantha)
 Global Const $MAP_KAMADAN = 449 ; Kamadan, Jewel of Istan
+Global Const $MAP_KAMADAN_WINTERSDAY = 819 ; Kamadan during Wintersday
 Global Const $MAP_SUN_DOCKS = 543 ; Sun Docks
 Global Const $MAP_CONSULATE = 429 ; Consulate
 Global Const $MAP_DOCKS = 493 ; Consulate Docks
