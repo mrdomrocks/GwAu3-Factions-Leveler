@@ -1110,6 +1110,14 @@ Func Leveler_ResumeFromProgress()
 			EndIf
 			$l_i_Next = $l_i_Current
 		EndIf
+		; A character that already bought the belt pouch still needs the Small Equipment Pack.
+		If $l_i_Next > $LEVELER_STEP_BAGS And Not Leveler_HasExtendedBags() Then
+			Out("Extend Inventory is not finished. The Small Equipment Pack is not equipped.")
+			If Leveler_WriteProgressThrough($l_s_Name, $LEVELER_STEP_BAGS - 1, False, $LEVELER_STEP_BAGS) Then
+				$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+			EndIf
+			$l_i_Next = $LEVELER_STEP_BAGS
+		EndIf
 	Else
 		If $l_s_Name = "" Then
 			Out("No character is selected. Checking progress from the client.")
