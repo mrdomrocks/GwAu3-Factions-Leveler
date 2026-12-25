@@ -4,7 +4,7 @@
 
 #Region Steps
 ; GUI / dispatcher order follows Py4GW create_bot_routine through the Eye of the North pool.
-; After the pool: Gunnar's Hold, Kilroy Stonekin, farm until level 20, then An Unwelcome Guest.
+; After the pool: Gunnar's Hold, Kilroy Stonekin, farm until level 20, Bison Cup, then An Unwelcome Guest.
 ; After Olias, and before the optional secondary unlock: Mayhem in the Market through Nahpui Quarter.
 ; Cho and Zen missions use the ZaishenRunner mission routes.
 Global Const $LEVELER_STEP_OVERLOOK = 0
@@ -40,20 +40,21 @@ Global Const $LEVELER_STEP_EOTN_POOL = 29
 Global Const $LEVELER_STEP_TO_GUNNAR = 30
 Global Const $LEVELER_STEP_KILROY = 31
 Global Const $LEVELER_STEP_FARM_20 = 32
-Global Const $LEVELER_STEP_ATTR_2 = 33 ; An Unwelcome Guest, after level 20
-Global Const $LEVELER_STEP_TO_LA = 34
-Global Const $LEVELER_STEP_TO_KAMADAN = 35
-Global Const $LEVELER_STEP_TO_DOCKS = 36
-Global Const $LEVELER_STEP_UNLOCK_OLIAS = 37
-Global Const $LEVELER_STEP_MAYHEM = 38
-Global Const $LEVELER_STEP_VIZUNAH = 39
-Global Const $LEVELER_STEP_ORACLE = 40
-Global Const $LEVELER_STEP_CLOSER_STARS = 41
-Global Const $LEVELER_STEP_NAHPUI = 42
-Global Const $LEVELER_STEP_UNLOCK_PROFS = 43
-Global Const $LEVELER_STEP_DONE = 44
-Global Const $LEVELER_STEP_COUNT = 45
-Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen-closer-stars"
+Global Const $LEVELER_STEP_BISON = 33 ; Bison Cup, after level 20
+Global Const $LEVELER_STEP_ATTR_2 = 34 ; An Unwelcome Guest, after the Bison Cup
+Global Const $LEVELER_STEP_TO_LA = 35
+Global Const $LEVELER_STEP_TO_KAMADAN = 36
+Global Const $LEVELER_STEP_TO_DOCKS = 37
+Global Const $LEVELER_STEP_UNLOCK_OLIAS = 38
+Global Const $LEVELER_STEP_MAYHEM = 39
+Global Const $LEVELER_STEP_VIZUNAH = 40
+Global Const $LEVELER_STEP_ORACLE = 41
+Global Const $LEVELER_STEP_CLOSER_STARS = 42
+Global Const $LEVELER_STEP_NAHPUI = 43
+Global Const $LEVELER_STEP_UNLOCK_PROFS = 44
+Global Const $LEVELER_STEP_DONE = 45
+Global Const $LEVELER_STEP_COUNT = 46
+Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen-bison-cup"
 
 Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"Exit Monastery Overlook", _
@@ -89,6 +90,7 @@ Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"To Gunnar's Hold", _
 		"Unlock Kilroy Stonekin", _
 		"Farm Until Level 20", _
+		"Bison Cup", _
 		"Quest: An Unwelcome Guest", _
 		"To Lion's Arch", _
 		"To Kamadan", _
@@ -141,6 +143,7 @@ Global Const $MAP_NORRHART = 548 ; Norrhart Domains
 Global Const $MAP_GUNNAR = 644 ; Gunnar's Hold
 Global Const $MAP_KILROY = 703 ; Kilroy's Punchout Training
 Global Const $MAP_FRONIS = 704 ; Fronis Irontoe's Lair
+Global Const $MAP_BISON_TOURNEY = 700 ; The Norn Fighting Tournament
 Global Const $MAP_LIONS_ARCH = 55 ; Lion's Arch
 Global Const $MAP_LIONS_ARCH_WINTERSDAY = 809 ; Lion's Arch during Wintersday
 Global Const $MAP_BEJUNKAN = 290 ; Bejunkan Pier
@@ -200,6 +203,13 @@ Global Const $QUEST_OLIAS = 782 ; All for One and One for Justice
 Global Const $QUEST_MAYHEM = 376 ; Mayhem in the Market
 Global Const $QUEST_FINDING_ORACLE = 356 ; Finding the Oracle
 Global Const $QUEST_CLOSER_STARS = 357 ; Closer to the Stars
+Global Const $QUEST_BISON_ROUND1 = 842 ; Round 1: Fight!
+Global Const $QUEST_BISON_ROUND2 = 843 ; Round 2: Fight!
+Global Const $QUEST_BISON_ROUND3 = 844 ; Round 3: Fight!
+Global Const $QUEST_BISON_ROUND4 = 845 ; Round 4: Fight!
+Global Const $QUEST_BISON_ROUND5 = 846 ; Round 5: Fight!
+Global Const $QUEST_BISON_FINAL = 847 ; Final Round: Fight!
+Global Const $QUEST_BISON_CHAMP = 867 ; Final Round, Championship Edition: Fight!
 
 #EndRegion Quests
 
@@ -351,6 +361,19 @@ Global Const $DIALOG_STARS_COMPLETE = 0x816507
 Global Const $DIALOG_ZONE_GO = 0x800008
 Global Const $DIALOG_ZONE_LETS_GO = 0x800009
 Global Const $DIALOG_ZONE_YES = 0x80000B
+Global Const $DIALOG_BISON_OPEN = 0x834A01
+Global Const $DIALOG_BISON_ACCEPT = 0x834A05
+Global Const $DIALOG_BISON_ENTER = 0x84
+Global Const $DIALOG_BISON_REWARD_OPEN = 0x834F01
+Global Const $DIALOG_BISON_REWARD = 0x834F07
+Global Const $MAGNI_X = 17763.00
+Global Const $MAGNI_Y = -11467.00
+Global Const $GELLIR_X = 17944.00
+Global Const $GELLIR_Y = -11846.00
+Global Const $BISON_GOLD = 100
+Global Const $SKILL_FINISH_HIM = 2353
+Global Const $SKILL_DODGE_THIS = 2354
+Global Const $SKILL_TOUCH_OF_GUILE = 2357
 Global Const $GREICO_DOCKS_X = 9963.00
 Global Const $GREICO_DOCKS_Y = 20135.00
 Global Const $MARKET_DOCKS_X = 11850.00

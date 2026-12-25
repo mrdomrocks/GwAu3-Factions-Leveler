@@ -104,6 +104,8 @@ Func Leveler_ExecuteStep($a_i_Step)
 			$l_b_Ok = Leveler_Step_UnlockKilroy()
 		Case $LEVELER_STEP_FARM_20
 			$l_b_Ok = Leveler_Step_FarmUntil20()
+		Case $LEVELER_STEP_BISON
+			$l_b_Ok = Leveler_Step_BisonCup()
 		Case $LEVELER_STEP_ATTR_2
 			$l_b_Ok = Leveler_Step_AnUnwelcomeGuest()
 		Case $LEVELER_STEP_TO_LA
@@ -198,6 +200,10 @@ Func Leveler_ExecuteStep($a_i_Step)
 		EndIf
 		If $a_i_Step = $LEVELER_STEP_EOTN_POOL And Not Leveler_HomHeroesTalked() And Not Leveler_EotnPoolReady() Then
 			Out("[Step] Hall of Monuments hero dialogs are not finished. Staying on this step.")
+			Return False
+		EndIf
+		If $a_i_Step = $LEVELER_STEP_BISON And Not Leveler_BisonCupDone() Then
+			Out("[Step] Bison Cup is not finished. Staying on this step.")
 			Return False
 		EndIf
 		If $a_i_Step = $LEVELER_STEP_ATTR_2 And Not Leveler_UnwelcomeGuestDone() Then

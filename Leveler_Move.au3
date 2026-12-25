@@ -897,7 +897,7 @@ Func Leveler_StepOutpost($a_i_Step)
 			Return $MAP_BOREAL
 		Case $LEVELER_STEP_EOTN_POOL, $LEVELER_STEP_TO_GUNNAR
 			Return Leveler_EotnMapId()
-		Case $LEVELER_STEP_KILROY, $LEVELER_STEP_FARM_20
+		Case $LEVELER_STEP_KILROY, $LEVELER_STEP_FARM_20, $LEVELER_STEP_BISON
 			Return $MAP_GUNNAR
 		Case $LEVELER_STEP_TO_LA
 			If Leveler_LionsArchUnlocked() Then Return Leveler_LionsArchMapId()
@@ -993,6 +993,8 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 			Return $a_i_Map = $MAP_KILROY
 		Case $LEVELER_STEP_FARM_20
 			Return $a_i_Map = $MAP_GUNNAR Or $a_i_Map = $MAP_FRONIS
+		Case $LEVELER_STEP_BISON
+			Return $a_i_Map = $MAP_GUNNAR Or $a_i_Map = $MAP_BISON_TOURNEY
 		Case $LEVELER_STEP_TO_LA
 			If Leveler_LionsArchUnlocked() Then Return Leveler_IsLionsArchMap($a_i_Map)
 			Return $a_i_Map = $MAP_BEJUNKAN Or $a_i_Map = $MAP_LIONS_GATE Or Leveler_IsLionsArchMap($a_i_Map)
@@ -1371,6 +1373,8 @@ EndFunc
 ; In a mission the player can be revived, so a death waits and is a wipe only after defeat.
 Func Leveler_IsWiped()
 	If Leveler_IsPunchoutMap() Or $g_b_FarmMode Then Return False
+	; A tournament loss returns the character to Gunnar's Hold. Do not resign.
+	If Map_GetMapID() = $MAP_BISON_TOURNEY Then Return False
 	If Map_GetInstanceInfo("IsLoading") Then Return False
 	If Party_GetPartyContextInfo("IsDefeated") Then Return True
 	If Leveler_InMissionInstance() Then

@@ -435,6 +435,8 @@ Func Leveler_StepHasActiveQuest($a_i_Step)
 			Return Leveler_QuestNeedsHandIn($QUEST_NORNBEAR)
 		Case $LEVELER_STEP_KILROY
 			Return Leveler_QuestNeedsHandIn($QUEST_PUNCH_CLOWN)
+		Case $LEVELER_STEP_BISON
+			Return Map_GetMapID() = $MAP_BISON_TOURNEY Or Leveler_BisonQuestInLog()
 		Case $LEVELER_STEP_TO_LA
 			Return Leveler_QuestNeedsHandIn($QUEST_CHAOS_KRYTA)
 		Case $LEVELER_STEP_TO_KAMADAN
