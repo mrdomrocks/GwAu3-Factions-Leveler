@@ -395,6 +395,12 @@ Global Const $MICHIKO_KAINENG_Y = 1312.00
 Global Const $MODEL_BAG = 35
 Global Const $MODEL_BELT_POUCH = 34
 Global Const $MODEL_BELT_POUCH_REWARD = 33
+; Small Equipment Pack. Merchant price is 2500.
+Global Const $MODEL_SMALL_EQUIPMENT_PACK = 31221
+Global Const $SMALL_EQUIPMENT_PACK_GOLD = 2500
+Global Const $MODEL_LIGHT_EQUIPMENT_PACK = 31222
+Global Const $MODEL_LARGE_EQUIPMENT_PACK = 31223
+Global Const $MODEL_HEAVY_EQUIPMENT_PACK = 31224
 
 #EndRegion NPC Models
 
@@ -565,6 +571,8 @@ Global $g_b_ConnectionLost = False
 Global $g_i_ZenBarLoadedMap = 0
 ; Next Minister Cho's Estate waypoint in this mission instance. 0 when the mission is entered.
 Global $g_i_ChoLeg = 0
+; True after the one Sunqua Vale Master Togo dialog has been sent this run.
+Global $g_b_FormalTogoSpoken = False
 ; Next Zen Daijun waypoint in this mission instance. 0 when the mission is entered.
 Global $g_i_ZenLeg = 0
 ; Set on Start only. Stay in an explorable after a client/script restart; do not block the next quest.

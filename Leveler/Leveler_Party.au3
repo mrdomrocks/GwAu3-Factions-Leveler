@@ -557,8 +557,7 @@ Func Leveler_LiveSkillIds()
 EndFunc
 
 ; True when the skillbar pointer is readable and every slot is empty.
-; A new Factions character has no skills on Monastery Overlook, and the starter
-; template stays empty until the Zhao Di skills are equipped.
+; A new Factions character has no skills on Monastery Overlook.
 Func Leveler_LiveSkillBarEmpty()
 	If Not Leveler_RebindSkillbarPtr() Then Return False
 	Local $i
@@ -568,9 +567,37 @@ Func Leveler_LiveSkillBarEmpty()
 	Return True
 EndFunc
 
+; An empty bar is expected only on Monastery Overlook, before the starter skills exist.
+Func Leveler_EmptySkillBarAllowed()
+	Return Map_GetMapID() = $MAP_MONASTERY_OVERLOOK
+EndFunc
+
+; True when the static cache still holds at least one skill id.
+Func Leveler_StaticSkillCacheHasSkills()
+	Local $i
+	For $i = 1 To 8
+		If UAI_GetStaticSkillInfo($i, $GC_UAI_STATIC_SKILL_SkillID) <> 0 Then Return True
+	Next
+	Return False
+EndFunc
+
+; Dead or knocked down. The live bar can read empty in that state.
+Func Leveler_SkillBarBlankFromDown()
+	If Agent_GetAgentInfo(-2, "IsDead") Then Return True
+	If Agent_GetAgentInfo(-2, "IsKnockedDown") Then Return True
+	Return False
+EndFunc
+
 ; True when every live skill id is in the static cache and has a BestTarget name.
 Func Leveler_SkillCacheMatchesBar()
 	If Not Leveler_RebindSkillbarPtr() Then Return False
+	If Leveler_LiveSkillBarEmpty() Then
+		; A knockdown can clear the live ids. Keep the last good cache until a skill returns.
+		If Leveler_SkillBarBlankFromDown() Then Return Leveler_StaticSkillCacheHasSkills() Or Leveler_EmptySkillBarAllowed()
+		; Sunqua can report an empty bar for a moment after the load. That is not a match.
+		If Not Leveler_EmptySkillBarAllowed() Then Return False
+		Return Not Leveler_StaticSkillCacheHasSkills()
+	EndIf
 	Local $i
 	For $i = 1 To 8
 		Local $l_i_Live = Skill_GetSkillbarInfo($i, "SkillID")
@@ -581,8 +608,6 @@ Func Leveler_SkillCacheMatchesBar()
 			If $l_i_Live = $SKILL_SIGNET_OF_DISRUPTION Or $l_i_Live = $SKILL_LEECH_SIGNET Then Return False
 		EndIf
 	Next
-	; No live skills is a match. A new character has an empty bar, and a knockdown
-	; can clear the live ids. The previous static cache stays until a skill returns.
 	Return True
 EndFunc
 
@@ -592,8 +617,34 @@ Func Leveler_CacheSkillBarNow()
 	If Map_GetInstanceInfo("IsLoading") Then Return False
 	If Not Leveler_ShouldFightHere() Then Return False
 
+	; Do not wipe a good cache while the character is down and the bar reads empty.
+	If Leveler_SkillBarBlankFromDown() And Leveler_LiveSkillBarEmpty() Then
+		If Leveler_StaticSkillCacheHasSkills() Or Leveler_EmptySkillBarAllowed() Then Return True
+	EndIf
+
+	; Entering Sunqua used to cache ,,,,,,, and continue. Wait until the live skills are readable.
+	If Not Leveler_EmptySkillBarAllowed() Then
+		Local $l_h_Bar = TimerInit()
+		Local $l_b_LoggedWait = False
+		While Leveler_LiveSkillBarEmpty() Or Not Leveler_RebindSkillbarPtr()
+			If $g_b_LevelerPaused Then Return False
+			If Map_GetInstanceInfo("IsLoading") Then Return False
+			If Not Leveler_ShouldFightHere() Then Return False
+			If Leveler_SkillBarBlankFromDown() And Leveler_StaticSkillCacheHasSkills() Then Return True
+			If Not $l_b_LoggedWait Then
+				Out("[Combat] Skill bar is not readable yet on map " & Map_GetMapID() & ". Waiting to cache the live skills.")
+				$l_b_LoggedWait = True
+			EndIf
+			If TimerDiff($l_h_Bar) > 8000 Then
+				Out("[Combat] Skill bar stayed empty on map " & Map_GetMapID() & ". Not treating that as a finished cache.")
+				Return False
+			EndIf
+			Sleep(250)
+		WEnd
+	EndIf
+
 	Local $l_i_Try
-	For $l_i_Try = 1 To 4
+	For $l_i_Try = 1 To 8
 		UAI_CacheSkillBar()
 		Local $i
 		For $i = 1 To 8

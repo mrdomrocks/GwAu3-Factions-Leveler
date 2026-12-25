@@ -1324,11 +1324,35 @@ Func Leveler_HasCraftedWeapon()
 	Return Leveler_OwnsModel($MODEL_CLAIRVOYANT_STAFF)
 EndFunc
 
-; True when a bag and belt pouch are already owned.
+; True when the belt pouch and an equipment pack are already equipped.
 Func Leveler_HasExtendedBags()
+	If Not Leveler_HasBeltPouch() Then Return False
+	Return Leveler_HasEquipmentPack()
+EndFunc
+
+; True when the belt pouch slot is filled.
+Func Leveler_HasBeltPouch()
 	If Leveler_IsInventoryBagEquipped($GC_I_INVENTORY_BELT_POUCH) Then Return True
 	If Item_GetInventoryInfo("BeltPouchPtr") <> 0 And Item_GetBagInfo($GC_I_INVENTORY_BELT_POUCH, "Slots") > 0 Then Return True
 	Return False
+EndFunc
+
+; True when any equipment pack is equipped. A larger pack already fills the slot.
+Func Leveler_HasEquipmentPack()
+	If Leveler_IsInventoryBagEquipped($GC_I_INVENTORY_EQUIPMENT_PACK) Then Return True
+	If Item_GetInventoryInfo("EquipmentPackPtr") <> 0 And Item_GetBagInfo($GC_I_INVENTORY_EQUIPMENT_PACK, "Slots") > 0 Then Return True
+	Return False
+EndFunc
+
+; Equipment pack model sitting in bags 1-4, or 0. Larger packs count.
+Func Leveler_FindEquipmentPackInInventory()
+	Local $l_ai_Models[4] = [$MODEL_SMALL_EQUIPMENT_PACK, $MODEL_LIGHT_EQUIPMENT_PACK, $MODEL_LARGE_EQUIPMENT_PACK, $MODEL_HEAVY_EQUIPMENT_PACK]
+	Local $i
+	For $i = 0 To 3
+		Local $l_i_Item = Item_GetBagsItembyModelID($l_ai_Models[$i])
+		If $l_i_Item <> 0 Then Return $l_i_Item
+	Next
+	Return 0
 EndFunc
 
 ; True when a bag/pouch is actually equipped (container item present).
@@ -1373,7 +1397,7 @@ Func Leveler_FindBagItemInInventory($a_i_Model)
 EndFunc
 
 ; Equip bag/pouch via GwAu3 $GC_I_HEADER_EQUIP_BAG.
-; Empty bag slots have no Bag ID yet — second arg is the bag index (2/3/4).
+; Empty bag slots have no Bag ID yet — second arg is the bag index (2/3/4/5).
 ; Falls back to Item_UseItem for bags/pouches.
 Func Leveler_EquipInventoryBag($a_i_Model, $a_i_TargetBag, $a_i_TimeoutMs = 3000)
 	If Leveler_IsInventoryBagEquipped($a_i_TargetBag) Then Return True
@@ -1384,7 +1408,7 @@ Func Leveler_EquipInventoryBag($a_i_Model, $a_i_TargetBag, $a_i_TimeoutMs = 3000
 		Return False
 	EndIf
 
-	; Prefer bag Index from memory; fall back to the inventory enum (Belt=2, Bag1=3, Bag2=4).
+	; Prefer bag Index from memory; fall back to the inventory enum (Belt=2, Bag1=3, Bag2=4, Pack=5).
 	Local $l_i_BagIndex = Item_GetBagInfo($a_i_TargetBag, "Index")
 	If $l_i_BagIndex = 0 Then $l_i_BagIndex = $a_i_TargetBag
 
@@ -1428,11 +1452,11 @@ Func Leveler_DestroyStarterArmorAndJunk()
 	Return True
 EndFunc
 
-; Buy and equip Belt Pouch / bags from the merchant.
-; Buy a bag and belt pouch from the Shing Jea merchant.
+; Buy and equip Belt Pouch / bags / Small Equipment Pack from the merchant.
+; Buy a bag, belt pouch, and Small Equipment Pack from the Shing Jea merchant.
 Func Leveler_ExtendInventory()
 	If Leveler_HasExtendedBags() Then
-		Out("[Craft] Belt Pouch already equipped")
+		Out("[Craft] Belt Pouch and equipment pack already equipped")
 		Return True
 	EndIf
 
@@ -1443,10 +1467,26 @@ Func Leveler_ExtendInventory()
 	Local $l_i_BagsToBuy = $l_i_BagsNeeded - $l_i_BagsHave
 	If $l_i_BagsToBuy < 0 Then $l_i_BagsToBuy = 0
 
-	Local $l_b_NeedPouch = (Not Leveler_IsInventoryBagEquipped($GC_I_INVENTORY_BELT_POUCH) _
+	Local $l_b_NeedPouch = (Not Leveler_HasBeltPouch() _
 			And Leveler_FindBagItemInInventory($MODEL_BELT_POUCH) = 0)
+	Local $l_b_NeedPack = (Not Leveler_HasEquipmentPack() _
+			And Leveler_FindEquipmentPackInInventory() = 0)
 
-	If $l_i_BagsToBuy > 0 Or $l_b_NeedPouch Then
+	Local $l_i_GoldNeed = ($l_i_BagsToBuy * 100)
+	If $l_b_NeedPouch Then $l_i_GoldNeed += 100
+	If $l_b_NeedPack Then $l_i_GoldNeed += $SMALL_EQUIPMENT_PACK_GOLD
+	If $l_i_GoldNeed > 0 And Item_GetInventoryInfo("GoldCharacter") < $l_i_GoldNeed Then
+		If Not Leveler_OpenXunlaiStorage() Then
+			Out("[Craft] Could not open Xunlai to withdraw gold for bags")
+			Return False
+		EndIf
+		If Not Leveler_EnsureCharacterGold($l_i_GoldNeed) Then
+			Out("[Craft] Need " & $l_i_GoldNeed & " gold for bags and the Small Equipment Pack")
+			Return False
+		EndIf
+	EndIf
+
+	If $l_i_BagsToBuy > 0 Or $l_b_NeedPouch Or $l_b_NeedPack Then
 		Local $l_i_OpenTry
 		Local $l_b_MerchantOpen = False
 		For $l_i_OpenTry = 1 To 3
@@ -1470,6 +1510,8 @@ Func Leveler_ExtendInventory()
 			If Not Leveler_WaitForCrafterOffer($MODEL_BAG) Then Return False
 		ElseIf $l_b_NeedPouch Then
 			If Not Leveler_WaitForCrafterOffer($MODEL_BELT_POUCH) Then Return False
+		ElseIf $l_b_NeedPack Then
+			If Not Leveler_WaitForCrafterOffer($MODEL_SMALL_EQUIPMENT_PACK) Then Return False
 		EndIf
 
 		Local $i
@@ -1494,10 +1536,21 @@ Func Leveler_ExtendInventory()
 			Sleep(250)
 		EndIf
 
+		If $l_b_NeedPack Then
+			Out("[Craft] Buying Small Equipment Pack model " & $MODEL_SMALL_EQUIPMENT_PACK)
+			If Not Leveler_WaitForCrafterOffer($MODEL_SMALL_EQUIPMENT_PACK) Then Return False
+			If Not Merchant_BuyItem($MODEL_SMALL_EQUIPMENT_PACK, 1, False) Then
+				Out("[Craft] Merchant_BuyItem failed for Small Equipment Pack")
+				Return False
+			EndIf
+			Sleep(400)
+		EndIf
+
 		If $l_i_BagsToBuy > 0 Then Leveler_WaitForBagModel($MODEL_BAG, 4000)
 		If $l_b_NeedPouch Then Leveler_WaitForBagModel($MODEL_BELT_POUCH, 4000)
+		If $l_b_NeedPack Then Leveler_WaitForBagModel($MODEL_SMALL_EQUIPMENT_PACK, 4000)
 	Else
-		Out("[Craft] Bags/pouch already in inventory — skipping merchant")
+		Out("[Craft] Bags, pouch, and equipment pack already in inventory — skipping merchant")
 		Sleep(150)
 	EndIf
 
@@ -1513,9 +1566,26 @@ Func Leveler_ExtendInventory()
 		Out("[Craft] Failed to equip Bag2")
 		Return False
 	EndIf
+	If Not Leveler_EquipEquipmentPack() Then
+		Out("[Craft] Failed to equip Small Equipment Pack")
+		Return False
+	EndIf
 
-	Out("[Craft] Inventory bags equipped")
+	Out("[Craft] Inventory bags and Small Equipment Pack equipped")
 	Return True
+EndFunc
+
+; Equip the equipment pack already in bags. Uses the pack's model so a larger pack still equips.
+Func Leveler_EquipEquipmentPack()
+	If Leveler_HasEquipmentPack() Then Return True
+	Local $l_i_Item = Leveler_FindEquipmentPackInInventory()
+	If $l_i_Item = 0 Then
+		Out("[Craft] Equipment pack not in inventory")
+		Return False
+	EndIf
+	Local $l_i_Model = Item_GetItemInfoByPtr(Item_GetItemPtr($l_i_Item), "ModelID")
+	If $l_i_Model = 0 Then $l_i_Model = $MODEL_SMALL_EQUIPMENT_PACK
+	Return Leveler_EquipInventoryBag($l_i_Model, $GC_I_INVENTORY_EQUIPMENT_PACK)
 EndFunc
 
 #EndRegion Bags

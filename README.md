@@ -30,7 +30,7 @@ A character with no progress file is checked from the quest log, map, and gear. 
 
 ## Scope
 
-1. Shing Jea start: secondary, Xunlai, weapon, monastery armor, starter armor, bags.
+1. Shing Jea start: secondary, Xunlai, weapon, monastery armor, starter armor, bags, and a Small Equipment Pack.
 2. Minister Cho's Estate, then the Shing Jea skill trainer, then the Zaishen Minister Cho mission.
 3. Island story: Lost Treasure, Tengu quests, Seitung armor, Zen Daijun, the second trainer visit, then the Zaishen Zen Daijun mission.
 4. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox.
