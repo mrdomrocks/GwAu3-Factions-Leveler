@@ -2249,6 +2249,11 @@ Func Leveler_Step_AMastersBurden()
 		Return True
 	EndIf
 
+	; Previous steps end in Kaineng Center. The quest route starts at The Marketplace.
+	If Map_GetMapID() = $MAP_KAINENG And Leveler_IsOutpost() Then
+		If Not Leveler_Travel($MAP_MARKETPLACE) Then Return False
+	EndIf
+
 	; To Marketplace accepts #349 in Seitung. Recover here if that was skipped.
 	If Not Leveler_HasQuest($QUEST_MASTERS_BURDEN) Then
 		If Not Leveler_Travel($MAP_SEITUNG) Then Return False

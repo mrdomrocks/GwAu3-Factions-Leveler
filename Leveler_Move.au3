@@ -748,7 +748,8 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 			If Map_IsMapUnlocked($MAP_MARKETPLACE) Then Return $a_i_Map = $MAP_MARKETPLACE
 			Return $a_i_Map = $MAP_KAINENG_DOCKS
 		Case $LEVELER_STEP_BURDEN
-			Return $a_i_Map = $MAP_WAJJUN Or $a_i_Map = $MAP_KAINENG_DOCKS Or $a_i_Map = $MAP_MARKETPLACE Or $a_i_Map = $MAP_KAINENG Or $a_i_Map = $MAP_SEITUNG
+			; Kaineng Center is where the previous steps finish. Leave it and map-travel to The Marketplace.
+			Return $a_i_Map = $MAP_WAJJUN Or $a_i_Map = $MAP_KAINENG_DOCKS Or $a_i_Map = $MAP_MARKETPLACE Or $a_i_Map = $MAP_SEITUNG
 		Case $LEVELER_STEP_TO_KC
 			If Map_IsMapUnlocked($MAP_KAINENG) Then Return $a_i_Map = $MAP_KAINENG
 			Return $a_i_Map = $MAP_BUKDEK Or $a_i_Map = $MAP_WAJJUN Or $a_i_Map = $MAP_MARKETPLACE
