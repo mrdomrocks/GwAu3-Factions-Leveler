@@ -29,6 +29,7 @@ Leveler_EnsureAdmin()
 #include "Leveler_Mission.au3"
 #include "Leveler_Craft.au3"
 #include "Leveler_Status.au3"
+#include "Leveler_Stars.au3"
 #include "Leveler_Steps.au3"
 
 Global Const $GC_B_LOAD_LOGGED_CHARS = True
@@ -59,7 +60,7 @@ Next
 #Region GUI
 $g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 640, 480, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
 GUISetBkColor(0xEAEAEA, $g_h_MainGui)
-GUICtrlCreateGroup("Factions Leveler  -  through remaining secondary professions", 8, 8, 624, 464)
+GUICtrlCreateGroup("Factions Leveler  -  through Closer to the Stars", 8, 8, 624, 464)
 
 Global $g_h_NameCombo
 If $GC_B_LOAD_LOGGED_CHARS Then

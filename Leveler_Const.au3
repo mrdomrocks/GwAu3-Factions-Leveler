@@ -5,6 +5,7 @@
 #Region Steps
 ; GUI / dispatcher order follows Py4GW create_bot_routine through the Eye of the North pool.
 ; After the pool: Gunnar's Hold, Kilroy Stonekin, farm until level 20, then An Unwelcome Guest.
+; After Olias, and before the optional secondary unlock: Mayhem in the Market through Nahpui Quarter.
 ; Cho and Zen missions use the ZaishenRunner mission routes.
 Global Const $LEVELER_STEP_OVERLOOK = 0
 Global Const $LEVELER_STEP_PARTY = 1
@@ -44,10 +45,15 @@ Global Const $LEVELER_STEP_TO_LA = 34
 Global Const $LEVELER_STEP_TO_KAMADAN = 35
 Global Const $LEVELER_STEP_TO_DOCKS = 36
 Global Const $LEVELER_STEP_UNLOCK_OLIAS = 37
-Global Const $LEVELER_STEP_UNLOCK_PROFS = 38
-Global Const $LEVELER_STEP_DONE = 39
-Global Const $LEVELER_STEP_COUNT = 40
-Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen-end-profs"
+Global Const $LEVELER_STEP_MAYHEM = 38
+Global Const $LEVELER_STEP_VIZUNAH = 39
+Global Const $LEVELER_STEP_ORACLE = 40
+Global Const $LEVELER_STEP_CLOSER_STARS = 41
+Global Const $LEVELER_STEP_NAHPUI = 42
+Global Const $LEVELER_STEP_UNLOCK_PROFS = 43
+Global Const $LEVELER_STEP_DONE = 44
+Global Const $LEVELER_STEP_COUNT = 45
+Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen-closer-stars"
 
 Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"Exit Monastery Overlook", _
@@ -88,6 +94,11 @@ Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"To Kamadan", _
 		"To Consulate Docks", _
 		"Unlock Olias", _
+		"Quest: Mayhem in the Market", _
+		"Vizunah Square Mission", _
+		"Quest: Finding the Oracle", _
+		"Quest: Closer to the Stars", _
+		"Nahpui Quarter Mission", _
 		"Unlock Remaining Secondary Professions", _
 		"Done" _
 		]
@@ -142,6 +153,14 @@ Global Const $MAP_CONSULATE = 429 ; Consulate
 Global Const $MAP_DOCKS = 493 ; Consulate Docks
 Global Const $MAP_BLOODSTONE_FEN = 471 ; Bloodstone Fen
 Global Const $MAP_GTOB = 248 ; Great Temple of Balthazar
+Global Const $MAP_UNDERCITY = 241 ; The Undercity
+Global Const $MAP_VIZUNAH = 291 ; Vizunah Square (Local Quarter)
+Global Const $MAP_VIZUNAH_MISSION = 215 ; Vizunah Square mission
+Global Const $MAP_DRAGONS_THROAT = 274 ; Dragon's Throat
+Global Const $MAP_SHADOWS_PASSAGE = 232 ; Shadow's Passage
+Global Const $MAP_NAHPUI = 216 ; Nahpui Quarter (mission outpost)
+Global Const $MAP_NAHPUI_MISSION = 265 ; Nahpui Quarter mission
+Global Const $MAP_SENJI = 51 ; Senji's Corner
 ; The Purveyor. Dialog 0x8D grants the infinite salvage and identification kits.
 Global Const $PURVEYOR_X = -6937.35
 Global Const $PURVEYOR_Y = -4997.84
@@ -178,6 +197,9 @@ Global Const $QUEST_PUNCH_EXTRAVAGANZA = 856 ; Kilroy Stonekin's Punch-Out Extra
 Global Const $QUEST_CHAOS_KRYTA = 479 ; Chaos in Kryta
 Global Const $QUEST_SUNSPEARS_CANTHA = 724 ; Sunspears in Cantha
 Global Const $QUEST_OLIAS = 782 ; All for One and One for Justice
+Global Const $QUEST_MAYHEM = 376 ; Mayhem in the Market
+Global Const $QUEST_FINDING_ORACLE = 356 ; Finding the Oracle
+Global Const $QUEST_CLOSER_STARS = 357 ; Closer to the Stars
 
 #EndRegion Quests
 
@@ -317,6 +339,38 @@ Global Const $DIALOG_OLIAS_ACCEPT = 0x830E01
 Global Const $DIALOG_OLIAS_STEP2 = 0x830E04
 Global Const $DIALOG_OLIAS_FIGO = 0x84
 Global Const $DIALOG_OLIAS_COMPLETE = 0x830E07
+Global Const $DIALOG_MAYHEM_ACCEPT = 0x817801
+Global Const $DIALOG_MAYHEM_STEP = 0x817804
+Global Const $DIALOG_MAYHEM_COMPLETE = 0x817807
+Global Const $DIALOG_ORACLE_ACCEPT = 0x816401
+Global Const $DIALOG_ORACLE_STEP = 0x816404
+Global Const $DIALOG_ORACLE_COMPLETE = 0x816407
+Global Const $DIALOG_STARS_ACCEPT = 0x816501
+Global Const $DIALOG_STARS_STEP = 0x816504
+Global Const $DIALOG_STARS_COMPLETE = 0x816507
+Global Const $DIALOG_ZONE_GO = 0x800008
+Global Const $DIALOG_ZONE_LETS_GO = 0x800009
+Global Const $DIALOG_ZONE_YES = 0x80000B
+Global Const $GREICO_DOCKS_X = 9963.00
+Global Const $GREICO_DOCKS_Y = 20135.00
+Global Const $MARKET_DOCKS_X = 11295.00
+Global Const $MARKET_DOCKS_Y = 19509.00
+Global Const $DOCKS_MARKET_X = 12003.00
+Global Const $DOCKS_MARKET_Y = 18529.00
+Global Const $MARKET_WAJJUN_X = 10672.00
+Global Const $MARKET_WAJJUN_Y = 14376.00
+Global Const $PEI_VIZUNAH_X = -7662.00
+Global Const $PEI_VIZUNAH_Y = -16661.00
+Global Const $GOSUH_X = -11951.00
+Global Const $GOSUH_Y = 5967.00
+Global Const $NIKA_X = 7539.00
+Global Const $NIKA_Y = -4371.00
+Global Const $BIHZUN_X = -247.00
+Global Const $BIHZUN_Y = 10751.00
+Global Const $KOU_X = 9001.00
+Global Const $KOU_Y = -19742.00
+Global Const $ADEPT_NAI_X = -19612.00
+Global Const $ADEPT_NAI_Y = 9541.00
 Global Const $DIALOG_PROF_WARRIOR = 0x184
 Global Const $DIALOG_PROF_RANGER = 0x284
 Global Const $DIALOG_PROF_MONK = 0x384
@@ -519,7 +573,8 @@ Global Enum $LEVELER_Q_FORMING, $LEVELER_Q_SECONDARY, $LEVELER_Q_FORMAL, $LEVELE
 		$LEVELER_Q_CURE, $LEVELER_Q_TOSAI, $LEVELER_Q_BURDEN, $LEVELER_Q_EARTH, _
 		$LEVELER_Q_DESTROYERS, $LEVELER_Q_VANGUARD, $LEVELER_Q_ALLIES, $LEVELER_Q_ASURA, _
 		$LEVELER_Q_UNWELCOME, $LEVELER_Q_NORNBEAR, $LEVELER_Q_PUNCH, $LEVELER_Q_CHAOS, _
-		$LEVELER_Q_SUNSPEARS, $LEVELER_Q_OLIAS, $LEVELER_Q_COUNT
+		$LEVELER_Q_SUNSPEARS, $LEVELER_Q_OLIAS, $LEVELER_Q_MAYHEM, $LEVELER_Q_ORACLE, _
+		$LEVELER_Q_STARS, $LEVELER_Q_COUNT
 Global $g_ab_QuestDone[$LEVELER_Q_COUNT]
 
 #EndRegion Quest Flags

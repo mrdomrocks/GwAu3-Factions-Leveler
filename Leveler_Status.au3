@@ -111,6 +111,12 @@ Func Leveler_QuestFlagIndex($a_i_QuestID)
 			Return $LEVELER_Q_SUNSPEARS
 		Case $QUEST_OLIAS
 			Return $LEVELER_Q_OLIAS
+		Case $QUEST_MAYHEM
+			Return $LEVELER_Q_MAYHEM
+		Case $QUEST_FINDING_ORACLE
+			Return $LEVELER_Q_ORACLE
+		Case $QUEST_CLOSER_STARS
+			Return $LEVELER_Q_STARS
 	EndSwitch
 	Return -1
 EndFunc
@@ -162,6 +168,12 @@ Func Leveler_QuestIDFromFlag($a_i_Flag)
 			Return $QUEST_SUNSPEARS_CANTHA
 		Case $LEVELER_Q_OLIAS
 			Return $QUEST_OLIAS
+		Case $LEVELER_Q_MAYHEM
+			Return $QUEST_MAYHEM
+		Case $LEVELER_Q_ORACLE
+			Return $QUEST_FINDING_ORACLE
+		Case $LEVELER_Q_STARS
+			Return $QUEST_CLOSER_STARS
 	EndSwitch
 	Return 0
 EndFunc
@@ -628,7 +640,7 @@ Func Leveler_StatusCheck()
 	Local $l_b_ToZenPath = $l_i_Map = $MAP_JAYA Or $l_i_Map = $MAP_HAIJU
 	Local $l_b_ShingJea = Map_IsMapUnlocked($MAP_SHING_JEA) Or $l_i_Map = $MAP_SHING_JEA Or $l_b_Cho Or $l_b_RanMusu Or $l_b_Seitung
 	Local $l_b_SeitungArmor = Leveler_HasSeitungArmor()
-	Local $l_b_Marketplace = Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_i_Map = $MAP_KAINENG_DOCKS Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN Or $l_i_Map = $MAP_KAINENG
+	Local $l_b_Marketplace = Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_i_Map = $MAP_KAINENG_DOCKS Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN Or $l_i_Map = $MAP_KAINENG Or Leveler_IsStarsChainMap($l_i_Map)
 	Local $l_b_Kaineng = Map_IsMapUnlocked($MAP_KAINENG) Or $l_i_Map = $MAP_KAINENG
 	Local $l_b_MaxArmor = Leveler_HasMaxArmor()
 	Local $l_b_Eotn = Leveler_EotnUnlocked() Or Leveler_IsEotnMap($l_i_Map) Or $l_i_Map = $MAP_HOM Or $l_i_Map = $MAP_AB
@@ -694,7 +706,7 @@ Func Leveler_StatusCheck()
 	; A character already past Zen does not go back to Shing Jea for the second trainer visit.
 	$g_ab_StepDone[$LEVELER_STEP_SKILLS2] = Leveler_Skills2Unlocked() Or $l_b_Marketplace Or $l_b_Kaineng Or $l_b_Eotn
 	$g_ab_StepDone[$LEVELER_STEP_ZEN_MISSION] = $l_b_Marketplace Or ($l_b_ZenOp And $l_i_Map = $MAP_SEITUNG And Map_GetInstanceInfo("IsOutpost") And Not $l_b_ToZenPath)
-	$g_ab_StepDone[$LEVELER_STEP_TO_MARKET] = (Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_b_Kaineng Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN) And $l_i_Map <> $MAP_KAINENG_DOCKS
+	$g_ab_StepDone[$LEVELER_STEP_TO_MARKET] = (Map_IsMapUnlocked($MAP_MARKETPLACE) Or $l_i_Map = $MAP_MARKETPLACE Or $l_b_Kaineng Or $l_i_Map = $MAP_BUKDEK Or $l_i_Map = $MAP_WAJJUN Or Leveler_IsStarsChainMap($l_i_Map)) And ($l_i_Map <> $MAP_KAINENG_DOCKS Or Map_IsMapUnlocked($MAP_MARKETPLACE))
 	$g_ab_StepDone[$LEVELER_STEP_TO_KC] = $l_b_Kaineng
 	$g_ab_StepDone[$LEVELER_STEP_MAX_ARMOR] = Leveler_ArmorSetEquipped(Leveler_GetMaxArmorPieces())
 	$g_ab_StepDone[$LEVELER_STEP_DESTROY_SEITUNG] = $g_ab_StepDone[$LEVELER_STEP_MAX_ARMOR] And Not $l_b_SeitungArmor
@@ -729,6 +741,11 @@ Func Leveler_StatusCheck()
 	$g_ab_StepDone[$LEVELER_STEP_TO_KAMADAN] = $l_b_Kamadan
 	$g_ab_StepDone[$LEVELER_STEP_TO_DOCKS] = $l_b_Docks
 	$g_ab_StepDone[$LEVELER_STEP_UNLOCK_OLIAS] = Leveler_HasOliasUnlocked() Or (Leveler_IsQuestDone($QUEST_OLIAS) And Not Leveler_HasIncompleteQuest($QUEST_OLIAS))
+	$g_ab_StepDone[$LEVELER_STEP_MAYHEM] = Leveler_MayhemDone()
+	$g_ab_StepDone[$LEVELER_STEP_VIZUNAH] = Leveler_VizunahDone()
+	$g_ab_StepDone[$LEVELER_STEP_ORACLE] = Leveler_OracleDone()
+	$g_ab_StepDone[$LEVELER_STEP_CLOSER_STARS] = Leveler_CloserStarsDone()
+	$g_ab_StepDone[$LEVELER_STEP_NAHPUI] = Leveler_NahpuiDone()
 	; Olias in the log / reward-ready means this character is past Unwelcome/Seitung.
 	If Not Leveler_HasOliasUnlocked() And (Leveler_HasIncompleteQuest($QUEST_OLIAS) Or Leveler_OliasReadyToTurnIn()) Then
 		Local $l_i_BeforeOlias
@@ -744,7 +761,7 @@ Func Leveler_StatusCheck()
 	Else
 		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = True
 	EndIf
-	$g_ab_StepDone[$LEVELER_STEP_DONE] = $g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS]
+	$g_ab_StepDone[$LEVELER_STEP_DONE] = $g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] And $g_ab_StepDone[$LEVELER_STEP_NAHPUI]
 
 	; No fill-forward. Account skills, storage pointers, and courtyard unlocks
 	; must not mark the tutorial quests complete on a fresh character.
@@ -1069,14 +1086,13 @@ Func Leveler_ResumeFromProgress()
 			EndIf
 		EndIf
 	EndIf
-	; Step 39 used to be To Longeye's Edge. That same index is now Done, so a
-	; finished or skipped trainer visit can resume as complete. Reopen it when
-	; the optional box is on and the professions are still locked.
-	If $l_i_Next >= $LEVELER_STEP_DONE And Leveler_WantsAllSecondaries() And Not Leveler_RemainingSecondariesUnlocked() Then
-		If $l_i_Last >= $LEVELER_STEP_UNLOCK_OLIAS Or Leveler_HasOliasUnlocked() Then
+	; A finished or skipped trainer visit can resume as complete. Reopen it when
+	; the optional box is on, Nahpui Quarter is done, and the professions are still locked.
+	If $l_i_Next >= $LEVELER_STEP_DONE And Leveler_WantsAllSecondaries() And Not Leveler_RemainingSecondariesUnlocked() And Leveler_NahpuiDone() Then
+		If $l_i_Last >= $LEVELER_STEP_NAHPUI Or Leveler_HasOliasUnlocked() Then
 			Out("Unlock All Secondary Professions is on. Going to the Great Temple trainers.")
 			$l_i_Next = $LEVELER_STEP_UNLOCK_PROFS
-			$l_i_Last = $LEVELER_STEP_UNLOCK_OLIAS
+			$l_i_Last = $LEVELER_STEP_NAHPUI
 			If $l_s_Name <> "" Then
 				If Leveler_WriteProgressThrough($l_s_Name, $l_i_Last, False, $l_i_Next) Then
 					$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)

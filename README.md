@@ -1,8 +1,8 @@
 # GwAu3 Factions Leveler
 
-AutoIt3 conversion of the Py4GW **Factions Character Leveler**. The original widget was developed by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). This script follows the Py4GW Factions Character Leveler route through Eye of the North and Olias. It does not complete the Factions campaign.
+AutoIt3 conversion of the Py4GW **Factions Character Leveler**. The original widget was developed by **Apo** and **Wick** (Divinus) for [Py4GW](https://github.com/apoguita/Py4GW_Reforged). This script follows the Py4GW Factions Character Leveler route through Eye of the North and Olias, then the Py4GW Weh no Su route through Nahpui Quarter. Remaining Factions missions after that are left undone.
 
-Step order follows `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py` through the Eye of the North pool. After the pool the route is Gunnar's Hold, Kilroy Stonekin, the level 20 farm, then An Unwelcome Guest. Minister Cho's Estate and Zen Daijun use the mission routes from ZaishenRunner.
+Step order follows `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py` through the Eye of the North pool. After the pool the route is Gunnar's Hold, Kilroy Stonekin, the level 20 farm, then An Unwelcome Guest. After Olias the route follows `Bots/Ewoog_Scripts/Factions - We no Su.py` through Nahpui Quarter. Minister Cho's Estate and Zen Daijun use the mission routes from ZaishenRunner.
 
 The main script is `Factions_Character_Leveler.au3`. It includes `../../API/_GwAu3.au3` and the Pathfinder plugin.
 
@@ -38,5 +38,6 @@ A character with no progress file is checked from the quest log, map, and gear. 
 4. Kaineng: Marketplace, max armor, Search for a Cure, Master's Burden, Mox.
 5. Eye of the North pool and heroes, then Gunnar's Hold, Kilroy Stonekin, and Punch-Out Extravaganza until level 20.
 6. An Unwelcome Guest after level 20, then Lion's Arch, Kamadan, Consulate Docks, and Olias. Lion's Arch is map 55, or map 809 during Wintersday. Kamadan is map 449, or map 819 during Wintersday.
-7. Remaining secondaries stay optional. The route ends after that step.
-8. Mainland Factions missions after Kaineng are left undone. Longeye's Ledge and the Vaettir NPC are left undone.
+7. After Olias, and before the optional secondary unlock: Mayhem in the Market, Vizunah Square, Finding the Oracle, Closer to the Stars, and Nahpui Quarter.
+8. Remaining secondaries stay optional. The route ends after that step.
+9. Longeye's Ledge and the Vaettir NPC are left undone.
