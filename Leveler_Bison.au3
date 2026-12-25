@@ -3,7 +3,8 @@
 ; Bison Cup after the level 20 farm.
 ; Magni the Bison stands at 17763, -11467 in Gunnar's Hold.
 ; Round 1 is accepted with 0x834A01, then 0x834A05.
-; Gellir Frostshield charges 100 gold and sends the character to map 700.
+; Gellir Frostshield stands at 17944, -11846. Dialog 0x84 enters the tournament.
+; Each round starts in the side room. Walk the arena path, then fight.
 ; Six solo rounds, then the Final Round reward from Magni.
 
 #Region Bison Progress
@@ -178,8 +179,8 @@ Func Leveler_BisonEnterTournament()
 		Return False
 	EndIf
 
-	; Stand at Magni first so the tournament NPCs are in range, then find Gellir by name.
-	Leveler_MoveTo($MAGNI_X, $MAGNI_Y, False)
+	; Gellir stands beside Magni. Walk to Gellir's recorded position.
+	Leveler_MoveTo($GELLIR_X, $GELLIR_Y, False)
 	If Map_GetMapID() <> $MAP_GUNNAR Then Return Map_GetMapID() = $MAP_BISON_TOURNEY
 
 	Local $l_i_Try
@@ -191,7 +192,7 @@ Func Leveler_BisonEnterTournament()
 			ContinueLoop
 		EndIf
 		Local $l_h_Wait = TimerInit()
-		While Map_GetMapID() = $MAP_GUNNAR And Not Map_GetInstanceInfo("IsLoading") And TimerDiff($l_h_Wait) < 8000
+		While Map_GetMapID() = $MAP_GUNNAR And Not Map_GetInstanceInfo("IsLoading") And TimerDiff($l_h_Wait) < 12000
 			If $g_b_LevelerPaused Then Return False
 			Sleep(200)
 		WEnd
@@ -210,36 +211,13 @@ Func Leveler_BisonEnterTournament()
 	Return False
 EndFunc
 
-; Open Gellir and send the quest update for the active round.
-; GwAu3 Ui_UpdateQuest sends 0x008 plus the quest id plus 04.
+; Walk to Gellir at 17944, -11846 and send 0x84 to enter the tournament.
 Func Leveler_BisonTalkGellir($a_i_Quest)
-	Local $l_i_Npc = Leveler_BisonFindNamed("Gellir")
-	If $l_i_Npc = 0 Then
-		Leveler_MoveTo($MAGNI_X, $MAGNI_Y, False)
-		$l_i_Npc = Leveler_BisonFindNamed("Gellir")
-	EndIf
-	If $l_i_Npc = 0 Then
-		Local $l_f_MX = 0
-		Local $l_f_MY = 0
-		Leveler_FillQuestMarker($a_i_Quest, $l_f_MX, $l_f_MY)
-		If $l_f_MX <> 0 Or $l_f_MY <> 0 Then
-			Out("[Bison] Gellir Frostshield is not in range. Walking to the quest marker.")
-			Leveler_MoveTo($l_f_MX, $l_f_MY, False)
-			$l_i_Npc = Leveler_BisonFindNamed("Gellir")
-		EndIf
-	EndIf
-	If $l_i_Npc = 0 Then
-		Out("[Bison] Gellir Frostshield not found")
-		Return False
-	EndIf
-	Local $l_f_X = Agent_GetAgentInfo($l_i_Npc, "X")
-	Local $l_f_Y = Agent_GetAgentInfo($l_i_Npc, "Y")
-	Out("[Bison] Walking to Gellir Frostshield at " & Round($l_f_X, 2) & ", " & Round($l_f_Y, 2))
-	If Leveler_BisonTalkAgent($l_i_Npc) = 0 Then Return False
-	; Same packet Ui_UpdateQuest sends: 0x008, the quest id, then 04.
-	Local $l_i_Dialog = Number("0x008" & Hex($a_i_Quest, 3) & "04")
-	Out("[Bison] Gellir quest update 0x" & Hex($l_i_Dialog) & " for #" & $a_i_Quest)
-	Game_Dialog($l_i_Dialog)
+	Out("[Bison] Entering the tournament for quest #" & $a_i_Quest)
+	Out("[Bison] Walking to Gellir Frostshield at " & $GELLIR_X & ", " & $GELLIR_Y)
+	If Leveler_BisonTalkNamed("Gellir", $GELLIR_X, $GELLIR_Y) = 0 Then Return False
+	Out("[Bison] Gellir dialog 0x84")
+	Game_Dialog($DIALOG_BISON_ENTER)
 	Sleep(700)
 	Return True
 EndFunc
@@ -317,6 +295,15 @@ Func Leveler_BisonFightRound()
 		If Agent_GetAgentInfo(-2, "IsDead") Then Return Leveler_BisonWaitReturn()
 		Sleep(200)
 	WEnd
+	If Map_GetMapID() <> $MAP_BISON_TOURNEY Then Return Leveler_BisonAfterRound()
+	; Py4GW tournament path out of the side room and into the ring.
+	Leveler_MoveTo(18597.83, -10787.19, True)
+	If Map_GetMapID() <> $MAP_BISON_TOURNEY Then Return Leveler_BisonAfterRound()
+	Leveler_MoveTo(18715.88, -10922.83, True)
+	If Map_GetMapID() <> $MAP_BISON_TOURNEY Then Return Leveler_BisonAfterRound()
+	Leveler_MoveTo(18790.54, -11002.89, True)
+	If Map_GetMapID() <> $MAP_BISON_TOURNEY Then Return Leveler_BisonAfterRound()
+	Leveler_MoveTo(18816.43, -11083.93, True)
 
 	Local $l_h_Fight = TimerInit()
 	Local $l_b_SawFoe = False
