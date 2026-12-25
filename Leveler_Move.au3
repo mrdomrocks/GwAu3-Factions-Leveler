@@ -1117,6 +1117,18 @@ Func Leveler_GetAgentByModel($a_i_Model)
 	Return 0
 EndFunc
 
+; Profession Changer at the Great Temple. Name first, then Py4GW model 201, then the changer coordinate.
+Func Leveler_GetProfessionChanger()
+	Local $l_i_Npc = Leveler_GetAgentByName("Profession Changer")
+	If $l_i_Npc <> 0 Then Return $l_i_Npc
+	Local $l_i_Max = Agent_GetMaxAgents()
+	For $i = 1 To $l_i_Max - 1
+		If Not Leveler_IsTalkNpc($i) Then ContinueLoop
+		If Agent_GetAgentInfo($i, "PlayerNumber") = $MODEL_GTOB_TRAINER Then Return $i
+	Next
+	Return Leveler_GetNearestNPCAt($GTOB_CHANGER_X, $GTOB_CHANGER_Y, 600)
+EndFunc
+
 ; True for the known Master Togo model IDs.
 Func Leveler_IsTogoModel($a_i_Model)
 	If $a_i_Model = $MODEL_TOGO_1 Then Return True

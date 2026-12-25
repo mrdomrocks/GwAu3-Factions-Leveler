@@ -1095,7 +1095,7 @@ Func Leveler_ResumeFromProgress()
 	; the optional box is on, Olias is unlocked, and the professions are still locked.
 	If $l_i_Next >= $LEVELER_STEP_DONE And Leveler_WantsAllSecondaries() And Not Leveler_RemainingSecondariesUnlocked() And Leveler_HasOliasUnlocked() Then
 		If $l_i_Last >= $LEVELER_STEP_UNLOCK_OLIAS Or Leveler_HasOliasUnlocked() Then
-			Out("Unlock All Secondary Professions is on. Going to the Great Temple trainers.")
+			Out("Unlock All Secondary Professions is on. Going to the Great Temple Profession Changer.")
 			$l_i_Next = $LEVELER_STEP_UNLOCK_PROFS
 			$l_i_Last = $LEVELER_STEP_UNLOCK_OLIAS
 			If $l_s_Name <> "" Then

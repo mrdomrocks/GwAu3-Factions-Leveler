@@ -630,7 +630,7 @@ Func GuiButtonHandler()
 
 		Case $g_h_UnlockProfsCheckbox
 			If GetChecked($g_h_UnlockProfsCheckbox) Then
-				Out("Unlock All Secondary Professions is on. Trainers at the Great Temple will be paid.")
+				Out("Unlock All Secondary Professions is on. The Profession Changer at the Great Temple will be paid.")
 			Else
 				Out("Unlock All Secondary Professions is off. That step will be skipped.")
 			EndIf

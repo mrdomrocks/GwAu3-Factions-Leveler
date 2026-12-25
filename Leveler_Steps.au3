@@ -3726,8 +3726,8 @@ Func Leveler_OliasReturnToKamadan()
 	Return True
 EndFunc
 
-; Dialog IDs used at the Great Temple to unlock remaining secondaries.
-Func Leveler_UnlockTrainerDialogs()
+; Send the Py4GW Profession Changer dialogs for every profession except the primary.
+Func Leveler_SendProfessionChangerDialogs()
 	Local $l_i_Prof = Leveler_PrimaryProfession()
 	Local $l_ai_All[10] = [ _
 			$DIALOG_PROF_WARRIOR, _
@@ -3753,21 +3753,33 @@ Func Leveler_UnlockTrainerDialogs()
 			$GC_I_PROFESSION_PARAGON, _
 			$GC_I_PROFESSION_DERVISH _
 			]
+	Local $l_i_Npc = Leveler_GetProfessionChanger()
+	If $l_i_Npc = 0 Then
+		Out("[Step] Profession Changer was not found at the Great Temple.")
+		Return False
+	EndIf
+	Out("[Step] Talking to the Profession Changer")
 	Local $i
 	For $i = 0 To 9
 		If $l_ai_Skip[$i] = $l_i_Prof Then ContinueLoop
-		Leveler_TalkModel($MODEL_GTOB_TRAINER, $l_ai_All[$i])
+		$l_i_Npc = Leveler_GetProfessionChanger()
+		If $l_i_Npc = 0 Then
+			Out("[Step] Profession Changer was not found at the Great Temple.")
+			Return False
+		EndIf
+		Out("[Step] Sending Profession Changer dialog 0x" & Hex($l_ai_All[$i], 4))
+		If Not Leveler_TalkAndDialog($l_i_Npc, $l_ai_All[$i]) Then Return False
 		Sleep(400)
 	Next
 	Return True
 EndFunc
 
-; Unlock leftover secondary professions at the Great Temple of Balthazar.
+; Unlock leftover secondary professions at the Great Temple Profession Changer.
 Func Leveler_Step_UnlockSecondaryProfs()
 	$g_s_CurrentHeader = "Unlock Remaining Secondary Professions"
 	Out("=== " & $g_s_CurrentHeader & " ===")
 	If Not Leveler_WantsAllSecondaries() Then
-		Out("[Step] Unlock All Secondary Professions is off. Not spending gold at the trainers.")
+		Out("[Step] Unlock All Secondary Professions is off. Not spending gold at the Profession Changer.")
 		Return True
 	EndIf
 	If Leveler_RemainingSecondariesUnlocked() Then
@@ -3777,17 +3789,21 @@ Func Leveler_Step_UnlockSecondaryProfs()
 	If Not Leveler_Travel($MAP_GTOB) Then Return False
 	Item_WithdrawGold(5000)
 	Sleep(400)
-	If Not Leveler_MoveTo(-5540.40, -5733.11, False) Then Return False
-	If Not Leveler_MoveTo(-3151.22, -7255.13, False) Then Return False
-	Leveler_UnlockTrainerDialogs()
+	If Not Leveler_MoveTo($GTOB_PROF_PATH_X, $GTOB_PROF_PATH_Y, False) Then Return False
+	If Not Leveler_MoveTo($GTOB_CHANGER_X, $GTOB_CHANGER_Y, False) Then Return False
+	If Not Leveler_SendProfessionChangerDialogs() Then Return False
 	Sleep(1500)
 	If Leveler_RemainingSecondariesUnlocked() Then
 		Out("[Step] All professions including Paragon and Dervish are available to select")
-	Else
-		$g_b_SecondaryProfsTalked = True
-		Out("[Step] Secondary profession trainers talked")
+		Return True
 	EndIf
-	Return True
+	Local $l_i_Flags = Leveler_UnlockedProfessionFlags()
+	If $l_i_Flags = 0 Then
+		Out("[Step] Profession Changer dialogs were sent. Unlock flags were not readable.")
+		Return True
+	EndIf
+	Out("[Step] Profession Changer dialogs were sent, but not every profession is selectable yet.")
+	Return False
 EndFunc
 
 #EndRegion Post 20
