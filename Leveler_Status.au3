@@ -366,7 +366,7 @@ EndFunc
 Func Leveler_ReachedGunnarsHold()
 	If $g_b_ReachedGunnar Then Return True
 	Local $l_i_Map = Map_GetMapID()
-	If $l_i_Map = $MAP_GUNNAR Or $l_i_Map = $MAP_KILROY Or $l_i_Map = $MAP_FRONIS Then
+	If $l_i_Map = $MAP_GUNNAR Or $l_i_Map = $MAP_KILROY Or $l_i_Map = $MAP_FRONIS Or $l_i_Map = $MAP_BISON_TOURNEY Then
 		$g_b_ReachedGunnar = True
 		Return True
 	EndIf
@@ -556,7 +556,7 @@ Func Leveler_IsPastCureMap($a_i_Map = -1)
 	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
 	Switch $a_i_Map
 		Case $MAP_BOREAL, $MAP_TUNNELS, $MAP_ICE_CLIFF, $MAP_EOTN, $MAP_EOTN_EVENT, $MAP_HOM, $MAP_AB, $MAP_NORRHART, _
-				$MAP_GUNNAR, $MAP_KILROY, $MAP_FRONIS, $MAP_LIONS_ARCH, $MAP_LIONS_ARCH_WINTERSDAY, $MAP_LIONS_GATE, $MAP_BEJUNKAN, _
+				$MAP_GUNNAR, $MAP_KILROY, $MAP_FRONIS, $MAP_BISON_TOURNEY, $MAP_LIONS_ARCH, $MAP_LIONS_ARCH_WINTERSDAY, $MAP_LIONS_GATE, $MAP_BEJUNKAN, _
 				$MAP_KAMADAN, $MAP_KAMADAN_WINTERSDAY, $MAP_SUN_DOCKS, $MAP_CONSULATE, $MAP_DOCKS, $MAP_KC_SUNSPEARS, $MAP_BLOODSTONE_FEN, _
 				$MAP_LONGEYE, $MAP_BJORA, $MAP_JAGA, $MAP_EMBARK
 			Return True
@@ -734,6 +734,7 @@ Func Leveler_StatusCheck()
 		$g_ab_StepDone[$LEVELER_STEP_EOTN_POOL] = True
 	EndIf
 	$g_ab_StepDone[$LEVELER_STEP_FARM_20] = $g_ab_StepDone[$LEVELER_STEP_FARM_20] Or $l_i_Level >= 20
+	$g_ab_StepDone[$LEVELER_STEP_BISON] = Leveler_BisonCupDone()
 	If Not $g_ab_StepDone[$LEVELER_STEP_ATTR_2] Then $g_ab_StepDone[$LEVELER_STEP_ATTR_2] = Leveler_UnwelcomeGuestDone()
 	If Not $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] Then $g_ab_StepDone[$LEVELER_STEP_TO_GUNNAR] = Leveler_HasNornbearTracking() And Map_IsMapUnlocked($MAP_GUNNAR) And $l_i_Map <> $MAP_ICE_CLIFF And $l_i_Map <> $MAP_NORRHART And Not Leveler_IsEotnMap($l_i_Map) And $l_i_Map <> $MAP_HOM
 	$g_ab_StepDone[$LEVELER_STEP_KILROY] = Leveler_PunchClownDone()
