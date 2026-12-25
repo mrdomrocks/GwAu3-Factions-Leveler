@@ -994,7 +994,7 @@ EndFunc
 Func Leveler_ChoEscortDead()
 	If Not Leveler_DeadModelNear($MODEL_TOGO_CHO) And Not Leveler_DeadModelNear($MODEL_CHO_YIJO) Then Return False
 	Out("[Step] Master Togo or Yijo Tahn died; Minister Cho's Estate failed")
-	If Leveler_InFightInstance() Then Leveler_RecoverWipe()
+	If Leveler_InFightInstance() Then Leveler_RecoverWipe(True)
 	Return True
 EndFunc
 

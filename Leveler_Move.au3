@@ -1061,11 +1061,39 @@ EndFunc
 ; Aggro waits, spirit-rift interrupt, and danger checks.
 
 ; True when the party is defeated.
+; In a mission the player can be revived, so a death waits and is a wipe only after defeat.
 Func Leveler_IsWiped()
 	If Leveler_IsPunchoutMap() Or $g_b_FarmMode Then Return False
+	If Map_GetInstanceInfo("IsLoading") Then Return False
 	If Party_GetPartyContextInfo("IsDefeated") Then Return True
+	If Leveler_InMissionInstance() Then
+		If Agent_GetAgentInfo(-2, "IsDead") Then
+			If Not Leveler_WaitMissionRevive() Then Return Party_GetPartyContextInfo("IsDefeated")
+		EndIf
+		Return False
+	EndIf
 	If Party_IsWiped() Then Return True
 	Return False
+EndFunc
+
+; Dead in a mission: stay put until revived, defeated, paused, or the instance ends.
+; True when the player is alive again or no longer in the mission.
+Func Leveler_WaitMissionRevive()
+	If Not Agent_GetAgentInfo(-2, "IsDead") Then Return True
+	If Party_GetPartyContextInfo("IsDefeated") Then Return False
+	Out("[Step] Dead in the mission. Waiting to be revived.")
+	While Agent_GetAgentInfo(-2, "IsDead")
+		If $g_b_LevelerPaused Then Return False
+		If Party_GetPartyContextInfo("IsDefeated") Then Return False
+		If Map_GetInstanceInfo("IsLoading") Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
+		If Not Leveler_InMissionInstance() Then Return True
+		Sleep(250)
+	WEnd
+	Out("[Step] Revived. Continuing the mission.")
+	Return True
 EndFunc
 
 ; Dynamic obstacles for Pathfinder_MoveTo. Living enemies in detection range.
@@ -2177,13 +2205,36 @@ EndFunc
 ; Resign, return to outpost, retry the current step.
 
 ; Resign or travel back after a wipe. Punch-out stays in the instance and stands up.
-Func Leveler_RecoverWipe()
-	$g_b_SpiritRiftWatch = False
-	$g_b_UAIReady = False
-	$g_i_LastUAIMap = 0
+; A mission death does not resign: the player can be revived. $a_b_LeaveMission resigns
+; only when the mission itself has failed and the party has to leave.
+Func Leveler_RecoverWipe($a_b_LeaveMission = False)
 	If $g_b_FarmMode Or $g_b_KilroyMode Or Leveler_IsPunchoutMap() Then
 		Out("[Recover] Downed in punch-out. Staying in the instance and using skill 8.")
 		Leveler_HandleKilroyDeath()
+		Return True
+	EndIf
+
+	; Stay in the mission and keep the combat cache. The player can be revived.
+	If Not $a_b_LeaveMission And Leveler_InMissionInstance() And Not Party_GetPartyContextInfo("IsDefeated") Then
+		If Agent_GetAgentInfo(-2, "IsDead") Then
+			Out("[Recover] Dead in the mission. Waiting to be revived.")
+			Leveler_WaitMissionRevive()
+		EndIf
+		Return True
+	EndIf
+
+	$g_b_SpiritRiftWatch = False
+	$g_b_UAIReady = False
+	$g_i_LastUAIMap = 0
+
+	If Not $a_b_LeaveMission And Leveler_InMissionInstance() Then
+		Out("[Recover] Mission party defeated. Returning to outpost.")
+		If Not Leveler_ReturnFromDefeat() Then
+			Out("[Recover] Failed to reach an outpost.")
+			Return False
+		EndIf
+		Out("[Recover] Back in outpost. Settling before retry: " & $g_s_CurrentHeader)
+		Sleep(3000)
 		Return True
 	EndIf
 
