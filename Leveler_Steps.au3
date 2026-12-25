@@ -3824,7 +3824,7 @@ Func Leveler_TravelDialogMapChange($a_i_StartMap, $a_i_ArriveMap)
 EndFunc
 
 ; Pathfinder to the travel NPC coordinates, open the dialog, and send the IDs immediately.
-; In Gunnar's Hold the scout walk stays inside the town and does not use the Norrhart portal.
+; In Gunnar's Hold the scout walk follows the recorded town path to 14419, -8545.
 ; The Embark mesh stops about 500 short of Nagi, so the last stretch is Agent_GoNPC.
 ; $a_i_ArriveMap is the map this dialog should load. Any other map change is a failed walk.
 Func Leveler_SendTravelDialogs($a_s_Name, $a_s_Fallback, $a_f_X, $a_f_Y, $a_i_Dialog1, $a_i_Dialog2 = 0, $a_i_ArriveMap = 0)

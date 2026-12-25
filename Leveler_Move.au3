@@ -2099,40 +2099,6 @@ Func Leveler_FollowCoords(ByRef $a_af_Path, $a_b_Combat = False)
 	Return Not Leveler_IsWiped()
 EndFunc
 
-; Distance from a point to the Gunnar Norrhart portal.
-Func Leveler_GunnarPortalDistance($a_f_X, $a_f_Y)
-	Return Sqrt(($a_f_X - $GUNNAR_PORTAL_X) ^ 2 + ($a_f_Y - $GUNNAR_PORTAL_Y) ^ 2)
-EndFunc
-
-; True when the straight step from one point to another comes within $a_f_Keep of that portal.
-Func Leveler_GunnarStepHitsPortal($a_f_X1, $a_f_Y1, $a_f_X2, $a_f_Y2, $a_f_Keep)
-	Local $l_f_Dx = $a_f_X2 - $a_f_X1
-	Local $l_f_Dy = $a_f_Y2 - $a_f_Y1
-	Local $l_f_Len2 = $l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy
-	Local $l_f_T = 0
-	If $l_f_Len2 > 0 Then
-		$l_f_T = (($GUNNAR_PORTAL_X - $a_f_X1) * $l_f_Dx + ($GUNNAR_PORTAL_Y - $a_f_Y1) * $l_f_Dy) / $l_f_Len2
-		If $l_f_T < 0 Then $l_f_T = 0
-		If $l_f_T > 1 Then $l_f_T = 1
-	EndIf
-	Return Leveler_GunnarPortalDistance($a_f_X1 + $l_f_T * $l_f_Dx, $a_f_Y1 + $l_f_T * $l_f_Dy) < $a_f_Keep
-EndFunc
-
-; True when the mesh route to this point passes the Norrhart portal.
-Func Leveler_GunnarRouteHitsPortal($a_f_X, $a_f_Y)
-	Local $l_a_Path = Leveler_FindPath($a_f_X, $a_f_Y, 0, 200)
-	If UBound($l_a_Path) = 0 Then Return True
-	Local $l_f_PrevX = Agent_GetAgentInfo(-2, "X")
-	Local $l_f_PrevY = Agent_GetAgentInfo(-2, "Y")
-	Local $i
-	For $i = 0 To UBound($l_a_Path) - 1
-		If Leveler_GunnarStepHitsPortal($l_f_PrevX, $l_f_PrevY, $l_a_Path[$i][0], $l_a_Path[$i][1], $GUNNAR_PORTAL_KEEP) Then Return True
-		$l_f_PrevX = $l_a_Path[$i][0]
-		$l_f_PrevY = $l_a_Path[$i][1]
-	Next
-	Return False
-EndFunc
-
 ; Pathfinder to a point and stay in Gunnar's Hold. A map change is a failed walk.
 Func Leveler_StayInGunnarMove($a_f_X, $a_f_Y)
 	If Map_GetMapID() <> $MAP_GUNNAR Then Return False
@@ -2144,50 +2110,35 @@ Func Leveler_StayInGunnarMove($a_f_X, $a_f_Y)
 	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE
 EndFunc
 
-; Short step onto a gate point. These points sit beside the portal, so the walk stops close to each one.
-Func Leveler_WalkGunnarGatePoint($a_f_X, $a_f_Y, $a_i_Layer)
-	Local $l_h_Timer = TimerInit()
-	While TimerDiff($l_h_Timer) < 20000
-		If $g_b_LevelerPaused Then Return False
-		If Map_GetMapID() <> $MAP_GUNNAR Or Map_GetInstanceInfo("IsLoading") Then
-			Out("[Move] Left Gunnar's Hold at the town gate")
-			Return False
-		EndIf
-		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
-		Map_MoveLayer($a_f_X, $a_f_Y, $a_i_Layer)
-		Sleep(50)
-	WEnd
-	If Map_GetMapID() <> $MAP_GUNNAR Then Return False
-	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
-	; The short step stalled. Pathfind to the same gate point and stay in the hold.
-	Return Leveler_StayInGunnarMove($a_f_X, $a_f_Y)
-EndFunc
-
-; Pathfinder to the Zaishen Scout. The arrival-side mesh route crosses the Norrhart portal,
-; so that route walks the town side of the gate and then pathfinds to the scout.
+; Pathfinder along the recorded Gunnar path to the Zaishen Scout.
+; The last point is the scout. A waypoint already reached is skipped.
 Func Leveler_MoveToZaishenScout()
 	If Map_GetMapID() <> $MAP_GUNNAR Then Return False
 	If Agent_GetDistanceToXY($EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y) < $LEVELER_ARRIVE_RANGE Then Return True
 	Leveler_EnsurePathfinder()
-	If Not Leveler_GunnarRouteHitsPortal($EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y) Then
-		Return Leveler_StayInGunnarMove($EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y)
-	EndIf
 
-	Out("[Move] Walking the town side of the Gunnar gate to the Zaishen Scout")
-	If Agent_GetDistanceToXY($GUNNAR_SCOUT_GATE_X, $GUNNAR_SCOUT_GATE_Y) >= $LEVELER_ARRIVE_RANGE Then
-		If Leveler_GunnarRouteHitsPortal($GUNNAR_SCOUT_GATE_X, $GUNNAR_SCOUT_GATE_Y) Then
-			Out("[Move] Gate approach route passes the Norrhart portal")
-			Return False
-		EndIf
-		If Not Leveler_StayInGunnarMove($GUNNAR_SCOUT_GATE_X, $GUNNAR_SCOUT_GATE_Y) Then Return False
-	EndIf
-
-	Local $l_af_Gate[4][3] = [[15330.0, -6543.0, 1], [15280.0, -6456.0, 1], [15230.0, -6254.0, 0], [15180.0, -6167.0, 0]]
+	Local $l_af_Path[5][2] = [[17189.31, -8973.41], [16768.96, -9693.22], [15580.63, -9316.65], [14461.34, -8603.14], [$EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y]]
+	Local $l_i_Start = 0
 	Local $i
-	For $i = 0 To 3
-		If Not Leveler_WalkGunnarGatePoint($l_af_Gate[$i][0], $l_af_Gate[$i][1], $l_af_Gate[$i][2]) Then Return False
+	; Resume from the furthest waypoint already reached, so a retry does not walk back to the start.
+	For $i = 4 To 0 Step -1
+		If Agent_GetDistanceToXY($l_af_Path[$i][0], $l_af_Path[$i][1]) < $LEVELER_ARRIVE_RANGE Then
+			$l_i_Start = $i + 1
+			ExitLoop
+		EndIf
 	Next
-	Return Leveler_StayInGunnarMove($EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y)
+	If $l_i_Start > 4 Then Return Leveler_StayInGunnarMove($EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y)
+
+	Out("[Move] Following the Gunnar path to the Zaishen Scout")
+	For $i = $l_i_Start To 4
+		If $g_b_LevelerPaused Then Return False
+		If Map_GetMapID() <> $MAP_GUNNAR Then Return False
+		If Agent_GetDistanceToXY($EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+		If Agent_GetDistanceToXY($l_af_Path[$i][0], $l_af_Path[$i][1]) < $LEVELER_ARRIVE_RANGE Then ContinueLoop
+		Out("[Move] Zaishen Scout path " & $l_af_Path[$i][0] & ", " & $l_af_Path[$i][1])
+		If Not Leveler_StayInGunnarMove($l_af_Path[$i][0], $l_af_Path[$i][1]) Then Return False
+	Next
+	Return Agent_GetDistanceToXY($EMBARK_TRAVEL_X, $EMBARK_TRAVEL_Y) < $LEVELER_ARRIVE_RANGE
 EndFunc
 
 ; Outpost click-move. Pathfinder on Eye of the North stops short of the Hall portal.
