@@ -391,10 +391,10 @@ Global Const $MODEL_CHAOS_STEP3 = 2011
 Global Const $MODEL_SUNSPEARS_NPC = 4914
 Global Const $MODEL_SUNSPEARS_COMPLETE = 4829
 Global Const $MODEL_GTOB_TRAINER = 201 ; Profession Changer at the Great Temple of Balthazar
-Global Const $GTOB_PROF_PATH_X = -5540.40
-Global Const $GTOB_PROF_PATH_Y = -5733.11
-Global Const $GTOB_CHANGER_X = -3151.22
-Global Const $GTOB_CHANGER_Y = -7255.13
+; HelpTools Profession Changer approach. MoveTo uses a random offset of 30.
+Global Const $GTOB_CHANGER_X = -3071
+Global Const $GTOB_CHANGER_Y = -7258
+Global Const $GTOB_CHANGER_RANDOM = 30
 Global Const $MODEL_BRASS_KNUCKLES = 24897
 ; Michiko [Skills] in Kaineng Center — end of the street path from spawn.
 Global Const $MODEL_MICHIKO = 3295

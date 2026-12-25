@@ -749,8 +749,9 @@ Func Leveler_StatusCheck()
 		Out("All for One and One for Justice needs Kamadan. Staying on Unlock Olias.")
 	EndIf
 	; Remaining secondaries are optional. Without the tick box, skip them.
+	; With the tick box, the Great Temple trip still runs even if unlock flags look complete.
 	If Leveler_WantsAllSecondaries() Then
-		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = Leveler_RemainingSecondariesUnlocked()
+		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = $g_b_SecondaryProfsTalked
 	Else
 		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = True
 	EndIf
