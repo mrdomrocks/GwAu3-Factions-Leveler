@@ -1081,7 +1081,7 @@ Func Leveler_ResumeFromProgress()
 	Local $l_i_Last = -1
 	Local $l_i_Next = 0
 	If $l_b_HaveFile And Not Leveler_ProgressMatchesRoute($l_s_Name) Then
-		Out("The progress log uses an earlier step order. Checking the character against the Py4GW route.")
+		Out("The progress log uses an earlier step order. Checking the character against the current route.")
 		$l_i_Next = Leveler_StatusCheck()
 		If $l_i_Next < 0 Then $l_i_Next = 0
 		If $l_i_Next > 0 Then
@@ -1134,16 +1134,14 @@ Func Leveler_ResumeFromProgress()
 		EndIf
 	EndIf
 	; A finished or skipped trainer visit can resume as complete. Reopen it when
-	; the optional box is on, Olias is unlocked, and the professions are still locked.
-	If $l_i_Next >= $LEVELER_STEP_DONE And Leveler_WantsAllSecondaries() And Not Leveler_RemainingSecondariesUnlocked() And Leveler_HasOliasUnlocked() Then
-		If $l_i_Last >= $LEVELER_STEP_UNLOCK_OLIAS Or Leveler_HasOliasUnlocked() Then
-			Out("Unlock All Secondary Professions is on. Going to the Great Temple Profession Changer.")
-			$l_i_Next = $LEVELER_STEP_UNLOCK_PROFS
-			$l_i_Last = $LEVELER_STEP_UNLOCK_OLIAS
-			If $l_s_Name <> "" Then
-				If Leveler_WriteProgressThrough($l_s_Name, $l_i_Last, False, $l_i_Next) Then
-					$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
-				EndIf
+	; the optional box is on and the professions are still locked.
+	If $l_i_Next >= $LEVELER_STEP_DONE And Leveler_WantsAllSecondaries() And Not Leveler_RemainingSecondariesUnlocked() Then
+		Out("Unlock All Secondary Professions is on. Going to the Great Temple of Balthazar.")
+		$l_i_Next = $LEVELER_STEP_UNLOCK_PROFS
+		$l_i_Last = $LEVELER_STEP_UNLOCK_OLIAS
+		If $l_s_Name <> "" Then
+			If Leveler_WriteProgressThrough($l_s_Name, $l_i_Last, False, $l_i_Next) Then
+				$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
 			EndIf
 		EndIf
 	EndIf

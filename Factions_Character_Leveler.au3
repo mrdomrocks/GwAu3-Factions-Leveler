@@ -159,10 +159,17 @@ While 1
 			Leveler_ResumeFromProgress()
 			$g_b_NeedProgressResume = False
 		ElseIf $g_i_Step >= $LEVELER_STEP_DONE Then
-			Out("Py4GW route complete. Leveler is done.")
-			$g_b_BotRunning = False
-			GUICtrlSetData($g_h_StartButton, "Start")
-			GUICtrlSetState($g_h_PauseButton, $GUI_DISABLE)
+			; The optional profession unlock is still required when the box is on.
+			If Leveler_WantsAllSecondaries() And Not Leveler_RemainingSecondariesUnlocked() Then
+				Out("Unlock All Secondary Professions is on. Going to the Great Temple of Balthazar.")
+				$g_i_Step = $LEVELER_STEP_UNLOCK_PROFS
+				Leveler_UpdateStepCombo()
+			Else
+				Out("Route complete. Leveler is done.")
+				$g_b_BotRunning = False
+				GUICtrlSetData($g_h_StartButton, "Start")
+				GUICtrlSetState($g_h_PauseButton, $GUI_DISABLE)
+			EndIf
 		Else
 			If Not Leveler_ExecuteStep($g_i_Step) Then Sleep(500)
 		EndIf
