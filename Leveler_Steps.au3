@@ -104,8 +104,6 @@ Func Leveler_ExecuteStep($a_i_Step)
 			$l_b_Ok = Leveler_Step_UnlockKilroy()
 		Case $LEVELER_STEP_FARM_20
 			$l_b_Ok = Leveler_Step_FarmUntil20()
-		Case $LEVELER_STEP_BISON
-			$l_b_Ok = Leveler_Step_BisonCup()
 		Case $LEVELER_STEP_ATTR_2
 			$l_b_Ok = Leveler_Step_AnUnwelcomeGuest()
 		Case $LEVELER_STEP_TO_LA
@@ -116,16 +114,6 @@ Func Leveler_ExecuteStep($a_i_Step)
 			$l_b_Ok = Leveler_Step_ToConsulateDocks()
 		Case $LEVELER_STEP_UNLOCK_OLIAS
 			$l_b_Ok = Leveler_Step_UnlockOlias()
-		Case $LEVELER_STEP_MAYHEM
-			$l_b_Ok = Leveler_Step_Mayhem()
-		Case $LEVELER_STEP_VIZUNAH
-			$l_b_Ok = Leveler_Step_Vizunah()
-		Case $LEVELER_STEP_ORACLE
-			$l_b_Ok = Leveler_Step_FindingOracle()
-		Case $LEVELER_STEP_CLOSER_STARS
-			$l_b_Ok = Leveler_Step_CloserToTheStars()
-		Case $LEVELER_STEP_NAHPUI
-			$l_b_Ok = Leveler_Step_Nahpui()
 		Case $LEVELER_STEP_UNLOCK_PROFS
 			$l_b_Ok = Leveler_Step_UnlockSecondaryProfs()
 		Case Else
@@ -170,26 +158,6 @@ Func Leveler_ExecuteStep($a_i_Step)
 			Out("[Step] Olias is not on the hero list. Staying on Unlock Olias.")
 			Return False
 		EndIf
-		If $a_i_Step = $LEVELER_STEP_MAYHEM And Not Leveler_MayhemDone() Then
-			Out("[Step] Mayhem in the Market is not finished. Staying on this step.")
-			Return False
-		EndIf
-		If $a_i_Step = $LEVELER_STEP_VIZUNAH And Not Leveler_VizunahDone() Then
-			Out("[Step] Vizunah Square is not finished. Staying on this step.")
-			Return False
-		EndIf
-		If $a_i_Step = $LEVELER_STEP_ORACLE And Not Leveler_OracleDone() Then
-			Out("[Step] Finding the Oracle is not finished. Staying on this step.")
-			Return False
-		EndIf
-		If $a_i_Step = $LEVELER_STEP_CLOSER_STARS And Not Leveler_CloserStarsDone() Then
-			Out("[Step] Closer to the Stars is not finished. Staying on this step.")
-			Return False
-		EndIf
-		If $a_i_Step = $LEVELER_STEP_NAHPUI And Not Leveler_NahpuiDone() Then
-			Out("[Step] Nahpui Quarter is not finished. Staying on this step.")
-			Return False
-		EndIf
 		If $a_i_Step = $LEVELER_STEP_UNLOCK_PROFS And Leveler_WantsAllSecondaries() And Not Leveler_RemainingSecondariesUnlocked() Then
 			Out("[Step] Not every profession (including Paragon and Dervish) is selectable yet. Staying on this step.")
 			Return False
@@ -200,10 +168,6 @@ Func Leveler_ExecuteStep($a_i_Step)
 		EndIf
 		If $a_i_Step = $LEVELER_STEP_EOTN_POOL And Not Leveler_HomHeroesTalked() And Not Leveler_EotnPoolReady() Then
 			Out("[Step] Hall of Monuments hero dialogs are not finished. Staying on this step.")
-			Return False
-		EndIf
-		If $a_i_Step = $LEVELER_STEP_BISON And Not Leveler_BisonCupDone() Then
-			Out("[Step] Bison Cup is not finished. Staying on this step.")
 			Return False
 		EndIf
 		If $a_i_Step = $LEVELER_STEP_ATTR_2 And Not Leveler_UnwelcomeGuestDone() Then

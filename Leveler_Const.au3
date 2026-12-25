@@ -4,8 +4,8 @@
 
 #Region Steps
 ; GUI / dispatcher order follows Py4GW create_bot_routine through the Eye of the North pool.
-; After the pool: Gunnar's Hold, Kilroy Stonekin, farm until level 20, Bison Cup, then An Unwelcome Guest.
-; After Olias, and before the optional secondary unlock: Mayhem in the Market through Nahpui Quarter.
+; After the pool: Gunnar's Hold, Kilroy Stonekin, farm until level 20, then An Unwelcome Guest.
+; After Olias, the optional secondary unlock is the last step.
 ; Cho and Zen missions use the ZaishenRunner mission routes.
 Global Const $LEVELER_STEP_OVERLOOK = 0
 Global Const $LEVELER_STEP_PARTY = 1
@@ -40,21 +40,15 @@ Global Const $LEVELER_STEP_EOTN_POOL = 29
 Global Const $LEVELER_STEP_TO_GUNNAR = 30
 Global Const $LEVELER_STEP_KILROY = 31
 Global Const $LEVELER_STEP_FARM_20 = 32
-Global Const $LEVELER_STEP_BISON = 33 ; Bison Cup, after level 20
-Global Const $LEVELER_STEP_ATTR_2 = 34 ; An Unwelcome Guest, after the Bison Cup
-Global Const $LEVELER_STEP_TO_LA = 35
-Global Const $LEVELER_STEP_TO_KAMADAN = 36
-Global Const $LEVELER_STEP_TO_DOCKS = 37
-Global Const $LEVELER_STEP_UNLOCK_OLIAS = 38
-Global Const $LEVELER_STEP_MAYHEM = 39
-Global Const $LEVELER_STEP_VIZUNAH = 40
-Global Const $LEVELER_STEP_ORACLE = 41
-Global Const $LEVELER_STEP_CLOSER_STARS = 42
-Global Const $LEVELER_STEP_NAHPUI = 43
-Global Const $LEVELER_STEP_UNLOCK_PROFS = 44
-Global Const $LEVELER_STEP_DONE = 45
-Global Const $LEVELER_STEP_COUNT = 46
-Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen-bison-cup"
+Global Const $LEVELER_STEP_ATTR_2 = 33 ; An Unwelcome Guest, after level 20
+Global Const $LEVELER_STEP_TO_LA = 34
+Global Const $LEVELER_STEP_TO_KAMADAN = 35
+Global Const $LEVELER_STEP_TO_DOCKS = 36
+Global Const $LEVELER_STEP_UNLOCK_OLIAS = 37
+Global Const $LEVELER_STEP_UNLOCK_PROFS = 38
+Global Const $LEVELER_STEP_DONE = 39
+Global Const $LEVELER_STEP_COUNT = 40
+Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen-secondary-unlock"
 
 Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"Exit Monastery Overlook", _
@@ -90,17 +84,11 @@ Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"To Gunnar's Hold", _
 		"Unlock Kilroy Stonekin", _
 		"Farm Until Level 20", _
-		"Bison Cup", _
 		"Quest: An Unwelcome Guest", _
 		"To Lion's Arch", _
 		"To Kamadan", _
 		"To Consulate Docks", _
 		"Unlock Olias", _
-		"Quest: Mayhem in the Market", _
-		"Vizunah Square Mission", _
-		"Quest: Finding the Oracle", _
-		"Quest: Closer to the Stars", _
-		"Nahpui Quarter Mission", _
 		"Unlock Remaining Secondary Professions", _
 		"Done" _
 		]
@@ -143,7 +131,6 @@ Global Const $MAP_NORRHART = 548 ; Norrhart Domains
 Global Const $MAP_GUNNAR = 644 ; Gunnar's Hold
 Global Const $MAP_KILROY = 703 ; Kilroy's Punchout Training
 Global Const $MAP_FRONIS = 704 ; Fronis Irontoe's Lair
-Global Const $MAP_BISON_TOURNEY = 700 ; The Norn Fighting Tournament
 Global Const $MAP_LIONS_ARCH = 55 ; Lion's Arch
 Global Const $MAP_LIONS_ARCH_WINTERSDAY = 809 ; Lion's Arch during Wintersday
 Global Const $MAP_BEJUNKAN = 290 ; Bejunkan Pier
@@ -200,16 +187,6 @@ Global Const $QUEST_PUNCH_EXTRAVAGANZA = 856 ; Kilroy Stonekin's Punch-Out Extra
 Global Const $QUEST_CHAOS_KRYTA = 479 ; Chaos in Kryta
 Global Const $QUEST_SUNSPEARS_CANTHA = 724 ; Sunspears in Cantha
 Global Const $QUEST_OLIAS = 782 ; All for One and One for Justice
-Global Const $QUEST_MAYHEM = 376 ; Mayhem in the Market
-Global Const $QUEST_FINDING_ORACLE = 356 ; Finding the Oracle
-Global Const $QUEST_CLOSER_STARS = 357 ; Closer to the Stars
-Global Const $QUEST_BISON_ROUND1 = 842 ; Round 1: Fight!
-Global Const $QUEST_BISON_ROUND2 = 843 ; Round 2: Fight!
-Global Const $QUEST_BISON_ROUND3 = 844 ; Round 3: Fight!
-Global Const $QUEST_BISON_ROUND4 = 845 ; Round 4: Fight!
-Global Const $QUEST_BISON_ROUND5 = 846 ; Round 5: Fight!
-Global Const $QUEST_BISON_FINAL = 847 ; Final Round: Fight!
-Global Const $QUEST_BISON_CHAMP = 867 ; Final Round, Championship Edition: Fight!
 
 #EndRegion Quests
 
@@ -349,61 +326,6 @@ Global Const $DIALOG_OLIAS_ACCEPT = 0x830E01
 Global Const $DIALOG_OLIAS_STEP2 = 0x830E04
 Global Const $DIALOG_OLIAS_FIGO = 0x84
 Global Const $DIALOG_OLIAS_COMPLETE = 0x830E07
-Global Const $DIALOG_MAYHEM_ACCEPT = 0x817801
-Global Const $DIALOG_MAYHEM_STEP = 0x817804
-Global Const $DIALOG_MAYHEM_COMPLETE = 0x817807
-Global Const $DIALOG_ORACLE_ACCEPT = 0x816401
-Global Const $DIALOG_ORACLE_STEP = 0x816404
-Global Const $DIALOG_ORACLE_COMPLETE = 0x816407
-Global Const $DIALOG_STARS_ACCEPT = 0x816501
-Global Const $DIALOG_STARS_STEP = 0x816504
-Global Const $DIALOG_STARS_COMPLETE = 0x816507
-Global Const $DIALOG_ZONE_GO = 0x800008
-Global Const $DIALOG_ZONE_LETS_GO = 0x800009
-Global Const $DIALOG_ZONE_YES = 0x80000B
-Global Const $DIALOG_BISON_OPEN = 0x834A01
-Global Const $DIALOG_BISON_ACCEPT = 0x834A05
-Global Const $DIALOG_BISON_ENTER = 0x84
-Global Const $DIALOG_BISON_REWARD_OPEN = 0x834F01
-Global Const $DIALOG_BISON_REWARD = 0x834F07
-Global Const $MAGNI_X = 17763.00
-Global Const $MAGNI_Y = -11467.00
-Global Const $GELLIR_X = 17944.00
-Global Const $GELLIR_Y = -11846.00
-Global Const $BISON_GOLD = 100
-Global Const $SKILL_FINISH_HIM = 2353
-Global Const $SKILL_DODGE_THIS = 2354
-Global Const $SKILL_TOUCH_OF_GUILE = 2357
-Global Const $GREICO_DOCKS_X = 9963.00
-Global Const $GREICO_DOCKS_Y = 20135.00
-Global Const $MARKET_DOCKS_X = 11850.00
-Global Const $MARKET_DOCKS_Y = 18794.00
-Global Const $DOCKS_MARKET_X = 12003.00
-Global Const $DOCKS_MARKET_Y = 18529.00
-Global Const $MARKET_WAJJUN_X = 11646.00
-Global Const $MARKET_WAJJUN_Y = 15383.00
-Global Const $MARKET_BUKDEK_X = 16649.00
-Global Const $MARKET_BUKDEK_Y = 19623.00
-Global Const $WAJJUN_UNDERCITY_X = 17214.00
-Global Const $WAJJUN_UNDERCITY_Y = -10007.00
-Global Const $THROAT_PASSAGE_X = -12230.00
-Global Const $THROAT_PASSAGE_Y = 8557.00
-Global Const $PASSAGE_BUKDEK_X = -14453.00
-Global Const $PASSAGE_BUKDEK_Y = 15755.00
-Global Const $PEI_VIZUNAH_X = -7662.00
-Global Const $PEI_VIZUNAH_Y = -16661.00
-Global Const $JINZO_X = 1462.30
-Global Const $JINZO_Y = 5954.10
-Global Const $GOSUH_X = -11951.00
-Global Const $GOSUH_Y = 5967.00
-Global Const $NIKA_X = 7539.00
-Global Const $NIKA_Y = -4371.00
-Global Const $BIHZUN_X = -247.00
-Global Const $BIHZUN_Y = 10751.00
-Global Const $KOU_X = 9001.00
-Global Const $KOU_Y = -19742.00
-Global Const $ADEPT_NAI_X = -19612.00
-Global Const $ADEPT_NAI_Y = 9541.00
 Global Const $DIALOG_PROF_WARRIOR = 0x184
 Global Const $DIALOG_PROF_RANGER = 0x284
 Global Const $DIALOG_PROF_MONK = 0x384
@@ -608,8 +530,7 @@ Global Enum $LEVELER_Q_FORMING, $LEVELER_Q_SECONDARY, $LEVELER_Q_FORMAL, $LEVELE
 		$LEVELER_Q_CURE, $LEVELER_Q_TOSAI, $LEVELER_Q_BURDEN, $LEVELER_Q_EARTH, _
 		$LEVELER_Q_DESTROYERS, $LEVELER_Q_VANGUARD, $LEVELER_Q_ALLIES, $LEVELER_Q_ASURA, _
 		$LEVELER_Q_UNWELCOME, $LEVELER_Q_NORNBEAR, $LEVELER_Q_PUNCH, $LEVELER_Q_CHAOS, _
-		$LEVELER_Q_SUNSPEARS, $LEVELER_Q_OLIAS, $LEVELER_Q_MAYHEM, $LEVELER_Q_ORACLE, _
-		$LEVELER_Q_STARS, $LEVELER_Q_COUNT
+		$LEVELER_Q_SUNSPEARS, $LEVELER_Q_OLIAS, $LEVELER_Q_COUNT
 Global $g_ab_QuestDone[$LEVELER_Q_COUNT]
 
 #EndRegion Quest Flags
