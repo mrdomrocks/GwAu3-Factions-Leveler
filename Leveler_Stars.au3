@@ -118,6 +118,30 @@ Func Leveler_StarsDialog($a_f_X, $a_f_Y, $a_i_Dialog, $a_b_Combat = True)
 	Return True
 EndFunc
 
+; Walk to the NPC and send one dialog to that named character.
+Func Leveler_StarsNamedDialog($a_s_Name, $a_f_X, $a_f_Y, $a_i_Dialog)
+	Local $l_i_Start = Map_GetMapID()
+	If Not Leveler_MoveTo($a_f_X, $a_f_Y, True) Then
+		If Map_GetMapID() <> $l_i_Start Then Return True
+		Out("[Step] Could not reach " & $a_s_Name & " at " & Round($a_f_X) & ", " & Round($a_f_Y))
+		Return False
+	EndIf
+	If Map_GetMapID() <> $l_i_Start Then Return True
+	Local $l_i_Npc = Leveler_GetAgentByName($a_s_Name)
+	If $l_i_Npc = 0 Then
+		Out("[Step] " & $a_s_Name & " was not found at " & Round($a_f_X) & ", " & Round($a_f_Y))
+		Return False
+	EndIf
+	Out("[Step] Speaking with " & $a_s_Name)
+	Agent_ChangeTarget($l_i_Npc)
+	Sleep(150)
+	Agent_GoNPC($l_i_Npc)
+	Sleep(800)
+	Ui_Dialog($a_i_Dialog)
+	Sleep(800)
+	Return True
+EndFunc
+
 ; Use the quest marker only when it is beside the NPC we came to talk to.
 ; A marker on a portal, or on the next map, would send the walk off the route.
 Func Leveler_StarsQuestDialog($a_i_Quest, $a_f_X, $a_f_Y, $a_i_Dialog)
@@ -257,8 +281,9 @@ Func Leveler_MayhemUndercity()
 
 	Local $l_af_Sewers[7][2] = [[-14284, -5899], [-14272, 960], [-10521, 2585], [-10318, 10272], [-6000, 5087], [-1943, 7392], [283, 5556]]
 	If Not Leveler_StarsWalkPath($l_af_Sewers) Then Return False
-	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, 1479, 6122, $DIALOG_MAYHEM_STEP) Then Return False
-	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, 1389, 6119, $DIALOG_MAYHEM_STEP) Then Return False
+	; Jinzo stands with Master Togo. Speak to Jinzo, then give Togo the market report.
+	If Not Leveler_StarsNamedDialog("Jinzo", $JINZO_X, $JINZO_Y, $DIALOG_MAYHEM_STEP) Then Return False
+	If Not Leveler_StarsNamedDialog("Master Togo", $JINZO_X, $JINZO_Y, $DIALOG_MAYHEM_STEP) Then Return False
 
 	Local $l_af_Pei[4][2] = [[2728, 5888], [11567, 6911], [17882, 10144], [17799, 14667]]
 	If Not Leveler_StarsWalkPath($l_af_Pei) Then Return False
