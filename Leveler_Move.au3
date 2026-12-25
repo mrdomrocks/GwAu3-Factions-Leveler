@@ -1028,7 +1028,7 @@ Func Leveler_EnsureStepOutpost($a_i_Step)
 			Out("[Move] Need Kamadan for '" & $g_as_StepNames[$a_i_Step] & "' but it is not unlocked yet")
 			Return True
 		EndIf
-	ElseIf Not Map_IsMapUnlocked($l_i_Outpost) Then
+	ElseIf $a_i_Step <> $LEVELER_STEP_UNLOCK_PROFS And Not Map_IsMapUnlocked($l_i_Outpost) Then
 		Out("[Move] Need map " & $l_i_Outpost & " for '" & $g_as_StepNames[$a_i_Step] & "' but it is not unlocked yet")
 		Return True
 	EndIf

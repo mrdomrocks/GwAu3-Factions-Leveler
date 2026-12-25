@@ -3796,7 +3796,11 @@ Func Leveler_Step_UnlockSecondaryProfs()
 		Out("[Step] All professions are already available to select")
 		Return True
 	EndIf
-	If Not Leveler_Travel($MAP_GTOB) Then Return False
+	Out("[Step] Traveling to the Great Temple of Balthazar for the Profession Changer.")
+	If Not Leveler_Travel($MAP_GTOB) Then
+		Out("[Step] Travel to the Great Temple of Balthazar failed.")
+		Return False
+	EndIf
 	Item_WithdrawGold(5000)
 	Sleep(400)
 	If Not Leveler_MoveTo($GTOB_PROF_PATH_X, $GTOB_PROF_PATH_Y, False) Then Return False
