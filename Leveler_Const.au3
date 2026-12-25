@@ -281,10 +281,10 @@ Global Const $DIALOG_UNLOCK_MOX = 0x85
 Global Const $DIALOG_EARTH_ACCEPT = 0x833501
 Global Const $DIALOG_DESTROYERS_STEP1 = 0x839104
 Global Const $DIALOG_POOL_CINEMATIC = 0x800001
-; Look deep into the pool.
-Global Const $DIALOG_POOL_LOOK_DEEP = 0x63D
-; I'll keep my eyes open. I don't want to miss anything.
-Global Const $DIALOG_POOL_EYES_OPEN = 0x63F
+; Look deep into the pool. Hall of Monuments recorder: dialog 0x64C, icon 0xD.
+Global Const $DIALOG_POOL_LOOK_DEEP = 0x64C
+; Keep looking after Look deep. Recorded unlock chain sends 0x64E next.
+Global Const $DIALOG_POOL_EYES_OPEN = 0x64E
 Global Const $DIALOG_GWEN_TAPESTRY = 0x89
 Global Const $DIALOG_VANGUARD_STEP = 0x831904
 Global Const $DIALOG_KEIRAN_BOW = 0x8A

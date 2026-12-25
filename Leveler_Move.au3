@@ -1799,7 +1799,36 @@ Func Leveler_SelectAgent($a_i_Agent, $a_i_Timeout = 6000)
 	Return False
 EndFunc
 
-; Stand on the pool tile, select it, interact, then send 0x63D.
+; True once the pool vision has started: cinematic, cinematic map, or leaving the Hall.
+Func Leveler_PoolVisionStarted()
+	If Leveler_PlayingCinematic() Then Return True
+	If Leveler_OnCinematicMap() Then Return True
+	If Map_GetMapID() <> $MAP_HOM Then Return True
+	If Map_GetInstanceInfo("IsLoading") Then Return True
+	Return False
+EndFunc
+
+; Quest pages can sit in front of the pool buttons. Then 0x64C Look deep, then 0x64E.
+Func Leveler_SendScryingPoolDialogs()
+	Local $l_i_Page
+	For $l_i_Page = 1 To 3
+		If Leveler_PoolVisionStarted() Then Return True
+		Out("[Move] Sending 0x839104 pool page " & $l_i_Page)
+		Game_Dialog($DIALOG_DESTROYERS_STEP1)
+		Sleep(800)
+	Next
+	If Leveler_PoolVisionStarted() Then Return True
+	Out("[Move] Sending 0x64C for Look deep into the pool")
+	Game_Dialog($DIALOG_POOL_LOOK_DEEP)
+	Sleep(1000)
+	If Leveler_PoolVisionStarted() Then Return True
+	Out("[Move] Sending 0x64E to keep looking")
+	Game_Dialog($DIALOG_POOL_EYES_OPEN)
+	Sleep(700)
+	Return Leveler_PoolVisionStarted()
+EndFunc
+
+; Stand on the pool tile, select it, interact, then send 0x64C.
 Func Leveler_UseScryingPool()
 	Out("[Move] Walking to the scrying pool tile")
 	Leveler_MoveTo($EOTN_POOL_TILE_X, $EOTN_POOL_TILE_Y, False)
@@ -1851,13 +1880,30 @@ Func Leveler_UseScryingPool()
 		Agent_GoSignpost($l_i_Id)
 	EndIf
 	Sleep(1000)
-	Out("[Move] Sending 0x63D for Look deep into the pool")
-	Game_Dialog($DIALOG_POOL_LOOK_DEEP)
-	Sleep(700)
-	Out("[Move] Sending 0x63F I'll keep my eyes open")
-	Game_Dialog($DIALOG_POOL_EYES_OPEN)
-	Sleep(400)
-	Return True
+	Local $l_i_Attempt
+	For $l_i_Attempt = 1 To 2
+		Leveler_SendScryingPoolDialogs()
+		Local $l_h_Vision = TimerInit()
+		While TimerDiff($l_h_Vision) < 8000
+			If $g_b_LevelerPaused Then Return False
+			If Leveler_PoolVisionStarted() Then
+				Out("[Move] Scrying pool vision started")
+				Return True
+			EndIf
+			Sleep(200)
+		WEnd
+		Out("[Move] Scrying pool vision did not start after attempt " & $l_i_Attempt)
+		If $l_i_Attempt = 1 Then
+			If Not Leveler_SelectAgent($l_i_Pool) Then Return False
+			If Agent_GetAgentInfo($l_i_Pool, "IsGadgetType") Then
+				Agent_GoSignpost($l_i_Id)
+			Else
+				Agent_GoNPC($l_i_Id)
+			EndIf
+			Sleep(1000)
+		EndIf
+	Next
+	Return False
 EndFunc
 
 ; True when Keiran's Bow is in inventory or a weapon set.

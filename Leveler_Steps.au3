@@ -2648,7 +2648,7 @@ Func Leveler_Step_UnlockEotnPool()
 	Leveler_SetPacifist()
 	; Py4GW walks to the pool before the Hall of Monuments dialogs.
 	If Not Leveler_MoveTo(-6572.70, 6588.83, False) Then Return False
-	; Gwen 6021 at -6583, 6672. Pool gadget 5959 is next to her — 0x63D then 0x63F.
+	; Gwen 6021 at -6583, 6672. Pool gadget 5959 is next to her — 0x64C then 0x64E.
 	Out("[Step] Talking to Gwen")
 	Leveler_MoveTo($GWEN_HOM_X, $GWEN_HOM_Y, False)
 	If Not Leveler_TalkModel($MODEL_GWEN, $DIALOG_POOL_CINEMATIC) Then
@@ -2660,7 +2660,7 @@ Func Leveler_Step_UnlockEotnPool()
 		Out("[Step] Eye of the North pool dialog failed")
 		Return False
 	EndIf
-	; Cinematic starts after 0x63F. Skip it, then talk to Gwen, Ogden, and Vekk.
+	; Cinematic starts after 0x64E. Skip it, then talk to Gwen, Ogden, and Vekk.
 	Leveler_WaitCinematic()
 	If Map_GetMapID() <> $MAP_HOM Then Map_WaitMapLoading($MAP_HOM, -1, 30000)
 	Sleep(500)
