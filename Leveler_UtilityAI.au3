@@ -89,6 +89,7 @@ EndFunc
 
 ; Pathfinder tick. Spirit rifts, then the leveler fight instead of the API UAI_Fight.
 Func Leveler_PathCombat()
+	If Leveler_SkipCinematic() Then Return
 	If $g_b_SpiritRiftWatch Then Leveler_InterruptSpiritRifts()
 	If Not $g_b_LevelerPathCombat Then Return
 	If Not Leveler_ShouldFightHere() Then Return
@@ -106,6 +107,7 @@ Func Leveler_UAI_Fight($a_f_x, $a_f_y, $a_f_AggroRange = 1320, $a_f_MaxDistanceT
 	Local $l_i_MapLoadingOld = Map_GetInstanceInfo("Type")
 
 	Do
+		If Leveler_SkipCinematic() Then ExitLoop
 		If Agent_GetDistanceToXY($a_f_x, $a_f_y) > $a_f_AggroRange Then ExitLoop
 		Leveler_UAI_UseSkills($a_f_x, $a_f_y, $a_f_AggroRange, $a_f_MaxDistanceToXY)
 	Until UAI_CountEnemyInPartyAggroRange($a_f_AggroRange) = 0 Or Agent_GetAgentInfo(-2, "IsDead") Or Party_IsWiped() Or Map_GetMapID() <> $l_i_MyOldMap Or Map_GetInstanceInfo("Type") <> $l_i_MapLoadingOld

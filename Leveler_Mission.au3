@@ -69,46 +69,38 @@ EndFunc
 ; game loads. Do not travel and do not require a specific map ID.
 Func Leveler_WaitMissionOutpost($a_i_Timeout = 60000)
 	Local $l_i_StartMap = Map_GetMapID()
-	If Leveler_IsOutpost() And Not Map_GetInstanceInfo("IsLoading") And Not Game_GetGameInfo("IsCinematic") Then
+	If Leveler_IsOutpost() And Not Map_GetInstanceInfo("IsLoading") And Not Leveler_InCinematic() Then
 		If Not Leveler_InMissionInstance() Then Return True
 	EndIf
 
 	Local $l_h_Timer = TimerInit()
 	Local $l_b_Skipped = False
-	While TimerDiff($l_h_Timer) < 20000
-		If $g_b_LevelerPaused Then Return False
-		If Game_GetGameInfo("IsCinematic") Or Leveler_InCinematic() Then ExitLoop
-		If Map_GetInstanceInfo("IsLoading") Then ExitLoop
-		If Leveler_IsOutpost() And Map_GetMapID() <> $l_i_StartMap Then
-			Out("[Step] Next outpost loaded: map " & Map_GetMapID())
-			Return True
-		EndIf
-		Sleep(200)
-	WEnd
-
-	If (Game_GetGameInfo("IsCinematic") Or Leveler_InCinematic()) And Not Map_GetInstanceInfo("IsLoading") Then
-		Other_PingSleep(1500)
-		Local $l_h_Skip = TimerInit()
-		While (Game_GetGameInfo("IsCinematic") Or Leveler_InCinematic()) And Not Map_GetInstanceInfo("IsLoading") And TimerDiff($l_h_Skip) < 8000
-			Cinematic_SkipCinematic()
-			$l_b_Skipped = True
-			Sleep(250)
-		WEnd
-		If $l_b_Skipped Then Out("[Step] Skipped mission cinematic")
-	EndIf
-
+	; End cinematics can stay on screen after the cinematic flag clears.
+	; Start sending skip as soon as the mission fight is over, while still in that instance.
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
-		If (Game_GetGameInfo("IsCinematic") Or Leveler_InCinematic()) And Not Map_GetInstanceInfo("IsLoading") Then
-			Cinematic_SkipCinematic()
-			Sleep(250)
-			ContinueLoop
-		EndIf
 		If Map_GetInstanceInfo("IsLoading") Then
 			Sleep(250)
 			ContinueLoop
 		EndIf
+		If Map_GetMapID() = $l_i_StartMap And Not Leveler_IsOutpost() Then
+			If Leveler_PlayingCinematic() Or Leveler_InCinematic() Then
+				Leveler_SkipCinematic()
+			Else
+				Cinematic_SkipCinematic()
+			EndIf
+			$l_b_Skipped = True
+			Sleep(250)
+			ContinueLoop
+		EndIf
+		If Leveler_InCinematic() Or Leveler_PlayingCinematic() Then
+			Leveler_SkipCinematic()
+			$l_b_Skipped = True
+			Sleep(250)
+			ContinueLoop
+		EndIf
 		If Leveler_IsOutpost() And Leveler_ClientIsReady() Then
+			If $l_b_Skipped Then Out("[Step] Skipped mission cinematic")
 			Out("[Step] Next outpost loaded: map " & Map_GetMapID())
 			Return True
 		EndIf

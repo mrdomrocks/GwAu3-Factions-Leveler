@@ -599,4 +599,8 @@ Global $g_b_MoxUnlocked = False
 Global $g_b_XunlaiUnlocked = False
 ; Sticky after GToB trainer dialogs.
 Global $g_b_SecondaryProfsTalked = False
+; Last cinematic skip packet. Zero until the first skip of this run.
+Global $g_h_CinematicSkip = 0
+; True after the current cinematic has already been logged.
+Global $g_b_CinematicSkipLogged = False
 #EndRegion Runtime State

@@ -149,6 +149,7 @@ While 1
 		Leveler_ApplyPendingStepPick()
 	EndIf
 	If $g_b_BotCoreInitialized And $g_b_BotRunning And Not $g_b_LevelerPaused Then
+		Leveler_SkipCinematic()
 		If $g_b_NeedProgressResume Then
 			; A first-time map setup takes minutes. In town it is done now, not later inside a mission.
 			; Download and set up the Pathfinder maps before the first walk when they are missing.
