@@ -1127,7 +1127,6 @@ Func Leveler_GetTogo($a_f_NearX = 0, $a_f_NearY = 0)
 		EndIf
 	Next
 	If $l_i_Best <> 0 Then Return $l_i_Best
-	If $a_f_NearX <> 0 Or $a_f_NearY <> 0 Then Return Leveler_GetNearestNPCAt($a_f_NearX, $a_f_NearY, 700)
 	Return 0
 EndFunc
 
