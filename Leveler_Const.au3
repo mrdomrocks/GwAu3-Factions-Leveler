@@ -135,6 +135,7 @@ Global Const $MAP_GUNNAR = 644 ; Gunnar's Hold
 Global Const $MAP_KILROY = 703 ; Kilroy's Punchout Training
 Global Const $MAP_FRONIS = 704 ; Fronis Irontoe's Lair
 Global Const $MAP_LIONS_ARCH = 55 ; Lion's Arch
+Global Const $MAP_LIONS_ARCH_WINTERSDAY = 809 ; Lion's Arch during Wintersday
 Global Const $MAP_BEJUNKAN = 290 ; Bejunkan Pier
 Global Const $MAP_LIONS_GATE = 415 ; Lion's Gate
 Global Const $MAP_KC_SUNSPEARS = 400 ; Kaineng Center (Sunspears in Cantha)

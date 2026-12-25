@@ -77,7 +77,7 @@ Func Leveler_HenchmenForMap($a_i_Map = 0)
 		Return $l_ai_Longeye
 	EndIf
 
-	If $a_i_Map = $MAP_LIONS_ARCH Then
+	If Leveler_IsLionsArchMap($a_i_Map) Then
 		; Single invite slot for the short LA travel
 		Local $l_ai_La[1] = [1]
 		Return $l_ai_La
