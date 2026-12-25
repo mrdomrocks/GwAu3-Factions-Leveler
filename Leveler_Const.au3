@@ -158,8 +158,8 @@ Global Const $MAP_EMBARK = 857 ; Embark Beach
 Global Const $EMBARK_TRAVEL_X = 14419.00
 Global Const $EMBARK_TRAVEL_Y = -8545.00
 ; Nagi on Embark Beach. 0x184 opens the travel list, 0x28A85 goes to Longeye's Ledge.
-Global Const $NAGI_EMBARK_X = 622.78
-Global Const $NAGI_EMBARK_Y = 1047.46
+Global Const $NAGI_EMBARK_X = 1419.00
+Global Const $NAGI_EMBARK_Y = -2156.00
 
 #EndRegion Maps
 

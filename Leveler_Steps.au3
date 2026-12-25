@@ -3825,7 +3825,7 @@ EndFunc
 
 ; Pathfinder to the travel NPC coordinates, open the dialog, and send the IDs immediately.
 ; In Gunnar's Hold the scout walk follows the recorded town path to 14419, -8545.
-; The Embark mesh stops about 500 short of Nagi, so the last stretch is Agent_GoNPC.
+; Embark Beach spawns across a wide area, so the Nagi walk pathfinds from the settled spawn.
 ; $a_i_ArriveMap is the map this dialog should load. Any other map change is a failed walk.
 Func Leveler_SendTravelDialogs($a_s_Name, $a_s_Fallback, $a_f_X, $a_f_Y, $a_i_Dialog1, $a_i_Dialog2 = 0, $a_i_ArriveMap = 0)
 	Local $l_i_StartMap = Map_GetMapID()
@@ -3836,6 +3836,11 @@ Func Leveler_SendTravelDialogs($a_s_Name, $a_s_Fallback, $a_f_X, $a_f_Y, $a_i_Di
 			If Not Leveler_MoveToZaishenScout() Then Return False
 		Else
 			Leveler_MoveTo($a_f_X, $a_f_Y, False)
+			; A spawn on the far side of Embark can leave the first mesh walk short. Pathfind again from here.
+			If Map_GetMapID() = $l_i_StartMap And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
+				Out("[Step] Pathfinder walk to " & $a_s_Name & " stopped short. Walking again.")
+				Leveler_MoveTo($a_f_X, $a_f_Y, False)
+			EndIf
 		EndIf
 	EndIf
 	Local $l_i_Walked = Leveler_TravelDialogMapChange($l_i_StartMap, $a_i_ArriveMap)
