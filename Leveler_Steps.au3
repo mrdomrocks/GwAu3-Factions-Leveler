@@ -3736,7 +3736,83 @@ Func Leveler_OliasReturnToKamadan()
 	Return True
 EndFunc
 
-; Send the Py4GW Profession Changer dialogs for every profession except the primary.
+; HelpTools MoveTo: Map_Move with a random offset, then wait until close or blocked.
+Func Leveler_HelpToolsMoveTo($a_f_X, $a_f_Y, $a_i_Random = 50)
+	Local $l_i_Blocked = 0
+	Local $l_i_MapLoading = Map_GetInstanceInfo("Type")
+	Local $l_i_MapLoadingOld
+	Local $l_f_DestX = $a_f_X + Random(-$a_i_Random, $a_i_Random)
+	Local $l_f_DestY = $a_f_Y + Random(-$a_i_Random, $a_i_Random)
+	Map_Move($l_f_DestX, $l_f_DestY, 0)
+	Do
+		Sleep(100)
+		If Agent_GetAgentInfo(-2, "IsDead") Then ExitLoop
+		$l_i_MapLoadingOld = $l_i_MapLoading
+		$l_i_MapLoading = Map_GetInstanceInfo("Type")
+		If $l_i_MapLoading <> $l_i_MapLoadingOld Then ExitLoop
+		If Agent_GetAgentInfo(-2, "MoveX") = 0 And Agent_GetAgentInfo(-2, "MoveY") = 0 Then
+			$l_i_Blocked += 1
+			$l_f_DestX = $a_f_X + Random(-$a_i_Random, $a_i_Random)
+			$l_f_DestY = $a_f_Y + Random(-$a_i_Random, $a_i_Random)
+			Map_Move($l_f_DestX, $l_f_DestY, 0)
+		EndIf
+	Until Agent_GetDistanceToXY($l_f_DestX, $l_f_DestY) < 25 Or $l_i_Blocked > 14
+EndFunc
+
+; Nearest living NPC to a coordinate. HelpTools uses this at the Profession Changer.
+Func Leveler_HelpToolsNearestNpc($a_f_X, $a_f_Y)
+	Local $l_i_Best = 0
+	Local $l_f_Best = -1
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "IsNPC") Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		Local $l_f_Dx = Agent_GetAgentInfo($i, "X") - $a_f_X
+		Local $l_f_Dy = Agent_GetAgentInfo($i, "Y") - $a_f_Y
+		Local $l_f_Dist = $l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy
+		If $l_f_Best < 0 Or $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+; HelpTools SendProfessionDialog travel. Map_TravelTo, then confirm the Great Temple map.
+Func Leveler_HelpToolsTravelGtob()
+	If Map_GetMapID() = $MAP_GTOB Then Return True
+	Out("Dialog: traveling to Great Temple of Balthazar...")
+	If Not Map_TravelTo($MAP_GTOB) Then
+		Out("Dialog: travel failed")
+		Return False
+	EndIf
+	If Not Leveler_WaitUntilMapReady() Then Return False
+	If Map_GetMapID() <> $MAP_GTOB Then
+		Out("Dialog: travel failed")
+		Return False
+	EndIf
+	Return True
+EndFunc
+
+; HelpTools Profession Changer dialog: walk to (-3071, -7258), nearest NPC, GoNPC, then Ui_Dialog.
+Func Leveler_SendProfessionChangerDialog($a_i_Dialog)
+	If Not Leveler_HelpToolsTravelGtob() Then Return False
+	Leveler_HelpToolsMoveTo($GTOB_CHANGER_X, $GTOB_CHANGER_Y, $GTOB_CHANGER_RANDOM)
+	Local $l_i_Npc = Leveler_HelpToolsNearestNpc($GTOB_CHANGER_X, $GTOB_CHANGER_Y)
+	If $l_i_Npc = 0 Then
+		Out("Dialog: NPC not found")
+		Return False
+	EndIf
+	Agent_GoNPC($l_i_Npc)
+	Other_PingSleep(200)
+	Ui_Dialog($a_i_Dialog)
+	Out("Dialog sent : 0x" & Hex($a_i_Dialog, 3))
+	Return True
+EndFunc
+
+; Send the Profession Changer dialog for every profession except the primary.
 Func Leveler_SendProfessionChangerDialogs()
 	Local $l_i_Prof = Leveler_PrimaryProfession()
 	Local $l_ai_All[10] = [ _
@@ -3763,23 +3839,10 @@ Func Leveler_SendProfessionChangerDialogs()
 			$GC_I_PROFESSION_PARAGON, _
 			$GC_I_PROFESSION_DERVISH _
 			]
-	Local $l_i_Npc = Leveler_GetProfessionChanger()
-	If $l_i_Npc = 0 Then
-		Out("[Step] Profession Changer was not found at the Great Temple.")
-		Return False
-	EndIf
-	Out("[Step] Talking to the Profession Changer")
 	Local $i
 	For $i = 0 To 9
 		If $l_ai_Skip[$i] = $l_i_Prof Then ContinueLoop
-		$l_i_Npc = Leveler_GetProfessionChanger()
-		If $l_i_Npc = 0 Then
-			Out("[Step] Profession Changer was not found at the Great Temple.")
-			Return False
-		EndIf
-		Out("[Step] Sending Profession Changer dialog 0x" & Hex($l_ai_All[$i], 4))
-		If Not Leveler_TalkAndDialog($l_i_Npc, $l_ai_All[$i]) Then Return False
-		Sleep(400)
+		If Not Leveler_SendProfessionChangerDialog($l_ai_All[$i]) Then Return False
 	Next
 	Return True
 EndFunc
@@ -3792,32 +3855,18 @@ Func Leveler_Step_UnlockSecondaryProfs()
 		Out("[Step] Unlock All Secondary Professions is off. Not spending gold at the Profession Changer.")
 		Return True
 	EndIf
-	If Leveler_RemainingSecondariesUnlocked() Then
-		Out("[Step] All professions are already available to select")
+	If $g_b_SecondaryProfsTalked Then
+		Out("[Step] Profession Changer dialogs were already sent.")
 		Return True
 	EndIf
 	Out("[Step] Traveling to the Great Temple of Balthazar for the Profession Changer.")
-	If Not Leveler_Travel($MAP_GTOB) Then
-		Out("[Step] Travel to the Great Temple of Balthazar failed.")
-		Return False
-	EndIf
+	If Not Leveler_HelpToolsTravelGtob() Then Return False
 	Item_WithdrawGold(5000)
 	Sleep(400)
-	If Not Leveler_MoveTo($GTOB_PROF_PATH_X, $GTOB_PROF_PATH_Y, False) Then Return False
-	If Not Leveler_MoveTo($GTOB_CHANGER_X, $GTOB_CHANGER_Y, False) Then Return False
 	If Not Leveler_SendProfessionChangerDialogs() Then Return False
-	Sleep(1500)
-	If Leveler_RemainingSecondariesUnlocked() Then
-		Out("[Step] All professions including Paragon and Dervish are available to select")
-		Return True
-	EndIf
-	Local $l_i_Flags = Leveler_UnlockedProfessionFlags()
-	If $l_i_Flags = 0 Then
-		Out("[Step] Profession Changer dialogs were sent. Unlock flags were not readable.")
-		Return True
-	EndIf
-	Out("[Step] Profession Changer dialogs were sent, but not every profession is selectable yet.")
-	Return False
+	$g_b_SecondaryProfsTalked = True
+	Out("[Step] Profession Changer dialogs sent at the Great Temple of Balthazar.")
+	Return True
 EndFunc
 
 #EndRegion Post 20

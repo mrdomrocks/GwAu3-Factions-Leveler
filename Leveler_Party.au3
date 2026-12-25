@@ -76,17 +76,10 @@ Func Leveler_WantsAllSecondaries()
 	Return GetChecked($g_h_UnlockProfsCheckbox)
 EndFunc
 
-; GToB trainers unlock every secondary, including Paragon and Dervish.
+; The temple trip is done only after the Profession Changer dialogs have been sent.
+; Unlock flags are not used to skip the trip. A shifted bitfield can look complete.
 Func Leveler_RemainingSecondariesUnlocked()
-	If $g_b_SecondaryProfsTalked Then Return True
-	Local $l_i_Flags = Leveler_UnlockedProfessionFlags()
-	If $l_i_Flags = 0 Then Return False
-	Local $i
-	For $i = $GC_I_PROFESSION_WARRIOR To $GC_I_PROFESSION_DERVISH
-		If Not Leveler_ProfessionBitOn($l_i_Flags, $i) Then Return False
-	Next
-	$g_b_SecondaryProfsTalked = True
-	Return True
+	Return $g_b_SecondaryProfsTalked
 EndFunc
 
 #EndRegion Profession
