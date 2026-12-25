@@ -2866,7 +2866,15 @@ EndFunc
 ; Walk to Kilroy Stonekin and open his dialog. Returns the agent id, or 0.
 Func Leveler_OpenKilroy()
 	If Map_GetInstanceInfo("IsLoading") Then Return 0
+	If Map_GetMapID() <> $MAP_GUNNAR Then
+		Out("[Farm] Kilroy Stonekin is in Gunnar's Hold, but the current map is " & Map_GetMapID())
+		Return 0
+	EndIf
 	Leveler_MoveTo($KILROY_NPC_X, $KILROY_NPC_Y, False)
+	If Map_GetMapID() <> $MAP_GUNNAR Then
+		Out("[Farm] Walk to Kilroy Stonekin left Gunnar's Hold for map " & Map_GetMapID())
+		Return 0
+	EndIf
 	Local $l_i_Npc = Leveler_GetAgentByModel($MODEL_KILROY)
 	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_GetNearestNPCAt($KILROY_NPC_X, $KILROY_NPC_Y, 500)
 	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_GetAgentByName("Kilroy")
@@ -2916,6 +2924,15 @@ Func Leveler_HandleFronisOutpost()
 	Party_LeaveGroup(True)
 	Sleep(400)
 	Leveler_MoveTo($KILROY_NPC_X, $KILROY_NPC_Y, False)
+	If Map_GetMapID() <> $MAP_GUNNAR Then
+		Out("[Farm] Walk to Kilroy Stonekin left Gunnar's Hold for map " & Map_GetMapID() & ". Traveling back.")
+		If Not Leveler_Travel($MAP_GUNNAR) Then Return False
+		Leveler_MoveTo($KILROY_NPC_X, $KILROY_NPC_Y, False)
+		If Map_GetMapID() <> $MAP_GUNNAR Then
+			Out("[Farm] Walk to Kilroy Stonekin left Gunnar's Hold again for map " & Map_GetMapID())
+			Return False
+		EndIf
+	EndIf
 	If Leveler_QuestReadyForReward($QUEST_PUNCH_EXTRAVAGANZA) Or Quest_GetQuestInfo($QUEST_PUNCH_EXTRAVAGANZA, "IsCompleted") Then
 		Out("[Farm] Claiming Punch-Out Extravaganza reward")
 		If Not Leveler_SendKilroyDialogs("[Farm] Reward dialogs 0x835803 then 0x835807", $DIALOG_FRONIS_INTRO, $DIALOG_FRONIS_REWARD) Then Return False
@@ -2928,6 +2945,10 @@ Func Leveler_HandleFronisOutpost()
 		If Not Leveler_Travel($MAP_GUNNAR, True) Then Return False
 		If Not Leveler_WaitOutpostSettled($MAP_GUNNAR) Then Return False
 		Leveler_MoveTo($KILROY_NPC_X, $KILROY_NPC_Y, False)
+		If Map_GetMapID() <> $MAP_GUNNAR Then
+			Out("[Farm] Walk to Kilroy Stonekin left Gunnar's Hold for map " & Map_GetMapID())
+			Return False
+		EndIf
 	EndIf
 
 	Local $l_i_Try

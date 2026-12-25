@@ -670,6 +670,9 @@ EndFunc
 Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 	Local $l_b_EotnDest = Leveler_IsEotnMap($a_i_MapID)
 	If $l_b_EotnDest Then $a_i_MapID = Leveler_EotnMapId()
+	Local $l_i_FromMap = Map_GetMapID()
+	Local $l_f_FromX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
 	If (($l_b_EotnDest And Leveler_IsEotnMap()) Or Map_GetMapID() = $a_i_MapID) And Leveler_IsOutpost() Then
 		If Not $a_b_Rezone Then Return True
 		Out("[Move] Rezoning map " & $a_i_MapID & " to reset position")
@@ -681,14 +684,14 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 		Out("[Move] Leaving explorable map " & Map_GetMapID() & " to travel to " & $a_i_MapID)
 		If Map_TravelTo($a_i_MapID) Then
 			If Not Leveler_WaitUntilMapReady() Then Return False
-			If ($l_b_EotnDest And Leveler_IsEotnMap()) Or Map_GetMapID() = $a_i_MapID Then Return True
+			If ($l_b_EotnDest And Leveler_IsEotnMap()) Or Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
 		EndIf
 		If $l_b_EotnDest And $a_i_MapID = $MAP_EOTN_EVENT And Map_TravelTo($MAP_EOTN) Then
 			If Not Leveler_WaitUntilMapReady() Then Return False
-			If Leveler_IsEotnMap() Then Return True
+			If Leveler_IsEotnMap() Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
 		ElseIf $l_b_EotnDest And $a_i_MapID = $MAP_EOTN And Map_TravelTo($MAP_EOTN_EVENT) Then
 			If Not Leveler_WaitUntilMapReady() Then Return False
-			If Leveler_IsEotnMap() Then Return True
+			If Leveler_IsEotnMap() Then Return Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY)
 		EndIf
 		Chat_SendChat("resign", "/")
 		Sleep(1200)
@@ -712,8 +715,28 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 		EndIf
 	EndIf
 	If Not Leveler_WaitUntilMapReady() Then Return False
+	If Not Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY) Then Return False
 	If $l_b_EotnDest Then Return Leveler_IsEotnMap()
 	Return Map_GetMapID() = $a_i_MapID
+EndFunc
+
+; Map travel can report the new map while the player XY is still the previous map's position.
+; A walk started then follows a path for the wrong place. Gunnar's Hold paths from the
+; Norrhart arrival coordinates pass through the Norrhart portal.
+Func Leveler_WaitTravelPosition($a_i_FromMap, $a_f_X, $a_f_Y, $a_i_Timeout = 8000)
+	If Map_GetMapID() = $a_i_FromMap Then Return True
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Then Return False
+		If Leveler_ClientIsReady() And Map_GetMapID() <> $a_i_FromMap Then
+			Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+			Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+			If Abs($l_f_X - $a_f_X) > 80 Or Abs($l_f_Y - $a_f_Y) > 80 Then Return True
+		EndIf
+		Sleep(100)
+	WEnd
+	Out("[Move] Position stayed at " & Round($a_f_X) & ", " & Round($a_f_Y) & " after leaving map " & $a_i_FromMap)
+	Return False
 EndFunc
 
 ; Destination outpost for the step. Prefer an unlocked town over walking there.
