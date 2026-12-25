@@ -116,10 +116,6 @@ Func Leveler_ExecuteStep($a_i_Step)
 			$l_b_Ok = Leveler_Step_UnlockOlias()
 		Case $LEVELER_STEP_UNLOCK_PROFS
 			$l_b_Ok = Leveler_Step_UnlockSecondaryProfs()
-		Case $LEVELER_STEP_TO_LONGEYE
-			$l_b_Ok = Leveler_Step_ToLongeyesLedge()
-		Case $LEVELER_STEP_VAETTIR
-			$l_b_Ok = Leveler_Step_UnlockVaettirNpc()
 		Case Else
 			Return True
 	EndSwitch
@@ -3793,127 +3789,6 @@ Func Leveler_Step_UnlockSecondaryProfs()
 		$g_b_SecondaryProfsTalked = True
 		Out("[Step] Secondary profession trainers talked")
 	EndIf
-	Return True
-EndFunc
-
-; First visit to Longeye's Ledge needs a party and the explorable route.
-; Zaishen Scout and Nagi travel only work after that outpost has already been visited.
-Func Leveler_Step_ToLongeyesLedge()
-	$g_s_CurrentHeader = "To Longeye's Edge"
-	If Not Leveler_NeedsVaettirPath() Then
-		Out("[Step] Skipping Longeye's Edge (not Assassin or Mesmer)")
-		Return True
-	EndIf
-	Out("=== " & $g_s_CurrentHeader & " ===")
-	If Map_GetMapID() = $MAP_LONGEYE And Map_GetInstanceInfo("IsOutpost") Then
-		Out("[Step] Already at Longeye's Ledge")
-		Return True
-	EndIf
-	If Map_IsMapUnlocked($MAP_LONGEYE) Then
-		If Not Leveler_Travel($MAP_LONGEYE) Then Return False
-		Return Map_GetMapID() = $MAP_LONGEYE
-	EndIf
-
-	If Map_GetMapID() <> $MAP_NORRHART And Map_GetMapID() <> $MAP_BJORA Then
-		If Not Leveler_Travel($MAP_GUNNAR) Then Return False
-		Local $l_ai_Hench[3] = [4, 5, 6]
-		Leveler_PrepareHeroTeam($l_ai_Hench)
-		If Not Leveler_MoveTo(15886.20, -6687.82, False) Then Return False
-		If Not Leveler_MoveAndExit(15183.20, -6381.96, $MAP_NORRHART, False) Then Return False
-	EndIf
-
-	If Map_GetMapID() = $MAP_NORRHART Then
-		$g_b_CombatMode = True
-		Local $l_af_Norr[9][2] = [ _
-				[14233.82, -3638.70], _
-				[14944.69, 1197.74], _
-				[14855.55, 4450.14], _
-				[17964.74, 6782.41], _
-				[19127.48, 9809.46], _
-				[21742.71, 14057.23], _
-				[19933.87, 15609.06], _
-				[16294.68, 16369.74], _
-				[16392.48, 16768.86] _
-				]
-		Leveler_FollowCoords($l_af_Norr, True)
-		If Not Leveler_WaitForMap($MAP_BJORA, 45000) Then Return False
-	EndIf
-
-	If Map_GetMapID() = $MAP_BJORA Then
-		$g_b_CombatMode = True
-		Local $l_af_Bjora[13][2] = [ _
-				[-11232.55, -16722.86], _
-				[-7655.78, -13250.32], _
-				[-6672.13, -13080.85], _
-				[-5497.73, -11904.58], _
-				[-3598.34, -11162.59], _
-				[-3013.93, -9264.66], _
-				[-1002.17, -8064.57], _
-				[3533.10, -9982.70], _
-				[7472.13, -10943.37], _
-				[12984.51, -15341.86], _
-				[17305.52, -17686.40], _
-				[19048.21, -18813.70], _
-				[19634.17, -19118.78] _
-				]
-		Leveler_FollowCoords($l_af_Bjora, True)
-		If Not Leveler_MoveAndExit(19634.17, -19118.78, $MAP_LONGEYE, True) Then Return False
-	EndIf
-	Out("[Step] Arrived at Longeye's Ledge")
-	Return Map_GetMapID() = $MAP_LONGEYE
-EndFunc
-
-Func Leveler_Step_UnlockVaettirNpc()
-	$g_s_CurrentHeader = "Unlock NPC for vaettir farm"
-	If Not Leveler_NeedsVaettirPath() Then
-		Out("[Step] Skipping Vaettir NPC (not Assassin or Mesmer)")
-		Return True
-	EndIf
-	Out("=== " & $g_s_CurrentHeader & " ===")
-	If Map_GetMapID() = $MAP_JAGA Then
-		If Not Leveler_MoveTo(13372.44, -20758.50, False) Then Return False
-		Leveler_MoveAndDialog(13367, -20771, $DIALOG_GENERIC_TALK, True)
-		Leveler_WaitOutOfCombat(60000)
-		Leveler_MoveAndDialog(13367, -20771, $DIALOG_GENERIC_TALK, False)
-		Out("[Step] Vaettir NPC unlocked")
-		Return True
-	EndIf
-
-	If Map_GetMapID() <> $MAP_BJORA Then
-		If Not Leveler_Travel($MAP_LONGEYE) Then Return False
-		Local $l_ai_Hench[3] = [4, 5, 6]
-		Leveler_PrepareHeroTeam($l_ai_Hench)
-		If Not Leveler_MoveAndExit(-26375, 16180, $MAP_BJORA, False) Then Return False
-	EndIf
-
-	$g_b_CombatMode = True
-	Local $l_af_Bjora[80][2] = [ _
-			[17810, -17649], [17516, -17270], [17166, -16813], [16862, -16324], [16472, -15934], _
-			[15929, -15731], [15387, -15521], [14849, -15312], [14311, -15101], [13776, -14882], _
-			[13249, -14642], [12729, -14386], [12235, -14086], [11748, -13776], [11274, -13450], _
-			[10839, -13065], [10572, -12590], [10412, -12036], [10238, -11485], [10125, -10918], _
-			[10029, -10348], [9909, -9778], [9599, -9327], [9121, -9009], [8674, -8645], _
-			[8215, -8289], [7755, -7945], [7339, -7542], [6962, -7103], [6587, -6666], _
-			[6210, -6226], [5834, -5788], [5457, -5349], [5081, -4911], [4703, -4470], _
-			[4379, -3990], [4063, -3507], [3773, -3031], [3452, -2540], [3117, -2070], _
-			[2678, -1703], [2115, -1593], [1541, -1614], [960, -1563], [388, -1491], _
-			[-187, -1419], [-770, -1426], [-1343, -1440], [-1922, -1455], [-2496, -1472], _
-			[-3073, -1535], [-3650, -1607], [-4214, -1712], [-4784, -1759], [-5278, -1492], _
-			[-5754, -1164], [-6200, -796], [-6632, -419], [-7192, -300], [-7770, -306], _
-			[-8352, -286], [-8932, -258], [-9504, -226], [-10086, -201], [-10665, -215], _
-			[-11247, -242], [-11826, -262], [-12400, -247], [-12979, -216], [-13529, -53], _
-			[-13944, 341], [-14358, 743], [-14727, 1181], [-15109, 1620], [-15539, 2010], _
-			[-15963, 2380], [-18048, 4223], [-19196, 4986], [-20000, 5595], [-20300, 5600] _
-			]
-	Leveler_FollowCoords($l_af_Bjora, True)
-	If Map_GetMapID() = $MAP_BJORA Then
-		If Not Leveler_MoveAndExit(-20300, 5600, $MAP_JAGA, True) Then Return False
-	EndIf
-	If Not Leveler_MoveTo(13372.44, -20758.50, False) Then Return False
-	Leveler_MoveAndDialog(13367, -20771, $DIALOG_GENERIC_TALK, True)
-	Leveler_WaitOutOfCombat(60000)
-	Leveler_MoveAndDialog(13367, -20771, $DIALOG_GENERIC_TALK, False)
-	Out("[Step] Vaettir NPC unlocked")
 	Return True
 EndFunc
 

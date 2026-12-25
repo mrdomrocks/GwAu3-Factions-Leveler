@@ -910,13 +910,6 @@ Func Leveler_StepOutpost($a_i_Step)
 			Return $MAP_DOCKS
 		Case $LEVELER_STEP_UNLOCK_PROFS
 			Return $MAP_GTOB
-		Case $LEVELER_STEP_TO_LONGEYE
-			If Map_IsMapUnlocked($MAP_LONGEYE) Then Return $MAP_LONGEYE
-			Return $MAP_GUNNAR
-		Case $LEVELER_STEP_VAETTIR
-			If Map_GetMapID() = $MAP_JAGA Or Map_GetMapID() = $MAP_BJORA Then Return 0
-			If Map_IsMapUnlocked($MAP_LONGEYE) Then Return $MAP_LONGEYE
-			Return $MAP_GUNNAR
 	EndSwitch
 	Return 0
 EndFunc
@@ -980,10 +973,6 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 			Return $a_i_Map = $MAP_KILROY
 		Case $LEVELER_STEP_FARM_20
 			Return $a_i_Map = $MAP_GUNNAR Or $a_i_Map = $MAP_FRONIS
-		Case $LEVELER_STEP_TO_LONGEYE
-			Return $a_i_Map = $MAP_NORRHART Or $a_i_Map = $MAP_BJORA Or $a_i_Map = $MAP_LONGEYE
-		Case $LEVELER_STEP_VAETTIR
-			Return $a_i_Map = $MAP_BJORA Or $a_i_Map = $MAP_JAGA Or $a_i_Map = $MAP_LONGEYE
 		Case $LEVELER_STEP_TO_LA
 			If Leveler_LionsArchUnlocked() Then Return Leveler_IsLionsArchMap($a_i_Map)
 			Return $a_i_Map = $MAP_BEJUNKAN Or $a_i_Map = $MAP_LIONS_GATE Or Leveler_IsLionsArchMap($a_i_Map)

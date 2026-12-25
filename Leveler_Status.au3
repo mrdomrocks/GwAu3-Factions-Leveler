@@ -744,16 +744,7 @@ Func Leveler_StatusCheck()
 	Else
 		$g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] = True
 	EndIf
-	Local $l_b_Longeye = Map_IsMapUnlocked($MAP_LONGEYE) Or $l_i_Map = $MAP_LONGEYE
-	Local $l_b_Jaga = Map_IsMapUnlocked($MAP_JAGA) Or $l_i_Map = $MAP_JAGA
-	If Leveler_NeedsVaettirPath() Then
-		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = $l_b_Longeye And $l_i_Map <> $MAP_NORRHART And $l_i_Map <> $MAP_BJORA
-		$g_ab_StepDone[$LEVELER_STEP_VAETTIR] = $l_b_Jaga
-	Else
-		$g_ab_StepDone[$LEVELER_STEP_TO_LONGEYE] = True
-		$g_ab_StepDone[$LEVELER_STEP_VAETTIR] = True
-	EndIf
-	$g_ab_StepDone[$LEVELER_STEP_DONE] = $g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS] And $g_ab_StepDone[$LEVELER_STEP_VAETTIR]
+	$g_ab_StepDone[$LEVELER_STEP_DONE] = $g_ab_StepDone[$LEVELER_STEP_UNLOCK_PROFS]
 
 	; No fill-forward. Account skills, storage pointers, and courtyard unlocks
 	; must not mark the tutorial quests complete on a fresh character.

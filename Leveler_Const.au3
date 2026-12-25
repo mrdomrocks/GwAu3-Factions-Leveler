@@ -45,10 +45,8 @@ Global Const $LEVELER_STEP_TO_KAMADAN = 35
 Global Const $LEVELER_STEP_TO_DOCKS = 36
 Global Const $LEVELER_STEP_UNLOCK_OLIAS = 37
 Global Const $LEVELER_STEP_UNLOCK_PROFS = 38
-Global Const $LEVELER_STEP_TO_LONGEYE = 39
-Global Const $LEVELER_STEP_VAETTIR = 40
-Global Const $LEVELER_STEP_DONE = 41
-Global Const $LEVELER_STEP_COUNT = 42
+Global Const $LEVELER_STEP_DONE = 39
+Global Const $LEVELER_STEP_COUNT = 40
 Global Const $LEVELER_ROUTE_ID = "py4gw-zaishen"
 
 Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
@@ -91,8 +89,6 @@ Global $g_as_StepNames[$LEVELER_STEP_COUNT] = [ _
 		"To Consulate Docks", _
 		"Unlock Olias", _
 		"Unlock Remaining Secondary Professions", _
-		"To Longeye's Edge", _
-		"Unlock NPC for vaettir farm", _
 		"Done" _
 		]
 Global $g_ab_StepDone[$LEVELER_STEP_COUNT]

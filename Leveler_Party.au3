@@ -31,12 +31,6 @@ Func Leveler_IsMesmer()
 	Return Leveler_PrimaryProfession() = $GC_I_PROFESSION_MESMER
 EndFunc
 
-; Py4GW runs Longeye and the Vaettir NPC only for Assassin or Mesmer.
-Func Leveler_NeedsVaettirPath()
-	Local $l_i_Prof = Leveler_PrimaryProfession()
-	Return $l_i_Prof = $GC_I_PROFESSION_ASSASSIN Or $l_i_Prof = $GC_I_PROFESSION_MESMER
-EndFunc
-
 ; Bitmask of professions this character can select (PartyProfession.unlocked_professions).
 Func Leveler_UnlockedProfessionFlags()
 	Local $l_i_MyID = Agent_GetMyID()
