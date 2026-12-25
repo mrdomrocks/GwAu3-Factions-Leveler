@@ -25,6 +25,12 @@ Func Leveler_ExecuteStep($a_i_Step)
 		$a_i_Step = $LEVELER_STEP_CURE
 		Leveler_RecordCurrentStep($a_i_Step)
 	EndIf
+	; Level 20 ends Kilroy, the farm, and every earlier step.
+	If Leveler_PlayerLevel() >= 20 And $a_i_Step <= $LEVELER_STEP_FARM_20 Then
+		$g_i_Step = Leveler_SkipStepsBeforeLevel20($a_i_Step)
+		Leveler_UpdateStepCombo()
+		Return False
+	EndIf
 	Leveler_RecordCurrentStep($a_i_Step)
 	If Not Leveler_MaybeClaimInfiniteKits() Then Return False
 	Leveler_MaybeSellWhiteDrops()
@@ -3307,6 +3313,10 @@ EndFunc
 Func Leveler_Step_UnlockKilroy()
 	$g_s_CurrentHeader = "Unlock Kilroy Stonekin"
 	Out("=== " & $g_s_CurrentHeader & " ===")
+	If Leveler_PlayerLevel() >= 20 Then
+		Out("[Step] Already level " & Leveler_PlayerLevel() & ". Not unlocking Kilroy.")
+		Return True
+	EndIf
 	If $g_b_PunchClownSettled Or Leveler_SkipIfQuestDone($QUEST_PUNCH_CLOWN, "Punch the Clown") Then Return True
 
 	$g_b_CombatMode = True

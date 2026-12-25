@@ -760,7 +760,39 @@ Func Leveler_StatusCheck()
 	; must not mark the tutorial quests complete on a fresh character.
 	; Cure pin is last so An Unwelcome Guest cannot reopen after the other rules.
 	Leveler_PinSearchForACure($l_i_IncomingStep)
+	; Level 20 finishes Gunnar, Kilroy, and the farm. Do not reopen those steps.
+	Leveler_MarkStepsDoneThroughLevel20()
 	Return Leveler_FirstIncompleteStep()
+EndFunc
+
+; Level 20 means every step through Farm Until Level 20 is finished.
+Func Leveler_MarkStepsDoneThroughLevel20()
+	If Leveler_PlayerLevel() < 20 Then Return
+	Local $l_i_Before
+	For $l_i_Before = 0 To $LEVELER_STEP_FARM_20
+		$g_ab_StepDone[$l_i_Before] = True
+	Next
+EndFunc
+
+; A level 20 character does not go back to Kilroy or any earlier step.
+; Returns the step to run, and writes that resume point when the step moves forward.
+Func Leveler_SkipStepsBeforeLevel20($a_i_Step)
+	If $a_i_Step < 0 Then $a_i_Step = 0
+	If Leveler_PlayerLevel() < 20 Then Return $a_i_Step
+	If $a_i_Step > $LEVELER_STEP_FARM_20 Then Return $a_i_Step
+	Local $l_i_Next = Leveler_StatusCheck()
+	If $l_i_Next <= $LEVELER_STEP_FARM_20 Then $l_i_Next = $LEVELER_STEP_ATTR_2
+	If $l_i_Next > $LEVELER_STEP_DONE Then $l_i_Next = $LEVELER_STEP_DONE
+	Out("Level " & Leveler_PlayerLevel() & " reached. Skipping steps before " & $g_as_StepNames[$l_i_Next] & ".")
+	Local $l_s_Name = Leveler_ProgressCharName()
+	Local $l_i_Last = $l_i_Next - 1
+	If $l_s_Name <> "" Then
+		If Leveler_WriteProgressThrough($l_s_Name, $l_i_Last, False, $l_i_Next) Then
+			$l_i_Last = Leveler_ReadLastCompletedStep($l_s_Name)
+		EndIf
+	EndIf
+	Leveler_ApplyLoggedProgress($l_i_Last, $l_i_Next)
+	Return $l_i_Next
 EndFunc
 
 ; Lowest unfinished step index.
@@ -1106,6 +1138,11 @@ Func Leveler_ResumeFromProgress()
 		EndIf
 	EndIf
 	Leveler_ApplyLoggedProgress($l_i_Last, $l_i_Next)
+	; A progress log can still point at Kilroy after the character is already level 20.
+	If Leveler_PlayerLevel() >= 20 And $g_i_Step <= $LEVELER_STEP_FARM_20 Then
+		$l_i_Next = Leveler_SkipStepsBeforeLevel20($g_i_Step)
+		$l_i_Last = $l_i_Next - 1
+	EndIf
 	Leveler_ConfirmLoggedStep($l_s_Name, $l_i_Last, $g_i_Step)
 	If Not $l_b_HaveFile And $g_i_Step = 0 Then
 		Out("Pick a step in the list if this character is already further along.")
