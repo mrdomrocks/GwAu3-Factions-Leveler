@@ -1,7 +1,7 @@
 #include-once
 
 ; Mayhem in the Market through Nahpui Quarter.
-; Coordinates and dialogs follow the Py4GW We no Su route.
+; Portal exits use the Pathfinder travel portals. NPC walks follow the Py4GW We no Su route.
 ; These steps run after Unlock Olias and before the optional secondary unlock.
 
 #Region Stars Progress
@@ -117,14 +117,23 @@ Func Leveler_StarsDialog($a_f_X, $a_f_Y, $a_i_Dialog, $a_b_Combat = True)
 	Return True
 EndFunc
 
-; Prefer the live quest marker, then the fallback coordinate.
+; Use the quest marker only when it is beside the NPC we came to talk to.
+; A marker on a portal, or on the next map, would send the walk off the route.
 Func Leveler_StarsQuestDialog($a_i_Quest, $a_f_X, $a_f_Y, $a_i_Dialog)
+	Local $l_f_X = $a_f_X
+	Local $l_f_Y = $a_f_Y
 	If Leveler_HasQuest($a_i_Quest) Then
 		Quest_RequestInfos($a_i_Quest)
 		Sleep(200)
-		Leveler_FillQuestMarker($a_i_Quest, $a_f_X, $a_f_Y)
+		Leveler_FillQuestMarker($a_i_Quest, $l_f_X, $l_f_Y)
+		Local $l_f_Dx = $l_f_X - $a_f_X
+		Local $l_f_Dy = $l_f_Y - $a_f_Y
+		If Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy) > 900 Then
+			$l_f_X = $a_f_X
+			$l_f_Y = $a_f_Y
+		EndIf
 	EndIf
-	Return Leveler_StarsDialog($a_f_X, $a_f_Y, $a_i_Dialog, True)
+	Return Leveler_StarsDialog($l_f_X, $l_f_Y, $a_i_Dialog, True)
 EndFunc
 
 Func Leveler_StarsGoToDocks()
@@ -134,8 +143,7 @@ Func Leveler_StarsGoToDocks()
 	If Not Leveler_StarsPrepareParty() Then Return False
 	Out("[Step] Exiting The Marketplace to Kaineng Docks")
 	If Not Leveler_MoveTo(12250, 18236, False) Then Return False
-	If Not Leveler_MoveTo(10343, 20329, False) Then Return False
-	If Not Map_WaitMapLoading($MAP_KAINENG_DOCKS) Then Return False
+	If Not Leveler_PathToExit($MARKET_DOCKS_X, $MARKET_DOCKS_Y, $MAP_KAINENG_DOCKS, False) Then Return False
 	Return Leveler_WaitUntilMapReady()
 EndFunc
 
@@ -219,15 +227,20 @@ Func Leveler_MayhemWajjun()
 		If Not Leveler_StarsPrepareParty() Then Return False
 	EndIf
 
-	; Kisai, Mai, Aeson, Yuun, Lukas. Marker is used when it is on this map.
+	; Kisai, the student beside Kisai, then the three students further south.
+	Local $l_af_Kisai[4][2] = [[8728, 13952], [3160, 12596], [-4562, 12037], [-7724, 10410]]
+	If Not Leveler_StarsWalkPath($l_af_Kisai) Then Return False
 	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -8459, 10312, $DIALOG_MAYHEM_STEP) Then Return False
+	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -8142, 10104, $DIALOG_MAYHEM_STEP) Then Return False
+	If Not Leveler_MoveTo(-3691, -1477, True) Then Return False
 	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -3909, -2172, $DIALOG_MAYHEM_STEP) Then Return False
 	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -3809, -1779, $DIALOG_MAYHEM_STEP) Then Return False
 	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -4446, -1166, $DIALOG_MAYHEM_STEP) Then Return False
-	If Not Leveler_StarsQuestDialog($QUEST_MAYHEM, -8142, 10104, $DIALOG_MAYHEM_STEP) Then Return False
 
 	Out("[Step] Leaving Wajjun Bazaar for The Undercity")
-	If Not Leveler_MoveAndExit(18654, -10012, $MAP_UNDERCITY, True) Then Return False
+	Local $l_af_Undercity[2][2] = [[-2078, -3217], [14892, -9447]]
+	If Not Leveler_StarsWalkPath($l_af_Undercity) Then Return False
+	If Not Leveler_MoveAndExit($WAJJUN_UNDERCITY_X, $WAJJUN_UNDERCITY_Y, $MAP_UNDERCITY, True) Then Return False
 	Return Leveler_StarsPrepareParty()
 EndFunc
 
@@ -237,7 +250,7 @@ Func Leveler_MayhemUndercity()
 		If Map_GetMapID() <> $MAP_WAJJUN Then
 			If Not Leveler_StarsGoToWajjun() Then Return False
 		EndIf
-		If Not Leveler_MoveAndExit(18654, -10012, $MAP_UNDERCITY, True) Then Return False
+		If Not Leveler_MoveAndExit($WAJJUN_UNDERCITY_X, $WAJJUN_UNDERCITY_Y, $MAP_UNDERCITY, True) Then Return False
 	EndIf
 	If Not Leveler_StarsPrepareParty() Then Return False
 
@@ -407,7 +420,7 @@ Func Leveler_Step_FindingOracle()
 	If Map_GetMapID() = $MAP_DRAGONS_THROAT And Leveler_IsOutpost() Then
 		If Not Leveler_StarsPrepareParty() Then Return False
 		Out("[Step] Exiting Dragon's Throat to Shadow's Passage")
-		If Not Leveler_MoveAndExit(-12042, 10529, $MAP_SHADOWS_PASSAGE, True) Then Return False
+		If Not Leveler_MoveAndExit($THROAT_PASSAGE_X, $THROAT_PASSAGE_Y, $MAP_SHADOWS_PASSAGE, True) Then Return False
 	EndIf
 
 	If Map_GetMapID() = $MAP_SHADOWS_PASSAGE Then
@@ -415,7 +428,7 @@ Func Leveler_Step_FindingOracle()
 		If Not Leveler_StarsQuestDialog($QUEST_FINDING_ORACLE, 3477, 14804, $DIALOG_ORACLE_STEP) Then Return False
 		Local $l_af_Shadow[7][2] = [[3306, 14156], [3243, 18509], [-932, 13805], [-4580, 16829], [-8219, 18340], [-12197, 17652], [-12916, 15574]]
 		If Not Leveler_StarsWalkPath($l_af_Shadow) Then Return False
-		If Not Leveler_MoveAndExit(-15537, 15682, $MAP_BUKDEK, True) Then Return False
+		If Not Leveler_MoveAndExit($PASSAGE_BUKDEK_X, $PASSAGE_BUKDEK_Y, $MAP_BUKDEK, True) Then Return False
 	EndIf
 
 	If Map_GetMapID() <> $MAP_BUKDEK Then
@@ -427,13 +440,13 @@ EndFunc
 Func Leveler_StarsReachBukdek()
 	If Map_GetMapID() = $MAP_BUKDEK Then Return True
 	If Map_GetMapID() = $MAP_SHADOWS_PASSAGE Then
-		If Not Leveler_MoveAndExit(-15537, 15682, $MAP_BUKDEK, True) Then Return False
+		If Not Leveler_MoveAndExit($PASSAGE_BUKDEK_X, $PASSAGE_BUKDEK_Y, $MAP_BUKDEK, True) Then Return False
 		Return Map_GetMapID() = $MAP_BUKDEK
 	EndIf
 	If Not Leveler_Travel($MAP_MARKETPLACE) Then Return False
 	If Not Leveler_StarsPrepareParty() Then Return False
 	; Marketplace northeast exit opens Bukdek Byway.
-	If Not Leveler_MoveAndExit(16640, 19882, $MAP_BUKDEK, True) Then
+	If Not Leveler_PathToExit($MARKET_BUKDEK_X, $MARKET_BUKDEK_Y, $MAP_BUKDEK, True) Then
 		Out("[Step] Could not leave The Marketplace for Bukdek Byway")
 		Return False
 	EndIf
@@ -445,12 +458,16 @@ Func Leveler_OracleHandIn()
 		If Not Leveler_StarsReachBukdek() Then Return False
 	EndIf
 	If Not Leveler_StarsPrepareParty() Then Return False
-	Local $l_af_Nika[6][2] = [[10726, 12554], [5503, 9252], [7524, 6065], [7620, 1889], [5196, -2510], [7264, -4200]]
+	; Shadow's Passage arrives on the northeast portal. The recorded path starts further south.
+	Local $l_af_Nika[7][2] = [[10726, 12554], [5503, 9252], [7524, 6065], [7620, 1889], [5196, -2510], [7264, -4200], [$NIKA_X, $NIKA_Y]]
 	If Map_GetMapID() = $MAP_BUKDEK Then
 		Local $l_f_Dx = Agent_GetAgentInfo(-2, "X") - $NIKA_X
 		Local $l_f_Dy = Agent_GetAgentInfo(-2, "Y") - $NIKA_Y
 		If Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy) > 2500 Then
-			If Not Leveler_StarsWalkPath($l_af_Nika) Then Return False
+			If Not Leveler_MoveTo($NIKA_X, $NIKA_Y, True) Then
+				If Map_GetMapID() <> $MAP_BUKDEK Then Return False
+				If Not Leveler_StarsWalkPath($l_af_Nika) Then Return False
+			EndIf
 		EndIf
 	EndIf
 	If Not Leveler_QuestLoop($QUEST_FINDING_ORACLE, $NIKA_X, $NIKA_Y, $DIALOG_ORACLE_COMPLETE, "complete") Then Return False
@@ -507,6 +524,9 @@ Func Leveler_Step_CloserToTheStars()
 	EndIf
 	If Map_GetMapID() <> $MAP_NAHPUI Then
 		Leveler_StarsDialog($KOU_X, $KOU_Y, $DIALOG_ZONE_LETS_GO, True)
+	EndIf
+	If Map_GetMapID() <> $MAP_NAHPUI Then
+		Leveler_StarsDialog($KOU_X, $KOU_Y, $DIALOG_ZONE_YES, True)
 	EndIf
 	If Map_GetMapID() <> $MAP_NAHPUI Then
 		If Not Leveler_WaitForMap($MAP_NAHPUI, 90000) Then Return False
