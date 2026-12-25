@@ -16,6 +16,13 @@ Func Leveler_InMissionInstance($a_i_MapID = 0)
 	; Cho and Zen sometimes keep the outpost map ID. The mission area is 257 / 258 when it does not.
 	If Map_GetMapID() = $MAP_CHO_OUTPOST Or Map_GetMapID() = $MAP_CHO_MISSION Then Return True
 	If Map_GetMapID() = $MAP_ZEN_OP Or Map_GetMapID() = $MAP_ZEN_MISSION Or Map_GetMapID() = $MAP_ZEN_EXP Then Return True
+	; Vizunah and Nahpui load as the mission map, or keep the outpost id while the instance is a fight.
+	If $a_i_MapID = 0 Or $a_i_MapID = $MAP_VIZUNAH Or $a_i_MapID = $MAP_VIZUNAH_MISSION Then
+		If Map_GetMapID() = $MAP_VIZUNAH Or Map_GetMapID() = $MAP_VIZUNAH_MISSION Then Return True
+	EndIf
+	If $a_i_MapID = 0 Or $a_i_MapID = $MAP_NAHPUI Or $a_i_MapID = $MAP_NAHPUI_MISSION Then
+		If Map_GetMapID() = $MAP_NAHPUI Or Map_GetMapID() = $MAP_NAHPUI_MISSION Then Return True
+	EndIf
 	Return False
 EndFunc
 

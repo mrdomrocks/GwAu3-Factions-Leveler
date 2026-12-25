@@ -41,6 +41,21 @@ Func Leveler_HenchmenForMap($a_i_Map = 0)
 		Return $l_ai_Zen
 	EndIf
 
+	; Vizunah Square: 1 Talon, 2 Zho, 3 Sister Tai, 4 Su, 5 Lo Sha, 6 Kai Ying, 7 Panaku, 8 Professor Gai
+	If $a_i_Map = $MAP_VIZUNAH Then
+		; Sister Tai, Lo Sha, Professor Gai
+		Local $l_ai_Vizunah[3] = [3, 5, 8]
+		Return $l_ai_Vizunah
+	EndIf
+
+	; Dragon's Throat / Nahpui Quarter: 1 Devona, 2 Talon, 3 Aidan, 4 Zho, 5 Jamei, 6 Sister Tai,
+	; 7 Eve, 8 Su, 9 Lo Sha, 10 Cynn, 11 Vhang, 12 Kai Ying, 13 Emi, 14 Panaku, 15 Chiyo, 16 Professor Gai
+	If $a_i_Map = $MAP_DRAGONS_THROAT Or $a_i_Map = $MAP_NAHPUI Then
+		; Sister Tai, Lo Sha, Professor Gai
+		Local $l_ai_Throat[3] = [6, 9, 16]
+		Return $l_ai_Throat
+	EndIf
+
 	; Marketplace: 1 Talon, 2 Zho, 3 Sister Tai, 4 Su, 5 Lo Sha, 6 Vhang, 7 Kai Ying, 8 Panaku, 9 Professor Gai
 	If $a_i_Map = $MAP_MARKETPLACE Then
 		; Vhang, Professor Gai, Lo Sha, Talon, Su, Kai Ying, Sister Tai

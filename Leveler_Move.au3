@@ -374,7 +374,12 @@ Func Leveler_BuildRunPath($a_f_X, $a_f_Y, $a_b_Avoid)
 EndFunc
 
 ; Heroes avoid combat so they follow the run instead of pulling Destroyers. 0 = Fight, 2 = Avoid.
+; Restoring Fight puts Ogden back on Guard and the other heroes back on Fight.
 Func Leveler_SetHeroesBehavior($a_i_Behavior)
+	If $a_i_Behavior = 0 Then
+		Leveler_ApplyHeroTeamBehavior()
+		Return
+	EndIf
 	Local $l_i_Count = Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
 	If $l_i_Count < 1 Then Return
 	Local $i
@@ -908,6 +913,21 @@ Func Leveler_StepOutpost($a_i_Step)
 			If Leveler_OliasReadyToTurnIn() Then Return Leveler_KamadanMapId()
 			If Leveler_HasQuest($QUEST_OLIAS) Then Return Leveler_LionsArchMapId()
 			Return $MAP_DOCKS
+		Case $LEVELER_STEP_MAYHEM
+			If Leveler_QuestReadyForReward($QUEST_MAYHEM) And Map_IsMapUnlocked($MAP_VIZUNAH) Then Return $MAP_VIZUNAH
+			Return $MAP_MARKETPLACE
+		Case $LEVELER_STEP_VIZUNAH
+			If Map_IsMapUnlocked($MAP_VIZUNAH) Then Return $MAP_VIZUNAH
+			Return $MAP_MARKETPLACE
+		Case $LEVELER_STEP_ORACLE
+			If Map_IsMapUnlocked($MAP_DRAGONS_THROAT) Then Return $MAP_DRAGONS_THROAT
+			Return $MAP_MARKETPLACE
+		Case $LEVELER_STEP_CLOSER_STARS
+			If Leveler_QuestReadyForReward($QUEST_CLOSER_STARS) And Map_IsMapUnlocked($MAP_NAHPUI) Then Return $MAP_NAHPUI
+			Return $MAP_MARKETPLACE
+		Case $LEVELER_STEP_NAHPUI
+			If Map_IsMapUnlocked($MAP_NAHPUI) Then Return $MAP_NAHPUI
+			Return $MAP_MARKETPLACE
 		Case $LEVELER_STEP_UNLOCK_PROFS
 			Return $MAP_GTOB
 	EndSwitch
@@ -985,6 +1005,16 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 		Case $LEVELER_STEP_UNLOCK_OLIAS
 			If Leveler_OliasReadyToTurnIn() Then Return Leveler_IsKamadanMap($a_i_Map) Or Leveler_IsLionsArchMap($a_i_Map)
 			Return $a_i_Map = $MAP_BLOODSTONE_FEN Or Leveler_IsLionsArchMap($a_i_Map) Or $a_i_Map = $MAP_DOCKS Or $a_i_Map = $MAP_CONSULATE
+		Case $LEVELER_STEP_MAYHEM
+			Return $a_i_Map = $MAP_MARKETPLACE Or $a_i_Map = $MAP_KAINENG_DOCKS Or $a_i_Map = $MAP_WAJJUN Or $a_i_Map = $MAP_UNDERCITY Or $a_i_Map = $MAP_VIZUNAH
+		Case $LEVELER_STEP_VIZUNAH
+			Return $a_i_Map = $MAP_VIZUNAH Or $a_i_Map = $MAP_VIZUNAH_MISSION Or $a_i_Map = $MAP_DRAGONS_THROAT Or $a_i_Map = $MAP_UNDERCITY
+		Case $LEVELER_STEP_ORACLE
+			Return $a_i_Map = $MAP_DRAGONS_THROAT Or $a_i_Map = $MAP_SHADOWS_PASSAGE Or $a_i_Map = $MAP_BUKDEK
+		Case $LEVELER_STEP_CLOSER_STARS
+			Return $a_i_Map = $MAP_MARKETPLACE Or $a_i_Map = $MAP_WAJJUN Or $a_i_Map = $MAP_BUKDEK Or $a_i_Map = $MAP_DRAGONS_THROAT Or $a_i_Map = $MAP_SHADOWS_PASSAGE Or $a_i_Map = $MAP_NAHPUI
+		Case $LEVELER_STEP_NAHPUI
+			Return $a_i_Map = $MAP_NAHPUI Or $a_i_Map = $MAP_NAHPUI_MISSION Or $a_i_Map = $MAP_SENJI
 	EndSwitch
 	Return False
 EndFunc
