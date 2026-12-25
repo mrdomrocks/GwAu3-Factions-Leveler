@@ -246,10 +246,26 @@ Func Leveler_AddHeroTeam($a_b_Olias = False)
 	For $i = 0 To 3
 		Attribute_LoadSkillTemplate($l_as_Bars[$i], $i + 1)
 		Sleep(400)
-		Party_SetHeroAggression($i + 1, 1)
 	Next
+	Leveler_ApplyHeroTeamBehavior()
 	Out("[Party] Added Gwen, Vekk, Ogden, " & $l_s_FourthName)
 	Return True
+EndFunc
+
+; Ogden guards. Gwen, Vekk, and the fourth hero fight. 0 = Fight, 1 = Guard.
+Func Leveler_ApplyHeroTeamBehavior()
+	Local $l_i_Count = Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
+	If $l_i_Count < 1 Then Return
+	Local $i
+	For $i = 1 To $l_i_Count
+		If Party_GetMyPartyHeroInfo($i, "AgentID") = 0 Then ContinueLoop
+		If Party_GetMyPartyHeroInfo($i, "HeroID") = $GC_I_HERO_ID_OGDEN_STONEHEALER Then
+			Party_SetHeroAggression($i, 1)
+		Else
+			Party_SetHeroAggression($i, 0)
+		EndIf
+		Sleep(150)
+	Next
 EndFunc
 
 ; Leave the group, equip the player bar, add the hero team, then optional henchmen.

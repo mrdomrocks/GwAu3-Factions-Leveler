@@ -374,7 +374,12 @@ Func Leveler_BuildRunPath($a_f_X, $a_f_Y, $a_b_Avoid)
 EndFunc
 
 ; Heroes avoid combat so they follow the run instead of pulling Destroyers. 0 = Fight, 2 = Avoid.
+; Restoring Fight puts Ogden back on Guard and the other heroes back on Fight.
 Func Leveler_SetHeroesBehavior($a_i_Behavior)
+	If $a_i_Behavior = 0 Then
+		Leveler_ApplyHeroTeamBehavior()
+		Return
+	EndIf
 	Local $l_i_Count = Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
 	If $l_i_Count < 1 Then Return
 	Local $i
