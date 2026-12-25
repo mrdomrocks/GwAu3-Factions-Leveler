@@ -82,6 +82,8 @@ GUICtrlSetOnEvent($g_h_InfKitCheckbox, "GuiButtonHandler")
 
 $g_h_UnlockProfsCheckbox = GUICtrlCreateCheckbox("Unlock All Secondary Professions", 24, 104, 250, 22)
 GUICtrlSetOnEvent($g_h_UnlockProfsCheckbox, "GuiButtonHandler")
+; A restart used to clear this box, so step 38 skipped the Great Temple and marked the route done.
+Leveler_LoadUnlockProfsOption()
 
 $g_h_AutoSellCheckbox = GUICtrlCreateCheckbox("Auto Sell", 24, 128, 200, 22)
 GUICtrlSetOnEvent($g_h_AutoSellCheckbox, "GuiButtonHandler")
@@ -318,6 +320,11 @@ Func StartBot()
 	Leveler_RefreshQuestFlags(True)
 
 	Out("Initialized for " & Leveler_NormCharName(Player_GetCharName()) & ".")
+	If Leveler_WantsAllSecondaries() Then
+		Out("Unlock All Secondary Professions is on. Step 38 will use the Great Temple Profession Changer.")
+	Else
+		Out("Unlock All Secondary Professions is off. Step 38 will be skipped.")
+	EndIf
 	If Not Leveler_IsOutpost() Then Out("Not in an outpost. The current step resumes here when its quest is in the log.")
 EndFunc
 
@@ -636,6 +643,7 @@ Func GuiButtonHandler()
 			EndIf
 
 		Case $g_h_UnlockProfsCheckbox
+			Leveler_SaveUnlockProfsOption()
 			If GetChecked($g_h_UnlockProfsCheckbox) Then
 				Out("Unlock All Secondary Professions is on. The Profession Changer at the Great Temple will be paid.")
 			Else
@@ -688,6 +696,26 @@ Func Leveler_LogCallback($a_s_Message, $a_i_MsgType, $a_s_Author)
 		Case $GC_I_LOG_MSGTYPE_CRITICAL
 			Leveler_LogLine("CRITICAL: " & $a_s_Message)
 	EndSwitch
+EndFunc
+
+Func Leveler_OptionsFile()
+	Return @ScriptDir & "\LevelerOptions.ini"
+EndFunc
+
+; Keep the profession unlock choice across a restart. Missing setting means the temple trip runs.
+Func Leveler_LoadUnlockProfsOption()
+	Local $l_s_Value = IniRead(Leveler_OptionsFile(), "Options", "UnlockAllSecondaries", "1")
+	If $l_s_Value = "0" Then
+		GUICtrlSetState($g_h_UnlockProfsCheckbox, $GUI_UNCHECKED)
+	Else
+		GUICtrlSetState($g_h_UnlockProfsCheckbox, $GUI_CHECKED)
+	EndIf
+EndFunc
+
+Func Leveler_SaveUnlockProfsOption()
+	Local $l_s_Value = "0"
+	If GetChecked($g_h_UnlockProfsCheckbox) Then $l_s_Value = "1"
+	IniWrite(Leveler_OptionsFile(), "Options", "UnlockAllSecondaries", $l_s_Value)
 EndFunc
 
 ; True when the checkbox is checked.
