@@ -405,7 +405,7 @@ EndFunc
 ; Keep heroes and henchmen who are already in the party with builds equipped.
 ; In that case only check the party, builds, and combat status.
 ; Add anyone missing, then check builds and combat status.
-Func Leveler_PrepareHeroTeam($a_ai_Hench = 0, $a_b_Olias = False)
+Func Leveler_PrepareHeroTeam($a_ai_Hench = 0, $a_b_Olias = False, $a_b_EquipPlayer = True)
 	Local $l_i_WantHench = 0
 	If IsArray($a_ai_Hench) Then $l_i_WantHench = UBound($a_ai_Hench)
 
@@ -413,7 +413,7 @@ Func Leveler_PrepareHeroTeam($a_ai_Hench = 0, $a_b_Olias = False)
 	Local $l_b_Builds = $l_b_Heroes And Leveler_HeroTeamBuildsEquipped($a_b_Olias)
 	Local $l_b_Hench = True
 	If $l_i_WantHench > 0 Then $l_b_Hench = Leveler_HenchmanCount() >= $l_i_WantHench
-	Local $l_b_Player = Leveler_PlayerBuildReady()
+	Local $l_b_Player = True 	If $a_b_EquipPlayer Then $l_b_Player = Leveler_PlayerBuildReady()
 
 	If $l_b_Heroes And $l_b_Builds And $l_b_Hench And $l_b_Player Then
 		Leveler_LogHeroTeamCheck($a_b_Olias, $l_i_WantHench)
