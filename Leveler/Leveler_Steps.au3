@@ -642,7 +642,7 @@ EndFunc
 
 ; Speak to Master Togo once. One dialog, then the escort can start.
 Func Leveler_SpeakToMasterTogo()
-	If $g_b_FormalTogoSpoken Or Not Leveler_FormalMeetTogoPending() Then Return True
+	If $g_b_FormalTogoSpoken Or (Not $g_b_FormalTogoRetry And Not Leveler_FormalMeetTogoPending()) Then Return True
 
 	Local $l_i_Togo = Leveler_FindMasterTogo()
 	If $l_i_Togo = 0 Then
@@ -672,27 +672,67 @@ Func Leveler_SpeakToMasterTogo()
 		Out("[Step] Master Togo left before the dialog finished")
 		Return False
 	EndIf
-	If Not Leveler_FormalMeetTogoPending() Then Return True
+	If Not $g_b_FormalTogoRetry And Not Leveler_FormalMeetTogoPending() Then Return True
 
 	Out("[Step] Sending one Master Togo dialog.")
 	If Not Leveler_TalkAndDialog($l_i_Togo, $DIALOG_FORMAL_TOGO_TALK) Then Return False
 	$g_b_FormalTogoSpoken = True
+	$g_b_FormalTogoRetry = False
 	Leveler_WaitFormalTogoDialogDone($l_f_TogoX, $l_f_TogoY, 8000)
 	Out("[Step] Master Togo dialog sent. Following Master Togo. Formal Introduction: " & Leveler_FormalObjectiveText())
 	Return True
 EndFunc
 
+; Restart the Sunqua Vale escort from Shing Jea Monastery.
+Func Leveler_RestartFormalEscort($a_s_Reason)
+	Out("[Step] " & $a_s_Reason & " Restarting the Master Togo escort from Shing Jea Monastery.")
+	$g_b_FormalTogoSpoken = False
+	$g_b_FormalTogoRetry = True
+	Leveler_Travel($MAP_SHING_JEA)
+	Return False
+EndFunc
+
 ; Talk to Zui in Sunqua Vale for Formal Introduction.
 Func Leveler_TalkToGuardsmanZui()
-	If Not Leveler_MoveTo($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y, False) Then Return False
-	Local $l_i_Zui = Leveler_GetAgentByName("Zui")
-	If $l_i_Zui = 0 Then $l_i_Zui = Leveler_GetNearestNPCAt($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y, 400)
-	If $l_i_Zui = 0 Then
-		Out("[Step] Guardsman Zui not found")
-		Return False
-	EndIf
+	Local $l_i_Attempt
+	For $l_i_Attempt = 1 To 3
+		If $g_b_LevelerPaused Then Return False
+		If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return Leveler_HandInFormalAtKayao()
+
+		Local $l_i_Zui = Leveler_GetZui()
+		Local $l_f_X = $ZUI_SUNQUA_X
+		Local $l_f_Y = $ZUI_SUNQUA_Y
+		If $l_i_Zui <> 0 Then
+			$l_f_X = Agent_GetAgentInfo($l_i_Zui, "X")
+			$l_f_Y = Agent_GetAgentInfo($l_i_Zui, "Y")
+		EndIf
+		If Agent_GetDistanceToXY($l_f_X, $l_f_Y) >= $LEVELER_ARRIVE_RANGE Then Leveler_MoveTo($l_f_X, $l_f_Y, False)
+		If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return Leveler_HandInFormalAtKayao()
+
+		$l_i_Zui = Leveler_GetZui()
+		If $l_i_Zui = 0 Then
+			Out("[Step] Guardsman Zui not found, attempt " & $l_i_Attempt)
+			Leveler_LogAgentsNear($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y, 1500)
+			Sleep(1000)
+			ContinueLoop
+		EndIf
+		If Agent_GetDistance($l_i_Zui) >= 150 Then Leveler_MeshStepTowardAgent($l_i_Zui, 5000)
+		Agent_CancelAction()
+		Sleep(300)
+
+		Out("[Step] Guardsman Zui is " & Agent_GetAgentInfo($l_i_Zui, "Name") & " model " & Agent_GetAgentInfo($l_i_Zui, "PlayerNumber") & ", attempt " & $l_i_Attempt)
+		If Leveler_SendZuiDialogs($l_i_Zui) Then Return True
+		If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return False
+		Sleep(2000)
+	Next
+	If $g_b_LevelerPaused Then Return False
+	Return Leveler_RestartFormalEscort("Guardsman Zui did not let the party in.")
+EndFunc
+
+; Open Guardsman Zui's dialog and send the Formal Introduction entrance dialogs.
+Func Leveler_SendZuiDialogs($a_i_Zui)
 	Out("[Step] Guardsman Zui: 0x15+0x813E04, 0x18+0x800008, 0x800009+0x19, 0x80000B+0x19")
-	If Not Leveler_TalkAndDialog($l_i_Zui, $DIALOG_FORMAL_TOGO_TALK) Then Return False
+	If Not Leveler_TalkAndDialog($a_i_Zui, $DIALOG_FORMAL_TOGO_TALK) Then Return False
 	If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return Leveler_HandInFormalAtKayao()
 	Sleep(500)
 	Ui_Dialog($DIALOG_FORMAL_STEP)
@@ -713,14 +753,20 @@ Func Leveler_TalkToGuardsmanZui()
 	Ui_Dialog($DIALOG_FORMAL_ZUI_2_TALK)
 	Sleep(1500)
 	If Map_GetMapID() <> $MAP_CHO_OUTPOST Then
-		If Not Map_WaitMapLoading($MAP_CHO_OUTPOST) Then Return False
+		If Not Map_WaitMapLoading($MAP_CHO_OUTPOST, -1, 20000) Then
+			If Map_GetInstanceInfo("IsLoading") Or Leveler_PlayingCinematic() Then
+				If Not Map_WaitMapLoading($MAP_CHO_OUTPOST) Then Return False
+			Else
+				Return False
+			EndIf
+		EndIf
 	EndIf
 	Return Leveler_HandInFormalAtKayao()
 EndFunc
 
 ; Speak to Master Togo once in Sunqua Vale, then follow him to Guardsman Zui.
 Func Leveler_TalkToSunquaTogo()
-	If Not $g_b_FormalTogoSpoken And Leveler_FormalMeetTogoPending() Then
+	If Not $g_b_FormalTogoSpoken And ($g_b_FormalTogoRetry Or Leveler_FormalMeetTogoPending()) Then
 		Out("[Step] Formal Introduction still needs Master Togo. Speaking to him once before following.")
 		If Not Leveler_SpeakToMasterTogo() Then Return False
 	ElseIf Not Leveler_FormalMeetTogoPending() Then
@@ -734,7 +780,10 @@ Func Leveler_TalkToSunquaTogo()
 	If Map_GetMapID() = $MAP_SUNQUA_VALE Then
 		If Leveler_FindMasterTogo() <> 0 Then
 			Out("[Step] Following Master Togo to Guardsman Zui.")
-			If Not Leveler_FollowTogo() Then Return False
+			If Not Leveler_FollowTogo() Then
+				If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+				Return Leveler_RestartFormalEscort("Master Togo did not reach Guardsman Zui.")
+			EndIf
 		Else
 			; Togo is gone. Walk the Sunqua points, then talk to Guardsman Zui.
 			If Not Leveler_MoveTo(16182.62, -7841.86, False) Then Return False
@@ -1307,7 +1356,7 @@ Func Leveler_ForceCompleteDialog($a_i_QuestID, $a_f_X, $a_f_Y, $a_i_Dialog, $a_i
 	Return False
 EndFunc
 
-; Hand in Lost Treasure at 20660.90, -9207.07 with dialog 0x815A07. Used after the escort or after a disconnect.
+; Hand in Lost Treasure to Raitahn Nem with dialog 0x815A07. Used after the escort or after a disconnect.
 Func Leveler_HandInLostTreasureAtNem()
 	If Not Leveler_QuestNeedsHandIn($QUEST_LOST_TREASURE) Then
 		Leveler_MarkQuestDone($QUEST_LOST_TREASURE)
@@ -1315,12 +1364,33 @@ Func Leveler_HandInLostTreasureAtNem()
 	EndIf
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	If Map_GetMapID() <> $MAP_CHO_EXPLORABLE Then Return False
-	If Agent_GetDistanceToXY($LOST_CHO_END_X, $LOST_CHO_END_Y) >= $LEVELER_ARRIVE_RANGE Then
-		If Not Leveler_WalkPoint($LOST_CHO_END_X, $LOST_CHO_END_Y, True, "Raitahn Nem final") Then Return False
+
+	; Stay with Raitahn Nem while he and Jaje Niya finish talking.
+	Local $l_h_Wait = TimerInit()
+	Local $l_i_Nem = 0
+	While TimerDiff($l_h_Wait) < 30000
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		$l_i_Nem = Leveler_GetAgentByModel($MODEL_LOST_TREASURE_GUARD)
+		If $l_i_Nem = 0 Then Return Leveler_RestartLostTreasure("Raitahn Nem is gone before the reward.")
+		If Leveler_EnemyNearAgent($l_i_Nem, $LOST_ESCORT_ENEMY_RANGE) <> 0 Then
+			Leveler_EscortFight($l_i_Nem, $LOST_ESCORT_ENEMY_RANGE)
+		ElseIf Leveler_LostTreasureAtRouteEnd($l_i_Nem) Then
+			ExitLoop
+		EndIf
+		If Agent_GetDistance($l_i_Nem) > $LEVELER_AREA_RANGE Then Leveler_MeshStepTowardAgent($l_i_Nem, 1500)
+		Sleep(400)
+	WEnd
+	$l_i_Nem = Leveler_GetAgentByModel($MODEL_LOST_TREASURE_GUARD)
+	If $l_i_Nem = 0 Then Return Leveler_RestartLostTreasure("Raitahn Nem is gone before the reward.")
+
+	Local $l_f_X = Agent_GetAgentInfo($l_i_Nem, "X")
+	Local $l_f_Y = Agent_GetAgentInfo($l_i_Nem, "Y")
+	Out("[Path] Lost Treasure complete at " & Round($l_f_X) & ", " & Round($l_f_Y) & " with dialog 0x815A07")
+	If Not Leveler_ForceCompleteDialog($QUEST_LOST_TREASURE, $l_f_X, $l_f_Y, $DIALOG_LOST_TREASURE_COMPLETE, $MODEL_LOST_TREASURE_GUARD, "Nem") Then
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Not Leveler_LostTreasureAtRouteEnd() Then Return Leveler_RestartLostTreasure("Raitahn Nem never offered the Lost Treasure reward.")
+		Return False
 	EndIf
-	If Not Leveler_WaitOutOfCombat() Then Return False
-	Out("[Path] Lost Treasure complete at " & Round($LOST_CHO_END_X) & ", " & Round($LOST_CHO_END_Y) & " with dialog 0x815A07")
-	If Not Leveler_ForceCompleteDialog($QUEST_LOST_TREASURE, $LOST_CHO_END_X, $LOST_CHO_END_Y, $DIALOG_LOST_TREASURE_COMPLETE, $MODEL_LOST_TREASURE_GUARD, "Nem") Then Return False
 	If Leveler_QuestNeedsHandIn($QUEST_LOST_TREASURE) Then
 		Out("[Path] Lost Treasure is still in the log. Not leaving Minister Cho's Estate.")
 		Return False

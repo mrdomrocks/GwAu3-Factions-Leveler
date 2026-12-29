@@ -90,7 +90,7 @@ EndFunc
 ; Nearest living enemy in party aggro range. Destroyers are ignored.
 ; Same shape as UAI_CountEnemyInPartyAggroRange, which returns the enemy id or 0.
 Func Leveler_CountFightEnemies($a_f_AggroRange = 1320)
-	Local $l_s_Filter = "UAI_Filter_IsLivingEnemy|Leveler_Filter_NotDestroyer"
+	Local $l_s_Filter = "UAI_Filter_IsLivingEnemy|Leveler_Filter_NotDestroyer|Leveler_Filter_EscortLeash"
 	Local $l_i_Enemy = UAI_GetNearestAgent(-2, $a_f_AggroRange, $l_s_Filter)
 	If $l_i_Enemy <> 0 Then Return $l_i_Enemy
 
@@ -109,7 +109,7 @@ EndFunc
 
 ; True when a living enemy other than a Destroyer is in party aggro range.
 Func Leveler_FightEnemyInPartyRange($a_f_AggroRange = 1320)
-	Local $l_s_Filter = "UAI_Filter_IsLivingEnemy|Leveler_Filter_NotDestroyer"
+	Local $l_s_Filter = "UAI_Filter_IsLivingEnemy|Leveler_Filter_NotDestroyer|Leveler_Filter_EscortLeash"
 	If UAI_IsAgentInRange(-2, $a_f_AggroRange, $l_s_Filter) Then Return True
 
 	Local $l_i_HeroCount = Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
@@ -127,7 +127,7 @@ EndFunc
 ; Nearest living enemy to the player that is in the player's or an unflagged hero's aggro range.
 ; Destroyers are ignored.
 Func Leveler_GetNearestFightEnemyInPartyRange($a_f_AggroRange = 1320)
-	Local $l_i_Enemy = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|Leveler_Filter_NotDestroyer")
+	Local $l_i_Enemy = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|Leveler_Filter_NotDestroyer|Leveler_Filter_EscortLeash")
 	If $l_i_Enemy <> 0 Then Return $l_i_Enemy
 
 	Local $l_i_HeroCount = Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
@@ -149,7 +149,7 @@ Func Leveler_GetNearestFightEnemyInPartyRange($a_f_AggroRange = 1320)
 		For $j = 1 To $g_i_AgentCacheCount
 			Local $l_i_AgentID = UAI_GetAgentInfo($j, $GC_UAI_AGENT_ID)
 			If Not UAI_Filter_IsLivingEnemy($l_i_AgentID) Then ContinueLoop
-			If Leveler_IsDestroyer($l_i_AgentID) Then ContinueLoop
+			If Leveler_IsDestroyer($l_i_AgentID) Or Not Leveler_Filter_EscortLeash($l_i_AgentID) Then ContinueLoop
 
 			Local $l_f_EnemyX = UAI_GetAgentInfo($j, $GC_UAI_AGENT_X)
 			Local $l_f_EnemyY = UAI_GetAgentInfo($j, $GC_UAI_AGENT_Y)
@@ -213,7 +213,7 @@ Func Leveler_UAI_UseSkills($a_f_x, $a_f_y, $a_f_AggroRange = 1320, $a_f_MaxDista
 
 		If $a_f_MaxDistanceToXY <> 0 And Agent_GetDistanceToXY($a_f_x, $a_f_y) > $a_f_MaxDistanceToXY Then ExitLoop
 
-		If Not UAI_IsAgentInRange(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer") _
+		If Not UAI_IsAgentInRange(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer|Leveler_Filter_EscortLeash") _
 				And Agent_GetDistanceToXY($a_f_x, $a_f_y) <= $a_f_AggroRange Then
 			Local $l_i_PartyRangeEnemy = Leveler_GetNearestFightEnemyInPartyRange($a_f_AggroRange)
 			If $l_i_PartyRangeEnemy <> 0 Then
@@ -275,13 +275,13 @@ Func Leveler_UAI_TryUseSkill($a_i_Slot, $a_f_AggroRange = 1320)
 	If Not $l_b_OverrideForceTarget And $g_i_ForceTarget <> 0 And UAI_GetAgentInfoByID($g_i_BestTarget, $GC_UAI_AGENT_Allegiance) = $GC_I_ALLEGIANCE_ENEMY Then
 		$g_i_BestTarget = $g_i_ForceTarget
 	EndIf
-	If $g_i_BestTarget <> 0 And Leveler_IsDestroyer($g_i_BestTarget) Then
-		$g_i_BestTarget = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer")
+	If $g_i_BestTarget <> 0 And (Leveler_IsDestroyer($g_i_BestTarget) Or Not Leveler_Filter_EscortLeash($g_i_BestTarget)) Then
+		$g_i_BestTarget = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer|Leveler_Filter_EscortLeash")
 	EndIf
 
 	If $g_i_BestTarget = 0 Then Return False
 	If Not UAI_Filter_IsNotAvoided($g_i_BestTarget) Then Return False
-	If Leveler_IsDestroyer($g_i_BestTarget) Then Return False
+	If Leveler_IsDestroyer($g_i_BestTarget) Or Not Leveler_Filter_EscortLeash($g_i_BestTarget) Then Return False
 
 	$g_b_CanUseSkill = Call($g_as_CanUseCache[$a_i_Slot])
 	If Not ($g_b_CanUseSkill And Agent_GetDistance($g_i_BestTarget) < $a_f_AggroRange) Then Return False
@@ -413,19 +413,19 @@ EndFunc
 ; API BestTarget_SignetOfDisruption returns 0, so the skill never casts.
 ; Prefer a foe that is casting, otherwise the nearest living enemy.
 Func Leveler_BestTarget_SignetOfDisruption($a_f_AggroRange)
-	Local $l_i_Target = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsCasting|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer")
+	Local $l_i_Target = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsCasting|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer|Leveler_Filter_EscortLeash")
 	If $l_i_Target <> 0 Then Return $l_i_Target
-	Return UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer")
+	Return UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer|Leveler_Filter_EscortLeash")
 EndFunc
 
 ; API BestTarget_LeechSignet returns 0, so the skill never casts.
 ; Prefer a foe that is casting or attacking, otherwise the nearest living enemy.
 Func Leveler_BestTarget_LeechSignet($a_f_AggroRange)
-	Local $l_i_Target = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsCasting|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer")
+	Local $l_i_Target = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsCasting|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer|Leveler_Filter_EscortLeash")
 	If $l_i_Target <> 0 Then Return $l_i_Target
-	$l_i_Target = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsAttacking|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer")
+	$l_i_Target = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsAttacking|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer|Leveler_Filter_EscortLeash")
 	If $l_i_Target <> 0 Then Return $l_i_Target
-	Return UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer")
+	Return UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer|Leveler_Filter_EscortLeash")
 EndFunc
 
 ; Replace the API signet targets that always return 0.
@@ -445,12 +445,12 @@ EndFunc
 Func Leveler_UAI_AutoAttack($a_f_AggroRange)
 	Local $l_i_AttackTarget = 0
 
-	If $g_i_ForceTarget <> 0 And Not Leveler_IsDestroyer($g_i_ForceTarget) Then
+	If $g_i_ForceTarget <> 0 And Not Leveler_IsDestroyer($g_i_ForceTarget) And Leveler_Filter_EscortLeash($g_i_ForceTarget) Then
 		$l_i_AttackTarget = $g_i_ForceTarget
-	ElseIf $g_i_AttackTarget <> 0 And Not UAI_GetAgentInfoByID($g_i_AttackTarget, $GC_UAI_AGENT_IsDead) And Not Leveler_IsDestroyer($g_i_AttackTarget) Then
+	ElseIf $g_i_AttackTarget <> 0 And Not UAI_GetAgentInfoByID($g_i_AttackTarget, $GC_UAI_AGENT_IsDead) And Not Leveler_IsDestroyer($g_i_AttackTarget) And Leveler_Filter_EscortLeash($g_i_AttackTarget) Then
 		$l_i_AttackTarget = $g_i_AttackTarget
 	Else
-		$l_i_AttackTarget = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer")
+		$l_i_AttackTarget = UAI_GetNearestAgent(-2, $a_f_AggroRange, "UAI_Filter_IsLivingEnemy|UAI_Filter_IsNotAvoided|Leveler_Filter_NotDestroyer|Leveler_Filter_EscortLeash")
 	EndIf
 
 	; Re-sending Attack restarts the swing. Adrenaline ticks and the hit never lands.

@@ -1268,18 +1268,113 @@ Func Leveler_GetTsukaro()
 	Return Leveler_GetNearestNPCAt($TSUKARO_LINNOK_X, $TSUKARO_LINNOK_Y, 700)
 EndFunc
 
+; True when this agent is one of the party's henchmen or heroes.
+Func Leveler_IsPartyAgent($a_i_Agent)
+	Local $i
+	For $i = 1 To Party_GetMyPartyInfo("ArrayHenchmanPartyMemberSize")
+		If Party_GetMyPartyHenchmanInfo($i, "AgentID") = $a_i_Agent Then Return True
+	Next
+	For $i = 1 To Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
+		If Party_GetMyPartyHeroInfo($i, "AgentID") = $a_i_Agent Then Return True
+	Next
+	Return False
+EndFunc
+
+; Guardsman Zui at the Minister Cho's Estate gate. Gate guards are not always town-NPC allegiance.
+Func Leveler_GetZui()
+	Local $l_i_Named = 0
+	Local $l_f_Named = 999999
+	Local $l_i_Marked = 0
+	Local $l_f_Marked = 800
+	Local $l_i_Near = 0
+	Local $l_f_Near = 500
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $l_i_Me = Agent_GetMyID()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If $i = $l_i_Me Or Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "IsLivingType") Or Not Agent_GetAgentInfo($i, "IsNPC") Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		Local $l_i_Allegiance = Agent_GetAgentInfo($i, "Allegiance")
+		If $l_i_Allegiance <> $GC_I_ALLEGIANCE_NPC And $l_i_Allegiance <> $GC_I_ALLEGIANCE_ALLY Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y, $i)
+		If $l_f_Dist > 2500 Then ContinueLoop
+		If Leveler_AgentIsMasterTogo($i) Or Leveler_IsPartyAgent($i) Then ContinueLoop
+		Local $l_s_Name = Agent_GetAgentInfo($i, "Name")
+		If StringInStr($l_s_Name, "Zui") Then
+			If $l_f_Dist < $l_f_Named Then
+				$l_f_Named = $l_f_Dist
+				$l_i_Named = $i
+			EndIf
+			ContinueLoop
+		EndIf
+		If StringInStr($l_s_Name, "Yijo") Then ContinueLoop
+		If Agent_GetAgentInfo($i, "HasQuest") And $l_f_Dist < $l_f_Marked Then
+			$l_f_Marked = $l_f_Dist
+			$l_i_Marked = $i
+		EndIf
+		If $l_f_Dist < $l_f_Near Then
+			$l_f_Near = $l_f_Dist
+			$l_i_Near = $i
+		EndIf
+	Next
+	If $l_i_Named <> 0 Then Return $l_i_Named
+	If $l_i_Marked <> 0 Then Return $l_i_Marked
+	Return $l_i_Near
+EndFunc
+
+; One step toward an agent on that agent's plane. Map_Move always walks on plane 0, which stalls on stairs.
+Func Leveler_StepTowardAgent($a_i_Agent)
+	Map_MoveLayer(Agent_GetAgentInfo($a_i_Agent, "X"), Agent_GetAgentInfo($a_i_Agent, "Y"), Agent_GetAgentInfo($a_i_Agent, "Plane"))
+EndFunc
+
+; Walk a short mesh stretch toward an agent without stopping to fight.
+Func Leveler_MeshStepTowardAgent($a_i_Agent, $a_i_Ms = 2500)
+	Local $l_f_X = Agent_GetAgentInfo($a_i_Agent, "X")
+	Local $l_f_Y = Agent_GetAgentInfo($a_i_Agent, "Y")
+	Local $l_a_Path = Leveler_BuildMeshPath($l_f_X, $l_f_Y, 0)
+	If Not IsArray($l_a_Path) Or UBound($l_a_Path) = 0 Then
+		Leveler_StepTowardAgent($a_i_Agent)
+		Sleep(500)
+		Return
+	EndIf
+	Local $l_i_Index = 0
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Ms
+		If $g_b_LevelerPaused Or Agent_GetAgentPtr($a_i_Agent) = 0 Then Return
+		If Agent_GetDistance($a_i_Agent) < $LEVELER_ARRIVE_RANGE Then Return
+		$l_i_Index = Leveler_MeshIndex($l_a_Path, $l_i_Index)
+		If $l_i_Index < UBound($l_a_Path) Then
+			Map_MoveLayer($l_a_Path[$l_i_Index][0], $l_a_Path[$l_i_Index][1], $l_a_Path[$l_i_Index][2])
+		Else
+			Leveler_StepTowardAgent($a_i_Agent)
+		EndIf
+		Sleep(100)
+	WEnd
+EndFunc
+
 ; Stay on Master Togo until he stops near Guardsman Zui.
+; Togo waits on the estate stairs, which can be well over 400 from Zui's tile.
 Func Leveler_FollowTogo($a_i_Timeout = 180000)
 	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_h_Timer = TimerInit()
 	Local $l_f_LastX = $TOGO_SUNQUA_X
 	Local $l_f_LastY = $TOGO_SUNQUA_Y
+	Local $l_i_LastPlane = Agent_GetAgentInfo(-2, "Plane")
 	Local $l_i_Togo = Leveler_FindMasterTogo($l_f_LastX, $l_f_LastY)
 	If $l_i_Togo <> 0 Then
 		$l_f_LastX = Agent_GetAgentInfo($l_i_Togo, "X")
 		$l_f_LastY = Agent_GetAgentInfo($l_i_Togo, "Y")
 	EndIf
 	Out("[Move] Following Master Togo from " & Round($l_f_LastX) & ", " & Round($l_f_LastY))
+
+	Local $l_f_StillX = $l_f_LastX
+	Local $l_f_StillY = $l_f_LastY
+	Local $l_h_Still = TimerInit()
+	Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+	Local $l_h_My = TimerInit()
+	Local $l_h_Check = TimerInit()
 
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
@@ -1291,7 +1386,11 @@ Func Leveler_FollowTogo($a_i_Timeout = 180000)
 
 		$l_i_Togo = Leveler_FindMasterTogo($l_f_LastX, $l_f_LastY)
 		If $l_i_Togo = 0 Then
-			Map_Move($l_f_LastX, $l_f_LastY, 0)
+			If Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y) < 3000 Then
+				Out("[Move] Togo left near Guardsman Zui")
+				Return True
+			EndIf
+			Map_MoveLayer($l_f_LastX, $l_f_LastY, $l_i_LastPlane)
 			Sleep(400)
 			ContinueLoop
 		EndIf
@@ -1301,8 +1400,13 @@ Func Leveler_FollowTogo($a_i_Timeout = 180000)
 		Local $l_f_Dist = Agent_GetDistance($l_i_Togo)
 		$l_f_LastX = $l_f_X
 		$l_f_LastY = $l_f_Y
+		$l_i_LastPlane = Agent_GetAgentInfo($l_i_Togo, "Plane")
 
-		If $l_f_Dist > 180 Then Map_Move($l_f_X, $l_f_Y, 0)
+		If Sqrt(($l_f_X - $l_f_StillX) ^ 2 + ($l_f_Y - $l_f_StillY) ^ 2) > 80 Then
+			$l_f_StillX = $l_f_X
+			$l_f_StillY = $l_f_Y
+			$l_h_Still = TimerInit()
+		EndIf
 
 		Local $l_f_Zui = Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y, $l_i_Togo)
 		If $l_f_Zui < 400 And $l_f_Dist < 350 Then
@@ -1310,11 +1414,45 @@ Func Leveler_FollowTogo($a_i_Timeout = 180000)
 			Return True
 		EndIf
 
+		If $l_f_Zui < 3000 And TimerDiff($l_h_Check) > 1000 Then
+			$l_h_Check = TimerInit()
+			Local $l_i_Zui = Leveler_GetZui()
+			Local $l_b_Marked = $l_i_Zui <> 0 And Agent_GetAgentInfo($l_i_Zui, "HasQuest")
+			Local $l_b_Objective = StringInStr(Quest_GetQuestInfo($QUEST_FORMAL_INTRO, "Objectives"), "Guardsman Zui") <> 0
+			Local $l_f_Still = TimerDiff($l_h_Still)
+			If ($l_b_Marked Or $l_b_Objective) And $l_f_Zui < 2500 And $l_f_Still > 3000 Then
+				Out("[Move] Guardsman Zui is ready. Togo stopped " & Round($l_f_Zui) & " from him.")
+				Return True
+			EndIf
+			If $l_f_Zui < 2000 And $l_f_Still > 6000 Then
+				Out("[Move] Togo stopped " & Round($l_f_Zui) & " from Guardsman Zui. Going to Zui.")
+				Return True
+			EndIf
+		EndIf
+
+		If $l_f_Dist > 180 Then
+			Leveler_StepTowardAgent($l_i_Togo)
+			If TimerDiff($l_h_My) > 2500 Then
+				Local $l_f_NowX = Agent_GetAgentInfo(-2, "X")
+				Local $l_f_NowY = Agent_GetAgentInfo(-2, "Y")
+				If $l_f_Dist > 350 And Sqrt(($l_f_NowX - $l_f_MyX) ^ 2 + ($l_f_NowY - $l_f_MyY) ^ 2) < 100 Then
+					Leveler_MeshStepTowardAgent($l_i_Togo)
+				EndIf
+				$l_f_MyX = Agent_GetAgentInfo(-2, "X")
+				$l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+				$l_h_My = TimerInit()
+			EndIf
+		Else
+			$l_f_MyX = Agent_GetAgentInfo(-2, "X")
+			$l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+			$l_h_My = TimerInit()
+		EndIf
+
 		Sleep(250)
 	WEnd
 
 	Out("[Move] Follow Togo timed out on map " & Map_GetMapID())
-	Return Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y) < 500 Or Map_GetMapID() <> $l_i_StartMap
+	Return Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y) < 3000 Or Map_GetMapID() <> $l_i_StartMap
 EndFunc
 
 ; Talk NPC nearest to X/Y that still has a quest marker.
@@ -1472,6 +1610,33 @@ Func Leveler_Filter_NotDestroyer($a_i_AgentID)
 	Return Not Leveler_IsDestroyer($a_i_AgentID)
 EndFunc
 
+; UtilityAI filter. During an escort, only enemies beside the escorted NPC are fought.
+Func Leveler_Filter_EscortLeash($a_v_Agent)
+	If $g_i_EscortAgent = 0 Or $a_v_Agent = 0 Then Return True
+	If Agent_GetAgentInfo($a_v_Agent, "Allegiance") <> $GC_I_ALLEGIANCE_ENEMY Then Return True
+	If Agent_GetAgentPtr($g_i_EscortAgent) = 0 Then Return True
+	Return Agent_GetDistance($a_v_Agent, $g_i_EscortAgent) <= $g_f_EscortEnemyRange
+EndFunc
+
+; Nearest living enemy to an agent within a range, or 0.
+Func Leveler_EnemyNearAgent($a_i_Agent, $a_f_Range)
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "IsLivingType") Then ContinueLoop
+		If Agent_GetAgentInfo($i, "Allegiance") <> $GC_I_ALLEGIANCE_ENEMY Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistance($i, $a_i_Agent)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
 ; True when a living enemy is inside aggro range. Destroyers do not count.
 Func Leveler_InDanger($a_f_Range = $LEVELER_AGGRO)
 	Local $l_i_MyID = Agent_GetMyID()
@@ -1532,59 +1697,185 @@ Func Leveler_WaitUntilModelHasQuest($a_i_Model, $a_i_Timeout = 180000)
 	Return False
 EndFunc
 
-; True when Raitahn Nem is at the Cho-explorable hand-in.
+; True when Raitahn Nem himself has finished the escort in the cave.
+; The player's own distance does not count: the path outside the cave passes close to the end.
 Func Leveler_LostTreasureAtRouteEnd($a_i_Npc = 0)
-	If Leveler_InDanger($LEVELER_SPIRIT_RANGE) Then Return False
-	If Agent_GetDistanceToXY($LOST_CHO_END_X, $LOST_CHO_END_Y) < 800 Then Return True
 	If $a_i_Npc = 0 Then $a_i_Npc = Leveler_GetAgentByModel($MODEL_LOST_TREASURE_GUARD)
 	If $a_i_Npc = 0 Then Return False
-	Local $l_f_NpcX = Agent_GetAgentInfo($a_i_Npc, "X")
-	Local $l_f_NpcY = Agent_GetAgentInfo($a_i_Npc, "Y")
-	If Sqrt(($l_f_NpcX - $LOST_CHO_END_X) ^ 2 + ($l_f_NpcY - $LOST_CHO_END_Y) ^ 2) < 800 Then Return True
-	Return False
+	If Leveler_QuestReadyForReward($QUEST_LOST_TREASURE) Then Return True
+	If Agent_GetDistanceToXY($LOST_CHO_END_X, $LOST_CHO_END_Y, $a_i_Npc) >= $LOST_CHO_END_RANGE Then Return False
+	Return Agent_GetAgentInfo($a_i_Npc, "HasQuest")
 EndFunc
 
 ; True if this character is already at Raitahn Nem's hand-in after a disconnect or script stop.
 Func Leveler_NearLostTreasureHandIn($a_f_Range = $LOST_CHO_END_RANGE)
 	If Map_GetMapID() <> $MAP_CHO_EXPLORABLE Then Return False
-	If Agent_GetDistanceToXY($LOST_CHO_END_X, $LOST_CHO_END_Y) < $a_f_Range Then Return True
 	Local $l_i_Npc = Leveler_GetAgentByModel($MODEL_LOST_TREASURE_GUARD)
-	If $l_i_Npc = 0 Then Return False
-	Local $l_f_NpcX = Agent_GetAgentInfo($l_i_Npc, "X")
-	Local $l_f_NpcY = Agent_GetAgentInfo($l_i_Npc, "Y")
-	If Sqrt(($l_f_NpcX - $LOST_CHO_END_X) ^ 2 + ($l_f_NpcY - $LOST_CHO_END_Y) ^ 2) >= 800 Then Return False
+	If Not Leveler_LostTreasureAtRouteEnd($l_i_Npc) Then Return False
 	Return Agent_GetDistance($l_i_Npc) < $a_f_Range
 EndFunc
 
-; Follow Raitahn Nem to 20660.90, -9207.07. Do not stop for pickup, start dialog, or a mid-route pause.
-Func Leveler_FollowLostTreasurePath($a_i_Timeout = 600000)
-	Out("[Path] Follow Raitahn Nem to " & Round($LOST_CHO_END_X) & ", " & Round($LOST_CHO_END_Y))
+; Leave Cho explorable so the next attempt starts Lost Treasure in a fresh instance.
+Func Leveler_RestartLostTreasure($a_s_Reason)
+	Out("[Path] " & $a_s_Reason & " Restarting Lost Treasure from Ran Musu Gardens.")
+	If Not Leveler_Travel($MAP_RAN_MUSU) Then Leveler_LeaveChoExplorableToRanMusu()
+	Return False
+EndFunc
+
+; Fight only the enemies beside Raitahn Nem, and return to him when pulled away.
+Func Leveler_EscortFight($a_i_Npc, $a_f_EnemyRange)
+	If Not Leveler_ShouldFightHere() Or Not Leveler_PrepareCombatAI() Then Return False
+	$g_i_EscortAgent = $a_i_Npc
+	$g_f_EscortEnemyRange = $a_f_EnemyRange
+	$g_i_BestTarget = 0
+	$g_i_ForceTarget = 0
+	$g_i_AttackTarget = 0
+	$g_i_LastCalledTarget = 0
 	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < 8000
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Or Agent_GetAgentInfo(-2, "IsDead") Then ExitLoop
+		If Agent_GetAgentPtr($a_i_Npc) = 0 Or Agent_GetAgentInfo($a_i_Npc, "IsDead") Then ExitLoop
+		If Agent_GetDistance($a_i_Npc) > $LOST_ESCORT_PLAYER_RANGE Then ExitLoop
+		Local $l_i_Enemy = Leveler_EnemyNearAgent($a_i_Npc, $a_f_EnemyRange)
+		If $l_i_Enemy = 0 Then ExitLoop
+		If Agent_GetDistance($l_i_Enemy) >= $LEVELER_AGGRO Then ExitLoop
+		Leveler_UAI_UseSkills(Agent_GetAgentInfo($a_i_Npc, "X"), Agent_GetAgentInfo($a_i_Npc, "Y"), $LEVELER_AGGRO, $LEVELER_AGGRO)
+		Sleep(50)
+	WEnd
+	$g_i_EscortAgent = 0
+	Return True
+EndFunc
+
+; Follow Raitahn Nem to the cave at 20660.90, -9207.07. Stay beside him the whole way.
+Func Leveler_FollowLostTreasurePath($a_i_Timeout = 900000)
+	Out("[Path] Follow Raitahn Nem to " & Round($LOST_CHO_END_X) & ", " & Round($LOST_CHO_END_Y))
+	Leveler_EnsurePathfinder()
+	Local $l_h_Timer = TimerInit()
+	Local $l_h_Missing = 0
+	Local $l_f_StillX = 0
+	Local $l_f_StillY = 0
+	Local $l_h_Still = TimerInit()
+	Local $l_i_Nudges = 0
+	Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+	Local $l_h_My = TimerInit()
+
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $MAP_CHO_EXPLORABLE Then Return False
 		Local $l_i_Npc = Leveler_GetAgentByModel($MODEL_LOST_TREASURE_GUARD)
-		If Leveler_LostTreasureAtRouteEnd($l_i_Npc) Then
-			Out("[Path] Reached Raitahn Nem's final location")
-			Return True
-		EndIf
 		If $l_i_Npc = 0 Then
-			If Not Leveler_MoveTo($LOST_CHO_END_X, $LOST_CHO_END_Y, True) Then
-				If Leveler_IsWiped() Or $g_b_LevelerPaused Then Return False
-			EndIf
+			If $l_h_Missing = 0 Then $l_h_Missing = TimerInit()
+			If TimerDiff($l_h_Missing) > 20000 Then Return Leveler_RestartLostTreasure("Raitahn Nem is gone.")
+			Leveler_CombatTick()
+			Sleep(400)
 			ContinueLoop
 		EndIf
-		If Agent_GetDistance($l_i_Npc) > $LEVELER_AREA_RANGE Then
-			If Not Leveler_MoveTo(Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), True) Then
-				If Leveler_IsWiped() Or $g_b_LevelerPaused Then Return False
+		$l_h_Missing = 0
+
+		Local $l_f_X = Agent_GetAgentInfo($l_i_Npc, "X")
+		Local $l_f_Y = Agent_GetAgentInfo($l_i_Npc, "Y")
+		Local $l_f_Dist = Agent_GetDistance($l_i_Npc)
+		Local $l_f_End = Agent_GetDistanceToXY($LOST_CHO_END_X, $LOST_CHO_END_Y, $l_i_Npc)
+
+		If Sqrt(($l_f_X - $l_f_StillX) ^ 2 + ($l_f_Y - $l_f_StillY) ^ 2) > 300 Then
+			$l_f_StillX = $l_f_X
+			$l_f_StillY = $l_f_Y
+			$l_h_Still = TimerInit()
+			$l_i_Nudges = 0
+		EndIf
+
+		If Agent_GetAgentInfo(-2, "IsDead") Then
+			$l_h_Still = TimerInit()
+			Sleep(500)
+			ContinueLoop
+		EndIf
+
+		Local $l_f_Still = TimerDiff($l_h_Still)
+		Local $l_f_EnemyRange = $LOST_ESCORT_ENEMY_RANGE
+		; A stalled Nem may be waiting on an enemy just outside the usual leash.
+		If $l_f_Still > 20000 Then $l_f_EnemyRange = $LEVELER_AGGRO
+		Local $l_i_Enemy = Leveler_EnemyNearAgent($l_i_Npc, $l_f_EnemyRange)
+
+		If $l_i_Enemy = 0 Then
+			If Leveler_LostTreasureAtRouteEnd($l_i_Npc) Then
+				Out("[Path] Raitahn Nem has the Lost Treasure reward at " & Round($l_f_X) & ", " & Round($l_f_Y))
+				Return True
+			EndIf
+			; Nem and Jaje Niya talk for a while before the reward appears.
+			If $l_f_End < 800 And $l_f_Still > 30000 Then
+				Out("[Path] Raitahn Nem stopped at his final location")
+				Return True
+			EndIf
+		EndIf
+
+		If $l_i_Enemy <> 0 And $l_f_Dist <= $LOST_ESCORT_PLAYER_RANGE And Agent_GetDistance($l_i_Enemy) < $LEVELER_AGGRO Then
+			Local $l_h_Fight = TimerInit()
+			Leveler_EscortFight($l_i_Npc, $l_f_EnemyRange)
+			; Fighting time does not count toward a stall.
+			If TimerDiff($l_h_Fight) > 500 Then $l_h_Still = TimerInit()
+			Sleep(100)
+			$l_f_MyX = Agent_GetAgentInfo(-2, "X")
+			$l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+			$l_h_My = TimerInit()
+			ContinueLoop
+		EndIf
+
+		Local $l_f_Follow = $LEVELER_AREA_RANGE
+		If $l_i_Enemy <> 0 Then $l_f_Follow = 150
+		If $l_f_Dist > $l_f_Follow Then
+			If $l_f_Dist > 1500 Then
+				Leveler_MeshStepTowardAgent($l_i_Npc, 1500)
+			Else
+				Leveler_StepTowardAgent($l_i_Npc)
+			EndIf
+			If TimerDiff($l_h_My) > 2500 Then
+				Local $l_f_NowX = Agent_GetAgentInfo(-2, "X")
+				Local $l_f_NowY = Agent_GetAgentInfo(-2, "Y")
+				If Sqrt(($l_f_NowX - $l_f_MyX) ^ 2 + ($l_f_NowY - $l_f_MyY) ^ 2) < 100 Then Leveler_MeshStepTowardAgent($l_i_Npc)
+				$l_f_MyX = Agent_GetAgentInfo(-2, "X")
+				$l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+				$l_h_My = TimerInit()
 			EndIf
 		Else
-			Leveler_CombatTick()
+			$l_f_MyX = Agent_GetAgentInfo(-2, "X")
+			$l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+			$l_h_My = TimerInit()
 		EndIf
+
+		If $l_i_Enemy = 0 And $l_f_Still > 40000 And $l_i_Nudges = 0 Then
+			$l_i_Nudges = 1
+			Out("[Path] Raitahn Nem has stopped at " & Round($l_f_X) & ", " & Round($l_f_Y) & " (" & Round($l_f_End) & " from the end). Giving him room.")
+			If Agent_GetDistanceToXY($LOST_CHO_START_X, $LOST_CHO_START_Y, $l_i_Npc) < 3500 Or Agent_GetAgentInfo($l_i_Npc, "HasQuest") Then
+				Leveler_TalkAndDialog($l_i_Npc, $DIALOG_LOST_TREASURE_STEP)
+				Agent_CancelAction()
+			EndIf
+			; Step off Nem's tile so the party is not blocking him.
+			Local $l_f_Dx = Agent_GetAgentInfo(-2, "X") - $l_f_X
+			Local $l_f_Dy = Agent_GetAgentInfo(-2, "Y") - $l_f_Y
+			Local $l_f_Len = Sqrt($l_f_Dx ^ 2 + $l_f_Dy ^ 2)
+			If $l_f_Len < 1 Then
+				$l_f_Dx = 1
+				$l_f_Dy = 0
+				$l_f_Len = 1
+			EndIf
+			Map_MoveLayer($l_f_X + $l_f_Dx / $l_f_Len * 450, $l_f_Y + $l_f_Dy / $l_f_Len * 450, Agent_GetAgentInfo($l_i_Npc, "Plane"))
+			Sleep(4000)
+			ContinueLoop
+		EndIf
+		If $l_i_Enemy = 0 And $l_f_End < $LOST_CHO_END_RANGE And $l_f_Still > 90000 Then
+			Out("[Path] Raitahn Nem stopped near the end. Trying the reward.")
+			Return True
+		EndIf
+		If $l_f_Still > 120000 Then
+			Return Leveler_RestartLostTreasure("Raitahn Nem stayed stuck at " & Round($l_f_X) & ", " & Round($l_f_Y) & ".")
+		EndIf
+
 		Sleep(250)
 	WEnd
-	Out("[Path] Follow timed out before Raitahn Nem's final location.")
-	Return Leveler_LostTreasureAtRouteEnd()
+	If Leveler_LostTreasureAtRouteEnd() Then Return True
+	Return Leveler_RestartLostTreasure("Follow timed out before Raitahn Nem's final location.")
 EndFunc
 
 #EndRegion Lost Treasure
