@@ -499,6 +499,20 @@ Global Const $g_af_ChoRoute[130][3] = [ _
 #EndRegion Minister Cho's Estate
 
 #Region Zen Daijun
+; Jaya Bluffs from the Seitung Harbor entrance through the Haiju Lagoon portal.
+; Points sit in the middle of the narrow passes. The last two walk on through the portal.
+Global Const $g_af_JayaRoute[53][2] = [ _
+		[10322, -13004], [9922, -12311], [9522, -11618], [9722, -11156], [10122, -10464], [10672, -9857], _
+		[11172, -9280], [11622, -8558], [12472, -8472], [13322, -8385], [14222, -8385], [15122, -8385], _
+		[16022, -8385], [16922, -8385], [17822, -8385], [18472, -7779], [18922, -7000], [19422, -6307], _
+		[19592, -5900], [19742, -5700], [19777, -5455], [19860, -5200], [19985, -4900], [20160, -4700], _
+		[20190, -4600], [20162, -4517], [20182, -4400], [20200, -4200], [20150, -4080], [20100, -4000], _
+		[19820, -3880], [19700, -3700], [19615, -3600], [19457, -3400], [19465, -3200], [19530, -3100], _
+		[19872, -2525], [20272, -2005], [20655, -1800], [20800, -1700], [20965, -1600], [21087, -1500], _
+		[21472, -851], [21772, -100], [22122, 679], [22372, 1054], [22582, 1200], [22767, 1300], _
+		[23100, 1550], [23400, 1590], [23616, 1587], [23850, 1700], [24050, 1900] _
+		]
+
 ; Route recorded by ZaishenRunner (ZenDaijun.au3), a point about every 600, north way past the waterfall.
 ; Column 2 is the Shrine of Zunraa (1-3) rung after reaching this point, else 0.
 ; Ringing calls Zunraa, who cures the Miasma. The first is always rung, the others only if he died.
