@@ -242,6 +242,9 @@ Global Const $LOST_CHO_START_Y = -493.08
 Global Const $LOST_CHO_END_X = 20660.90
 Global Const $LOST_CHO_END_Y = -9207.07
 Global Const $LOST_CHO_END_RANGE = 2500
+; Raitahn Nem stops for good when enemies ahead of him die early, so fights stay beside him.
+Global Const $LOST_ESCORT_ENEMY_RANGE = 1150
+Global Const $LOST_ESCORT_PLAYER_RANGE = 850
 ; Warning the Tengu.
 Global Const $TENGU_ANG_X = 15846
 Global Const $TENGU_ANG_Y = 19013
@@ -573,6 +576,11 @@ Global $g_i_ZenBarLoadedMap = 0
 Global $g_i_ChoLeg = 0
 ; True after the one Sunqua Vale Master Togo dialog has been sent this run.
 Global $g_b_FormalTogoSpoken = False
+; Set when the Sunqua escort was restarted, so Master Togo is spoken to again in the new instance.
+Global $g_b_FormalTogoRetry = False
+; Escort NPC that combat stays beside. 0 when no escort is running.
+Global $g_i_EscortAgent = 0
+Global $g_f_EscortEnemyRange = 0
 ; Next Zen Daijun waypoint in this mission instance. 0 when the mission is entered.
 Global $g_i_ZenLeg = 0
 ; Set on Start only. Stay in an explorable after a client/script restart; do not block the next quest.
