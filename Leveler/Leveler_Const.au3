@@ -245,6 +245,13 @@ Global Const $LOST_CHO_END_RANGE = 2500
 ; Raitahn Nem stops for good when enemies ahead of him die early, so fights stay beside him.
 Global Const $LOST_ESCORT_ENEMY_RANGE = 1150
 Global Const $LOST_ESCORT_PLAYER_RANGE = 850
+; Seitung Harbor armor crafter. The crafter stands at the east end of a dead end.
+Global Const $SEITUNG_CRAFTER_X = 20508.00
+Global Const $SEITUNG_CRAFTER_Y = 9497.00
+Global Const $SEITUNG_CRAFTER_APPROACH_X = 19823.66
+Global Const $SEITUNG_CRAFTER_APPROACH_Y = 9547.78
+Global Const $SEITUNG_CRAFTER_FRONT_X = 20250.00
+Global Const $SEITUNG_CRAFTER_FRONT_Y = 9500.00
 ; Warning the Tengu.
 Global Const $TENGU_ANG_X = 15846
 Global Const $TENGU_ANG_Y = 19013

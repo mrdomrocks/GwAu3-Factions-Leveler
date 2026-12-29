@@ -1884,14 +1884,80 @@ Func Leveler_Step_CraftSeitungArmor()
 
 	If Not Leveler_Travel($MAP_SEITUNG) Then Return False
 	Leveler_SetPacifist()
-	If Not Leveler_MoveTo(19823.66, 9547.78, False) Then Return False
-	If Not Leveler_InteractNpcAt(20508.00, 9497.00, False) Then Return False
-	If Not Leveler_CraftSeitungArmor() Then Return False
+	If Not Leveler_OpenSeitungCrafter($l_ai_Pieces[0][0]) Then Return False
+	Local $l_b_Crafted = Leveler_CraftSeitungArmor()
+	Leveler_LeaveSeitungCrafter()
+	If Not $l_b_Crafted Then Return False
 	If Not Leveler_ArmorSetEquipped($l_ai_Pieces) Then
 		Out("[Step] Seitung armor was not equipped after crafting")
 		Return False
 	EndIf
 	Return True
+EndFunc
+
+; Walk a short straight stretch on the current plane. True on arrival.
+Func Leveler_StraightTo($a_f_X, $a_f_Y, $a_f_Range = 100, $a_i_Timeout = 6000)
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Then Return False
+		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $a_f_Range Then Return True
+		Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
+		Sleep(200)
+	WEnd
+	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $a_f_Range
+EndFunc
+
+; Open the Seitung crafter from the front. Walking onto the crafter's own tile wedges the character behind them.
+Func Leveler_OpenSeitungCrafter($a_i_Model)
+	Local $l_i_Attempt
+	For $l_i_Attempt = 1 To 3
+		If $g_b_LevelerPaused Then Return False
+		Local $l_b_Behind = Agent_GetAgentInfo(-2, "X") > $SEITUNG_CRAFTER_FRONT_X + 100 And Agent_GetDistanceToXY($SEITUNG_CRAFTER_X, $SEITUNG_CRAFTER_Y) < 800
+		If $l_i_Attempt > 1 Or $l_b_Behind Then
+			Out("[Craft] Resetting position in Seitung Harbor before the crafter")
+			Agent_CancelAction()
+			If Not Leveler_Travel($MAP_SEITUNG, True) Then Return False
+			If Not Leveler_WaitUntilMapReady() Then Return False
+		EndIf
+
+		If Not Leveler_MoveTo($SEITUNG_CRAFTER_APPROACH_X, $SEITUNG_CRAFTER_APPROACH_Y, False) Then ContinueLoop
+		Leveler_StraightTo($SEITUNG_CRAFTER_FRONT_X, $SEITUNG_CRAFTER_FRONT_Y)
+		Agent_CancelAction()
+		Sleep(300)
+
+		Local $l_i_Npc = Leveler_GetNearestNPCAt($SEITUNG_CRAFTER_X, $SEITUNG_CRAFTER_Y, 300)
+		If $l_i_Npc = 0 Then $l_i_Npc = Leveler_ResolveTalkNpc($SEITUNG_CRAFTER_X, $SEITUNG_CRAFTER_Y)
+		If $l_i_Npc = 0 Then
+			Out("[Craft] Seitung crafter not found")
+			ContinueLoop
+		EndIf
+		Out("[Craft] Talking to Seitung crafter " & Agent_GetAgentInfo($l_i_Npc, "Name"))
+		Agent_ChangeTarget($l_i_Npc)
+		Sleep(150)
+		Agent_GoNPC($l_i_Npc)
+		Local $l_h_Reach = TimerInit()
+		While TimerDiff($l_h_Reach) < 5000 And Agent_GetDistance($l_i_Npc) >= $LEVELER_ARRIVE_RANGE
+			If $g_b_LevelerPaused Then Return False
+			Sleep(100)
+		WEnd
+		Sleep(800)
+		If Agent_GetDistance($l_i_Npc) < 300 And Leveler_WaitForCrafterOffer($a_i_Model, 5000) Then Return True
+	Next
+	Return False
+EndFunc
+
+; Back away from the Seitung crafter to the open ground west of them.
+Func Leveler_LeaveSeitungCrafter()
+	If $g_b_LevelerPaused Or Map_GetMapID() <> $MAP_SEITUNG Then Return
+	Agent_CancelAction()
+	Sleep(300)
+	If Leveler_StraightTo($SEITUNG_CRAFTER_FRONT_X, $SEITUNG_CRAFTER_FRONT_Y, 120, 4000) Then
+		If Leveler_StraightTo($SEITUNG_CRAFTER_APPROACH_X, $SEITUNG_CRAFTER_APPROACH_Y, 150, 5000) Then Return
+	EndIf
+	If $g_b_LevelerPaused Then Return
+	Out("[Craft] Stuck beside the Seitung crafter. Resetting position in Seitung Harbor.")
+	Leveler_Travel($MAP_SEITUNG, True)
+	Leveler_WaitUntilMapReady()
 EndFunc
 
 ; Destroy leftover monastery armor after Seitung is equipped.
@@ -1913,6 +1979,7 @@ Func Leveler_Step_ToZenDaijun()
 
 	If $l_i_Map <> $MAP_JAYA And $l_i_Map <> $MAP_HAIJU Then
 		If Not Leveler_Travel($MAP_SEITUNG) Then Return False
+		If Agent_GetDistanceToXY($SEITUNG_CRAFTER_X, $SEITUNG_CRAFTER_Y) < 600 Then Leveler_LeaveSeitungCrafter()
 		Leveler_PrepareForBattle()
 		Agent_CancelAction()
 		If Not Leveler_WaitUntilMapReady() Then Return False
