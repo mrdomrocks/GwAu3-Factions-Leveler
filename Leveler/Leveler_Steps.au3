@@ -1967,6 +1967,110 @@ Func Leveler_Step_DestroyMonastery()
 	Return Leveler_DestroyMonasteryArmor()
 EndFunc
 
+; Walk the fixed Jaya Bluffs route into Haiju Lagoon.
+; The shortest mesh path hugs the walls of the narrow passes, and one long walk times out while fighting.
+Func Leveler_JayaToHaiju()
+	Leveler_PrepareCombatAI()
+	$g_b_LevelerPathCombat = True
+	Local $l_i_Count = UBound($g_af_JayaRoute)
+	Local $l_i_Index = Leveler_NearestRoutePoint($g_af_JayaRoute)
+	Local $l_i_Fails = 0
+	Local $l_i_Fights = 0
+	Local $l_i_Furthest = $l_i_Index
+	Local $l_h_Leg = TimerInit()
+	Local $l_h_Stuck = TimerInit()
+	Local $l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+
+	If Agent_GetDistanceToXY($g_af_JayaRoute[$l_i_Index][0], $g_af_JayaRoute[$l_i_Index][1]) > 1000 Then
+		Leveler_MoveTo($g_af_JayaRoute[$l_i_Index][0], $g_af_JayaRoute[$l_i_Index][1], True)
+		$l_h_Leg = TimerInit()
+	EndIf
+
+	While $l_i_Index < $l_i_Count
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $MAP_JAYA Or Map_GetInstanceInfo("IsLoading") Then ExitLoop
+		If Agent_GetAgentInfo(-2, "IsDead") Then
+			Sleep(500)
+			$l_h_Leg = TimerInit()
+			$l_h_Stuck = TimerInit()
+			ContinueLoop
+		EndIf
+
+		If $l_i_Fights < 6 And Leveler_InDanger($LEVELER_AGGRO) Then
+			Local $l_h_Fight = TimerInit()
+			Leveler_PathCombat()
+			If Map_GetMapID() <> $MAP_JAYA Then ExitLoop
+			; A fight that did nothing falls through and keeps walking.
+			If TimerDiff($l_h_Fight) >= 300 Then
+				$l_i_Fights += 1
+				Leveler_LootNearby(0, 800, 2000)
+				If Map_GetMapID() <> $MAP_JAYA Then ExitLoop
+				; Rejoin the route where the fight left the character.
+				$l_i_Index = Leveler_NearestRoutePoint($g_af_JayaRoute)
+				If Agent_GetDistanceToXY($g_af_JayaRoute[$l_i_Index][0], $g_af_JayaRoute[$l_i_Index][1]) > 500 Then
+					Leveler_MoveTo($g_af_JayaRoute[$l_i_Index][0], $g_af_JayaRoute[$l_i_Index][1], True)
+				EndIf
+				$l_h_Leg = TimerInit()
+				$l_h_Stuck = TimerInit()
+				$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+				$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+				ContinueLoop
+			EndIf
+		EndIf
+
+		Local $l_f_X = $g_af_JayaRoute[$l_i_Index][0]
+		Local $l_f_Y = $g_af_JayaRoute[$l_i_Index][1]
+		If Agent_GetDistanceToXY($l_f_X, $l_f_Y) < 60 Then
+			$l_i_Index += 1
+			$l_i_Fails = 0
+			If $l_i_Index > $l_i_Furthest Then
+				$l_i_Furthest = $l_i_Index
+				$l_i_Fights = 0
+			EndIf
+			$l_h_Leg = TimerInit()
+			ContinueLoop
+		EndIf
+
+		Local $l_b_Stuck = TimerDiff($l_h_Leg) > 20000
+		If TimerDiff($l_h_Stuck) > 2500 Then
+			Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
+			Local $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+			If Sqrt(($l_f_MyX - $l_f_StuckX) ^ 2 + ($l_f_MyY - $l_f_StuckY) ^ 2) < 60 Then $l_b_Stuck = True
+			$l_f_StuckX = $l_f_MyX
+			$l_f_StuckY = $l_f_MyY
+			$l_h_Stuck = TimerInit()
+		EndIf
+		If $l_b_Stuck Then
+			$l_i_Fails += 1
+			Out("[Path] Stuck on the Jaya Bluffs route before " & $l_f_X & ", " & $l_f_Y)
+			If $l_i_Fails > 3 Then ExitLoop
+			If $l_i_Fails = 1 Then
+				Leveler_MoveTo($l_f_X, $l_f_Y, True)
+			ElseIf $l_i_Index + 1 < $l_i_Count Then
+				$l_i_Index += 1
+				Leveler_MoveTo($g_af_JayaRoute[$l_i_Index][0], $g_af_JayaRoute[$l_i_Index][1], True)
+			EndIf
+			$l_h_Leg = TimerInit()
+			$l_h_Stuck = TimerInit()
+			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+			ContinueLoop
+		EndIf
+
+		Map_MoveLayer($l_f_X, $l_f_Y, 0)
+		Sleep(50)
+	WEnd
+
+	If Map_GetMapID() = $MAP_HAIJU Or Map_GetInstanceInfo("IsLoading") Then
+		If Not Map_WaitMapLoading($MAP_HAIJU) Then Return False
+		Return Leveler_WaitUntilMapReady()
+	EndIf
+	If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+	Out("[Path] Jaya Bluffs route ended on map " & Map_GetMapID() & ". Trying the pathfinder.")
+	Return Leveler_PathToExit(23616, 1587, $MAP_HAIJU, True)
+EndFunc
+
 ; Walk Jaya Bluffs / Haiju Lagoon to Zen Daijun.
 Func Leveler_Step_ToZenDaijun()
 	$g_s_CurrentHeader = "To Zen Daijun"
@@ -1992,8 +2096,8 @@ Func Leveler_Step_ToZenDaijun()
 
 	If Map_GetMapID() = $MAP_JAYA Then
 		If Not Leveler_CacheUtilityAIForMap($MAP_JAYA) Then Return False
-		Out("[Step] Pathfinding Jaya Bluffs → Haiju Lagoon")
-		If Not Leveler_PathToExit(23616, 1587, $MAP_HAIJU, True) Then Return False
+		Out("[Step] Walking the Jaya Bluffs route to Haiju Lagoon")
+		If Not Leveler_JayaToHaiju() Then Return False
 	EndIf
 
 	If Map_GetMapID() = $MAP_HAIJU Then
