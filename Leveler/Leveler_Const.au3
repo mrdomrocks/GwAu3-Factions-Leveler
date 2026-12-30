@@ -370,6 +370,9 @@ Global Const $MODEL_JORA = 6034 ; Alias of $MODEL_DESTROYERS_NPC
 Global Const $MODEL_JORA_ALT = 6374
 Global Const $JORA_ICE_CLIFF_X = 2825.00
 Global Const $JORA_ICE_CLIFF_Y = -481.00
+; First Against the Destroyers meeting, just north of the Boreal Station portal.
+Global Const $JORA_DESTROYERS_X = 3579.07
+Global Const $JORA_DESTROYERS_Y = -22007.27
 Global Const $MODEL_GWEN = 6021
 Global Const $MODEL_EOTN_POOL = 5959
 Global Const $GWEN_HOM_X = -6583.00

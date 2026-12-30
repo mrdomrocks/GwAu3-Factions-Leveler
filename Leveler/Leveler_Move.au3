@@ -514,6 +514,167 @@ Func Leveler_GetJora()
 	Return $l_i_Npc
 EndFunc
 
+; True when a living agent name contains this text. Intro NPCs are not always talk NPCs.
+Func Leveler_AgentNamePresent($a_s_Name)
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		If StringInStr(Agent_GetAgentInfo($i, "Name"), $a_s_Name) Then Return True
+	Next
+	Return False
+EndFunc
+
+; Speak with Jora is done once her marker is gone and the compass has left her first spot.
+; Reads the log only. RequestInfos stays with the talk, not this poll.
+Func Leveler_JoraSpeakDone()
+	If Not Leveler_HasQuest($QUEST_AGAINST_DESTROYERS) Then Return False
+	Local $l_i_Jora = Leveler_GetJora()
+	If $l_i_Jora <> 0 And Agent_GetAgentInfo($l_i_Jora, "HasQuest") Then Return False
+	Local $l_f_MX = Quest_GetQuestInfo($QUEST_AGAINST_DESTROYERS, "MarkerX")
+	Local $l_f_MY = Quest_GetQuestInfo($QUEST_AGAINST_DESTROYERS, "MarkerY")
+	; A missing marker is not proof the talk already happened.
+	If $l_f_MX = 0 And $l_f_MY = 0 Then Return False
+	Local $l_f_DX = $l_f_MX - $JORA_DESTROYERS_X
+	Local $l_f_DY = $l_f_MY - $JORA_DESTROYERS_Y
+	If Sqrt($l_f_DX * $l_f_DX + $l_f_DY * $l_f_DY) < 2500 Then Return False
+	Return True
+EndFunc
+
+; Compass marker is still on Jora's first Ice Cliff spot.
+Func Leveler_JoraMarkerStillHere()
+	Local $l_f_MX = Quest_GetQuestInfo($QUEST_AGAINST_DESTROYERS, "MarkerX")
+	Local $l_f_MY = Quest_GetQuestInfo($QUEST_AGAINST_DESTROYERS, "MarkerY")
+	If $l_f_MX = 0 And $l_f_MY = 0 Then Return False
+	Local $l_f_DX = $l_f_MX - $JORA_DESTROYERS_X
+	Local $l_f_DY = $l_f_MY - $JORA_DESTROYERS_Y
+	Return Sqrt($l_f_DX * $l_f_DX + $l_f_DY * $l_f_DY) < 2500
+EndFunc
+
+; First visit plays Jora, Olaf, and Sif. Quest packets during that scene can drop the client.
+Func Leveler_WaitIceCliffIntro($a_b_JustEntered)
+	Local $l_i_Limit = 12000
+	If $a_b_JustEntered Then $l_i_Limit = 45000
+	Local $l_h_Timer = TimerInit()
+	Local $l_b_SawScene = False
+	Local $l_h_Clear = 0
+	Out("[Step] Waiting for the Ice Cliff Chasms introduction")
+	While TimerDiff($l_h_Timer) < $l_i_Limit
+		If $g_b_LevelerPaused Then Return False
+		If Leveler_ClientDisconnected() Then Return False
+		If Leveler_IsWiped() Then Return False
+		If Leveler_SkipCinematic() Then
+			$l_b_SawScene = True
+			$l_h_Clear = 0
+			Sleep(250)
+			ContinueLoop
+		EndIf
+		Local $l_b_SceneNpc = Leveler_AgentNamePresent("Olaf Olafson") Or Leveler_AgentNamePresent("Sif Shadowhunter")
+		If $l_b_SceneNpc Then $l_b_SawScene = True
+		Local $l_i_Jora = Leveler_GetJora()
+		If $l_i_Jora <> 0 And Not $l_b_SceneNpc Then
+			If $l_h_Clear = 0 Then $l_h_Clear = TimerInit()
+			Local $l_i_Need = 2500
+			If $a_b_JustEntered And Not $l_b_SawScene Then $l_i_Need = 20000
+			If TimerDiff($l_h_Clear) >= $l_i_Need Then Return True
+		Else
+			$l_h_Clear = 0
+		EndIf
+		Sleep(250)
+	WEnd
+	If Leveler_GetJora() = 0 Then
+		Out("[Step] Jora is not in Ice Cliff Chasms after the introduction wait")
+		Return False
+	EndIf
+	Out("[Step] Ice Cliff introduction wait ended. Talking to Jora.")
+	Return True
+EndFunc
+
+; Send Against the Destroyers dialog 0x839104 once or twice. Extra copies can error 007.
+Func Leveler_TalkJoraAgainstDestroyers()
+	If Leveler_JoraSpeakDone() Then
+		Out("[Step] Jora has already been spoken to for Against the Destroyers")
+		Return True
+	EndIf
+	Local $l_h_Quest = TimerInit()
+	While Not Leveler_HasQuest($QUEST_AGAINST_DESTROYERS) And TimerDiff($l_h_Quest) < 10000
+		If $g_b_LevelerPaused Or Leveler_ClientDisconnected() Then Return False
+		Sleep(250)
+	WEnd
+	; Do not set the quest active or request its info until it is in the log.
+	If Leveler_HasQuest($QUEST_AGAINST_DESTROYERS) Then
+		Ui_ActiveQuest($QUEST_AGAINST_DESTROYERS)
+		Quest_RequestInfos($QUEST_AGAINST_DESTROYERS)
+		Sleep(400)
+	EndIf
+	If Leveler_JoraSpeakDone() Then
+		Out("[Step] Jora has already been spoken to for Against the Destroyers")
+		Return True
+	EndIf
+
+	Local $l_i_Sent = 0
+	Local $l_h_Talk = TimerInit()
+	While $l_i_Sent < 2 And TimerDiff($l_h_Talk) < 30000
+		If $g_b_LevelerPaused Or Leveler_ClientDisconnected() Or Leveler_IsWiped() Then Return False
+		If Leveler_SkipCinematic() Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
+		Local $l_i_Jora = Leveler_GetJora()
+		If $l_i_Jora = 0 Then
+			Leveler_MoveTo($JORA_DESTROYERS_X, $JORA_DESTROYERS_Y, True)
+			$l_i_Jora = Leveler_GetJora()
+		EndIf
+		If $l_i_Jora = 0 Then
+			Out("[Step] Jora not found for Against the Destroyers")
+			Sleep(500)
+			ContinueLoop
+		EndIf
+		Local $l_f_X = Agent_GetAgentInfo($l_i_Jora, "X")
+		Local $l_f_Y = Agent_GetAgentInfo($l_i_Jora, "Y")
+		If Agent_GetDistance($l_i_Jora) >= $LEVELER_ARRIVE_RANGE Then Leveler_MoveTo($l_f_X, $l_f_Y, True)
+		If Map_GetMapID() <> $MAP_ICE_CLIFF Then Return Leveler_IsEotnMap()
+		$l_i_Jora = Leveler_GetJora()
+		If $l_i_Jora = 0 Then ContinueLoop
+		Local $l_i_Id = Number(Agent_GetAgentInfo($l_i_Jora, "ID"))
+		If $l_i_Id = 0 Then $l_i_Id = Number($l_i_Jora)
+		Agent_ChangeTarget($l_i_Id)
+		Sleep(150)
+		Agent_GoNPC($l_i_Id)
+		Local $l_h_Reach = TimerInit()
+		While TimerDiff($l_h_Reach) < 8000
+			If Agent_GetDistance($l_i_Jora) < $LEVELER_ARRIVE_RANGE Then ExitLoop
+			Map_MoveLayer(Agent_GetAgentInfo($l_i_Jora, "X"), Agent_GetAgentInfo($l_i_Jora, "Y"), Agent_GetAgentInfo(-2, "Plane"))
+			Sleep(250)
+		WEnd
+		If Agent_GetDistance($l_i_Jora) >= $LEVELER_ARRIVE_RANGE Then
+			Out("[Step] Could not reach Jora")
+			ContinueLoop
+		EndIf
+		If Leveler_SkipCinematic() Then ContinueLoop
+		Sleep(500)
+		Out("[Step] Jora dialog 0x" & Hex($DIALOG_DESTROYERS_STEP1, 6))
+		Ui_Dialog($DIALOG_DESTROYERS_STEP1)
+		$l_i_Sent += 1
+		Sleep(800)
+		If Leveler_HasQuest($QUEST_AGAINST_DESTROYERS) Then Quest_RequestInfos($QUEST_AGAINST_DESTROYERS)
+		Local $l_h_Done = TimerInit()
+		While TimerDiff($l_h_Done) < 4000
+			Local $l_i_After = Leveler_GetJora()
+			Local $l_b_MarkerGone = $l_i_After <> 0 And Not Agent_GetAgentInfo($l_i_After, "HasQuest")
+			If Leveler_JoraSpeakDone() Or ($l_b_MarkerGone And Not Leveler_JoraMarkerStillHere()) Then
+				Out("[Step] Spoke with Jora for Against the Destroyers")
+				Return True
+			EndIf
+			Sleep(250)
+		WEnd
+	WEnd
+	If Leveler_JoraSpeakDone() Then Return True
+	Out("[Step] Jora did not take the Against the Destroyers dialog")
+	Return False
+EndFunc
+
 ; Jora is in Ice Cliff Chasms at 2825, -481. Tracking the Nornbear is 0x832801.
 Func Leveler_ExitEotnToIceCliff()
 	If Map_GetMapID() = $MAP_ICE_CLIFF Then Return True

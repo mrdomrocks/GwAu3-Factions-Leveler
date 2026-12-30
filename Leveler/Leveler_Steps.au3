@@ -2874,27 +2874,38 @@ Func Leveler_Step_ToEyeOfTheNorth()
 		Return Leveler_EnterHallOfMonuments()
 	EndIf
 
+	Local $l_b_JustEntered = False
 	If Map_GetMapID() <> $MAP_ICE_CLIFF Then
 		If Not Leveler_Travel($MAP_BOREAL) Then Return False
+		; Leave and refill the party in Boreal Station. Doing that inside Ice Cliff sends party packets the client drops.
+		If Not Leveler_IsOutpost() Then Return False
 		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(4684, -27869, $MAP_ICE_CLIFF, True) Then Return False
+		$l_b_JustEntered = True
 	Else
-		Leveler_PrepareForBattle()
+		; A retry is still in the explorable. Keep the party that left Boreal.
+		If Not Leveler_WaitUntilMapReady() Then Return False
 	EndIf
 
-	If Not Leveler_MoveTo(3579.07, -22007.27, True) Then Return False
-	Sleep(15000)
-	If Leveler_GetAgentByModel($MODEL_DESTROYERS_NPC) <> 0 Then
-		If Not Leveler_QuestLoop($QUEST_AGAINST_DESTROYERS, 0, 0, $DIALOG_DESTROYERS_STEP1, "step", $MODEL_DESTROYERS_NPC) Then
-			Out("[Step] Against the Destroyers step 1 dialog failed; continuing if the quest is already in the log")
-		EndIf
+	If Leveler_HasQuest($QUEST_AGAINST_DESTROYERS) Then
+		Quest_RequestInfos($QUEST_AGAINST_DESTROYERS)
+		Sleep(400)
 	EndIf
-	If Not Leveler_HasQuest($QUEST_AGAINST_DESTROYERS) Then
-		Out("[Step] Against the Destroyers is not in the log yet; the Hall of Monuments step will retry it")
+	If Not Leveler_JoraSpeakDone() Then
+		If Not Leveler_MoveTo($JORA_DESTROYERS_X, $JORA_DESTROYERS_Y, True) Then Return False
+		If Leveler_IsEotnMap() Then Return Leveler_EnterHallOfMonuments()
+		If Not Leveler_WaitIceCliffIntro($l_b_JustEntered) Then Return False
+		If Not Leveler_TalkJoraAgainstDestroyers() Then Return False
+	Else
+		Out("[Step] Against the Destroyers is already past Jora. Continuing north.")
 	EndIf
+	If Leveler_IsEotnMap() Then Return Leveler_EnterHallOfMonuments()
 	If Not Leveler_MoveTo(3743.31, -15862.36, True) Then Return False
+	If Leveler_IsEotnMap() Then Return Leveler_EnterHallOfMonuments()
 	If Not Leveler_MoveTo(3607.21, -6937.32, True) Then Return False
+	If Leveler_IsEotnMap() Then Return Leveler_EnterHallOfMonuments()
 	If Not Leveler_MoveTo(2557.23, -275.97, True) Then Return False
+	If Leveler_IsEotnMap() Then Return Leveler_EnterHallOfMonuments()
 	If Not Leveler_MoveAndExit(-641.25, 2069.27, $MAP_EOTN, True) Then Return False
 	Out("[Step] Arrived at Eye of the North. Entering the Hall of Monuments.")
 	Return Leveler_EnterHallOfMonuments()
