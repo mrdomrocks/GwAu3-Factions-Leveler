@@ -34,7 +34,8 @@ Func Leveler_ExecuteStep($a_i_Step)
 	Leveler_RecordCurrentStep($a_i_Step)
 	If Not Leveler_MaybeClaimInfiniteKits() Then Return False
 	Leveler_MaybeSellWhiteDrops()
-	If Leveler_IsOutpost() Then Leveler_SpendAttributePoints()
+	; Forming A Party runs before Mesmer skills exist. Do not spend points into a build on that step.
+	If Leveler_IsOutpost() And $a_i_Step <> $LEVELER_STEP_PARTY Then Leveler_SpendAttributePoints()
 	If Not Leveler_EnsureStepOutpost($a_i_Step) Then Return False
 	If Leveler_IsWiped() Then
 		Out("[Step] Wipe detected before '" & $g_as_StepNames[$a_i_Step] & "'. Recovering.")
@@ -320,8 +321,9 @@ Func Leveler_Step_ExitOverlook()
 	Return Map_WaitMapLoading($MAP_SHING_JEA)
 EndFunc
 
-; Forming A Party: Travel Shing Jea → PrepareForBattle (leave + hench 2/5/1)
+; Forming A Party: Travel Shing Jea → invite henchmen 2/5/1 without loading a character build
 ; → accept #440 from Ludo → exit Sunqua Vale → complete #440.
+; Mesmer skills are not available until this quest is done, so the player bar is left as it is.
 ; Do not pass TogoModel; the accept NPC is Ludo.
 ; Accept and complete Forming A Party (#440).
 Func Leveler_Step_FormingAParty()
@@ -356,7 +358,9 @@ Func Leveler_Step_FormingAParty()
 		If Not Leveler_Travel($MAP_SHING_JEA) Then Return False
 	EndIf
 	; Party_LeaveGroup + Leveler_AddHenchmanList before accept. Forming A Party requires a full party of 4.
-	Leveler_PrepareForBattle()
+	; Do not apply a character build here. Mesmer skills are not available until Forming A Party is done.
+	Out("[Step] Forming A Party leaves the character build alone. Mesmer skills are not available yet.")
+	Leveler_PrepareForBattle(False)
 	If Not Leveler_EnsureFormingPartyHenchmen() Then Return False
 	If Not Leveler_HasQuest($QUEST_FORMING_A_PARTY) Then
 		; Town walk. Shing Jea Monastery is an outpost, so this does not call FindPath.

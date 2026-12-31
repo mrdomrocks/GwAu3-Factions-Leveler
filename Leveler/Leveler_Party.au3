@@ -567,9 +567,12 @@ Func Leveler_LiveSkillBarEmpty()
 	Return True
 EndFunc
 
-; An empty bar is expected only on Monastery Overlook, before the starter skills exist.
+; An empty bar is expected on Monastery Overlook, and during Forming A Party.
+; Mesmer skills are not available until that quest is done, so Sunqua Vale can still cache an empty bar.
 Func Leveler_EmptySkillBarAllowed()
-	Return Map_GetMapID() = $MAP_MONASTERY_OVERLOOK
+	If Map_GetMapID() = $MAP_MONASTERY_OVERLOOK Then Return True
+	If $g_i_Step = $LEVELER_STEP_PARTY Then Return True
+	Return False
 EndFunc
 
 ; True when the static cache still holds at least one skill id.

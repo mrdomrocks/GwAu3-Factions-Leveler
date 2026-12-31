@@ -161,9 +161,10 @@ EndFunc
 ; Always Party_LeaveGroup, then invite the map's hench list.
 ; Skipping Leave when HenchmanCount looks full left new characters without henchmen
 ; when the count API was stale, which breaks Forming A Party.
-Func Leveler_PrepareForBattle()
+; $a_b_EquipPlayer False leaves the player bar alone. Forming A Party runs before Mesmer skills exist.
+Func Leveler_PrepareForBattle($a_b_EquipPlayer = True)
 	$g_b_UAIReady = False
-	Leveler_EquipSkillBar()
+	If $a_b_EquipPlayer Then Leveler_EquipSkillBar()
 	Ui_SetDifficulty(False)
 
 	Local $l_ai_Want = Leveler_HenchmenForMap()
