@@ -1185,7 +1185,7 @@ Func Leveler_StepAllowsMap($a_i_Step, $a_i_Map)
 			Return $a_i_Map = $MAP_SHING_JEA Or $a_i_Map = $MAP_SEITUNG
 		Case $LEVELER_STEP_TO_ZEN
 			If Map_IsMapUnlocked($MAP_ZEN_OP) Then Return $a_i_Map = $MAP_ZEN_OP
-			Return $a_i_Map = $MAP_JAYA Or $a_i_Map = $MAP_HAIJU
+			Return $a_i_Map = $MAP_SEITUNG Or $a_i_Map = $MAP_JAYA Or $a_i_Map = $MAP_HAIJU
 		Case $LEVELER_STEP_ZEN_MISSION
 			Return $a_i_Map = $MAP_ZEN_EXP Or $a_i_Map = $MAP_ZEN_OP Or $a_i_Map = $MAP_ZEN_MISSION Or $a_i_Map = $MAP_HAIJU
 		Case $LEVELER_STEP_TO_MARKET
@@ -1300,6 +1300,27 @@ EndFunc
 
 #Region Agents
 ; Name / model lookup and talk helpers.
+
+; Quest allies are not always town-NPC allegiance. "Su" must match exactly.
+Func Leveler_GetQuestNpcByName($a_s_Name, $a_b_Exact = False)
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "IsNPC") Then ContinueLoop
+		Local $l_i_Allegiance = Agent_GetAgentInfo($i, "Allegiance")
+		If $l_i_Allegiance <> $GC_I_ALLEGIANCE_NPC And $l_i_Allegiance <> $GC_I_ALLEGIANCE_ALLY Then ContinueLoop
+		If Leveler_IsPartyAgent($i) Then ContinueLoop
+		Local $l_s_Name = Agent_GetAgentInfo($i, "Name")
+		If $a_b_Exact Then
+			If $l_s_Name = $a_s_Name Then Return $i
+		ElseIf StringInStr($l_s_Name, $a_s_Name) Then
+			Return $i
+		EndIf
+	Next
+	Return 0
+EndFunc
 
 ; First talk NPC whose name contains the string.
 Func Leveler_GetAgentByName($a_s_Name)

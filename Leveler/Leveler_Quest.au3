@@ -459,6 +459,8 @@ Func Leveler_StepHasActiveQuest($a_i_Step)
 			Return Leveler_QuestNeedsHandIn($QUEST_THREAT_GROWS) Or Leveler_QuestNeedsHandIn($QUEST_JOURNEY_MASTER)
 		Case $LEVELER_STEP_ROAD
 			Return Leveler_QuestNeedsHandIn($QUEST_JOURNEY_MASTER) Or Leveler_QuestNeedsHandIn($QUEST_ROAD_LESS)
+		Case $LEVELER_STEP_TO_ZEN
+			Return Leveler_QuestNeedsHandIn($QUEST_LOOKING_TROUBLE) Or Leveler_QuestNeedsHandIn($QUEST_TO_RESCUE) Or Leveler_QuestNeedsHandIn($QUEST_TO_ZEN)
 		Case $LEVELER_STEP_TO_MARKET, $LEVELER_STEP_BURDEN
 			Return Leveler_QuestNeedsHandIn($QUEST_MASTERS_BURDEN)
 		Case $LEVELER_STEP_CURE

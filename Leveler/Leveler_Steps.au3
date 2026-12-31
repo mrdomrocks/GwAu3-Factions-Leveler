@@ -2346,7 +2346,253 @@ Func Leveler_JayaToHaiju()
 	Return Leveler_PathToExit($JAYA_HAIJU_X, $JAYA_HAIJU_Y, $MAP_HAIJU, True)
 EndFunc
 
+; True once this primary quest has been handed in. A quest still in the log is not done.
+; A later quest in the Zen gate chain means the earlier one was already handed in.
+Func Leveler_PrimaryQuestHandedIn($a_i_QuestID)
+	If Leveler_QuestNeedsHandIn($a_i_QuestID) Then Return False
+	If Leveler_QuestFinished($a_i_QuestID) Then Return True
+	If $a_i_QuestID = $QUEST_LOOKING_TROUBLE Then
+		If Leveler_HasQuest($QUEST_TO_RESCUE) Or Leveler_QuestReadyForReward($QUEST_TO_RESCUE) Or Leveler_QuestFinished($QUEST_TO_RESCUE) Then Return True
+		If Leveler_HasQuest($QUEST_TO_ZEN) Or Leveler_QuestReadyForReward($QUEST_TO_ZEN) Or Leveler_QuestFinished($QUEST_TO_ZEN) Then Return True
+		If Map_IsMapUnlocked($MAP_ZEN_OP) Then Return True
+	EndIf
+	If $a_i_QuestID = $QUEST_TO_RESCUE Then
+		If Leveler_HasQuest($QUEST_TO_ZEN) Or Leveler_QuestReadyForReward($QUEST_TO_ZEN) Or Leveler_QuestFinished($QUEST_TO_ZEN) Then Return True
+		If Map_IsMapUnlocked($MAP_ZEN_OP) Then Return True
+	EndIf
+	If $a_i_QuestID = $QUEST_TO_ZEN And Map_IsMapUnlocked($MAP_ZEN_OP) Then Return True
+	Return False
+EndFunc
+
+; Accept, walk the compass marker, and fight until the reward is ready.
+Func Leveler_FinishMarkedQuest($a_i_QuestID, $a_s_Name)
+	If Leveler_QuestReadyForReward($a_i_QuestID) Then Return True
+	If Not Leveler_HasQuest($a_i_QuestID) Then Return False
+	Out("[Step] " & $a_s_Name & ": following the quest marker")
+	Local $l_h_Timer = TimerInit()
+	Local $l_i_Misses = 0
+	While TimerDiff($l_h_Timer) < 360000
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Leveler_QuestReadyForReward($a_i_QuestID) Then Return True
+		If Not Leveler_HasQuest($a_i_QuestID) Then Return Leveler_QuestFinished($a_i_QuestID)
+		Local $l_f_X = 0
+		Local $l_f_Y = 0
+		Leveler_FillQuestMarker($a_i_QuestID, $l_f_X, $l_f_Y)
+		If $l_f_X = 0 And $l_f_Y = 0 Then
+			$l_i_Misses += 1
+			If $l_i_Misses > 8 Then
+				Out("[Step] " & $a_s_Name & " has no quest marker")
+				Return False
+			EndIf
+			Leveler_PathCombat()
+			Sleep(500)
+			ContinueLoop
+		EndIf
+		$l_i_Misses = 0
+		If Agent_GetDistanceToXY($l_f_X, $l_f_Y) > 250 Then
+			If Not Leveler_MoveTo($l_f_X, $l_f_Y, True) Then
+				If Leveler_IsWiped() Or $g_b_LevelerPaused Then Return False
+			EndIf
+		EndIf
+		Local $l_h_Fight = TimerInit()
+		While TimerDiff($l_h_Fight) < 8000 And Leveler_CountFightEnemies($LEVELER_AGGRO) > 0
+			If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+			If Leveler_QuestReadyForReward($a_i_QuestID) Then Return True
+			Leveler_PathCombat()
+			Sleep(200)
+		WEnd
+	WEnd
+	Out("[Step] " & $a_s_Name & " did not become ready for the reward")
+	Return Leveler_QuestReadyForReward($a_i_QuestID)
+EndFunc
+
+; Su's name is two letters. Match it exactly so another NPC is not selected.
+Func Leveler_FindNamedNpc($a_s_Name)
+	If $a_s_Name = "Su" Then Return Leveler_GetQuestNpcByName("Su", True)
+	Return Leveler_GetQuestNpcByName($a_s_Name)
+EndFunc
+
+; Take or finish a named NPC's quest dialog. Walk the marker if the NPC is not loaded yet.
+Func Leveler_QuestFromNamedNpc($a_i_QuestID, $a_s_Name, $a_i_Dialog, $a_s_Mode)
+	Local $l_i_Attempt
+	For $l_i_Attempt = 1 To 6
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		Local $l_i_Npc = Leveler_FindNamedNpc($a_s_Name)
+		If $l_i_Npc <> 0 Then
+			Return Leveler_QuestLoop($a_i_QuestID, Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), $a_i_Dialog, $a_s_Mode)
+		EndIf
+		If Leveler_HasQuest($a_i_QuestID) Then
+			Local $l_f_X = 0
+			Local $l_f_Y = 0
+			Leveler_FillQuestMarker($a_i_QuestID, $l_f_X, $l_f_Y)
+			If $l_f_X <> 0 Or $l_f_Y <> 0 Then Leveler_MoveTo($l_f_X, $l_f_Y, True)
+		EndIf
+		Sleep(400)
+	Next
+	Out("[Step] " & $a_s_Name & " is not in range")
+	Return False
+EndFunc
+
+; Do the part of the gate quest chain that belongs on the current map.
+Func Leveler_AdvanceZenGateQuests()
+	If Leveler_PrimaryQuestHandedIn($QUEST_TO_ZEN) Or Map_IsMapUnlocked($MAP_ZEN_OP) Then Return True
+
+	If Map_GetMapID() = $MAP_SEITUNG And Not Leveler_PrimaryQuestHandedIn($QUEST_LOOKING_TROUBLE) Then
+		If Not Leveler_HasQuest($QUEST_LOOKING_TROUBLE) And Not Leveler_QuestReadyForReward($QUEST_LOOKING_TROUBLE) Then
+			Out("[Step] Taking Looking For Trouble from Brother Pe Wan")
+			If Not Leveler_QuestFromNamedNpc($QUEST_LOOKING_TROUBLE, "Pe Wan", $DIALOG_LOOKING_ACCEPT, "accept") Then Return False
+		EndIf
+		If Not Leveler_HasQuest($QUEST_LOOKING_TROUBLE) And Not Leveler_QuestReadyForReward($QUEST_LOOKING_TROUBLE) And Not Leveler_PrimaryQuestHandedIn($QUEST_LOOKING_TROUBLE) Then
+			Out("[Step] Looking For Trouble is not in the log. Brother Hanjui will not open the gate.")
+			Return False
+		EndIf
+	EndIf
+
+	If Map_GetMapID() = $MAP_JAYA And Leveler_HasQuest($QUEST_LOOKING_TROUBLE) And Not Leveler_QuestReadyForReward($QUEST_LOOKING_TROUBLE) Then
+		If Not Leveler_FinishMarkedQuest($QUEST_LOOKING_TROUBLE, "Looking For Trouble") Then Return False
+	EndIf
+	If Map_GetMapID() = $MAP_JAYA And Leveler_QuestReadyForReward($QUEST_LOOKING_TROUBLE) Then
+		Out("[Step] Handing in Looking For Trouble to Zho")
+		If Not Leveler_QuestFromNamedNpc($QUEST_LOOKING_TROUBLE, "Zho", $DIALOG_LOOKING_COMPLETE, "complete") Then Return False
+	EndIf
+	If Map_GetMapID() = $MAP_JAYA And Leveler_PrimaryQuestHandedIn($QUEST_LOOKING_TROUBLE) And Not Leveler_PrimaryQuestHandedIn($QUEST_TO_RESCUE) Then
+		If Not Leveler_HasQuest($QUEST_TO_RESCUE) And Not Leveler_QuestReadyForReward($QUEST_TO_RESCUE) Then
+			Out("[Step] Taking To the Rescue from Zho")
+			If Not Leveler_QuestFromNamedNpc($QUEST_TO_RESCUE, "Zho", $DIALOG_RESCUE_ACCEPT, "accept") Then Return False
+		EndIf
+	EndIf
+
+	If Map_GetMapID() = $MAP_HAIJU And Leveler_HasQuest($QUEST_TO_RESCUE) And Not Leveler_QuestReadyForReward($QUEST_TO_RESCUE) Then
+		If Not Leveler_FinishMarkedQuest($QUEST_TO_RESCUE, "To the Rescue") Then Return False
+	EndIf
+	If Map_GetMapID() = $MAP_HAIJU And Leveler_QuestReadyForReward($QUEST_TO_RESCUE) Then
+		Out("[Step] Handing in To the Rescue to Su")
+		If Not Leveler_QuestFromNamedNpc($QUEST_TO_RESCUE, "Su", $DIALOG_RESCUE_COMPLETE, "complete") Then Return False
+	EndIf
+	If Map_GetMapID() = $MAP_HAIJU And Leveler_PrimaryQuestHandedIn($QUEST_TO_RESCUE) And Not Leveler_HasQuest($QUEST_TO_ZEN) And Not Leveler_QuestReadyForReward($QUEST_TO_ZEN) Then
+		Out("[Step] Taking To Zen Daijun from Su")
+		If Not Leveler_QuestFromNamedNpc($QUEST_TO_ZEN, "Su", $DIALOG_TO_ZEN_ACCEPT, "accept") Then Return False
+	EndIf
+
+	; Leaving this map early skips the quest that opens the Haiju gate.
+	If Map_GetMapID() = $MAP_JAYA And Not Leveler_PrimaryQuestHandedIn($QUEST_LOOKING_TROUBLE) And Not Map_IsMapUnlocked($MAP_ZEN_OP) Then
+		Out("[Step] Looking For Trouble is not finished. Staying in Jaya Bluffs.")
+		Return False
+	EndIf
+	If Map_GetMapID() = $MAP_HAIJU And Not Leveler_HasQuest($QUEST_TO_ZEN) And Not Leveler_QuestReadyForReward($QUEST_TO_ZEN) And Not Leveler_PrimaryQuestHandedIn($QUEST_TO_ZEN) And Not Map_IsMapUnlocked($MAP_ZEN_OP) Then
+		Out("[Step] To Zen Daijun is not in the log. Brother Hanjui will not open the gate.")
+		Return False
+	EndIf
+	Return True
+EndFunc
+
+; Su must be alive at the gate or Master Togo will not let the party in.
+Func Leveler_WaitForSu($a_i_Timeout = 20000)
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $MAP_HAIJU Then Return False
+		Local $l_i_Su = Leveler_GetQuestNpcByName("Su", True)
+		If $l_i_Su <> 0 And Not Agent_GetAgentInfo($l_i_Su, "IsDead") And Agent_GetDistance($l_i_Su) < 1400 Then Return True
+		Sleep(300)
+	WEnd
+	Local $l_i_Late = Leveler_GetQuestNpcByName("Su", True)
+	If $l_i_Late <> 0 And Not Agent_GetAgentInfo($l_i_Late, "IsDead") Then Return True
+	Out("[Step] Su is not at the Zen Daijun gate")
+	Return False
+EndFunc
+
+; Speak to Master Togo, then Brother Hanjui. Hanjui moves the party into Zen Daijun.
+Func Leveler_EnterZenByHanjui()
+	If Map_GetMapID() = $MAP_ZEN_OP Then Return True
+	If Map_GetMapID() <> $MAP_HAIJU Then Return False
+	If Not Leveler_MoveTo($HANJUI_GATE_X, $HANJUI_GATE_Y, True) Then
+		If Map_GetMapID() = $MAP_ZEN_OP Then Return True
+		Out("[Step] Could not reach Brother Hanjui at the Zen Daijun gate")
+		Return False
+	EndIf
+	If Map_GetMapID() = $MAP_ZEN_OP Then Return True
+
+	Local $l_b_QuestEntry = Leveler_HasQuest($QUEST_TO_ZEN) And Not Leveler_QuestReadyForReward($QUEST_TO_ZEN)
+	If $l_b_QuestEntry Then
+		If Not Leveler_WaitForSu() Then Return False
+		Local $l_i_Togo = Leveler_FindMasterTogo($HANJUI_GATE_X, $HANJUI_GATE_Y)
+		If $l_i_Togo = 0 Then
+			Out("[Step] Master Togo is not at the Zen Daijun gate")
+			Leveler_LogAgentsNear($HANJUI_GATE_X, $HANJUI_GATE_Y, 1500)
+			Return False
+		EndIf
+		Out("[Step] Speaking to Master Togo at the Zen Daijun gate")
+		If Not Leveler_TalkAndDialog($l_i_Togo, $DIALOG_TO_ZEN_STEP) Then Return False
+		Sleep(600)
+	EndIf
+
+	Local $l_i_Attempt
+	For $l_i_Attempt = 1 To 5
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() = $MAP_ZEN_OP Then ExitLoop
+		If Map_GetInstanceInfo("IsLoading") Then ExitLoop
+
+		Local $l_i_Hanjui = Leveler_GetQuestNpcByName("Hanjui")
+		If $l_i_Hanjui = 0 Then $l_i_Hanjui = Leveler_GetNearestNPCAt($HANJUI_GATE_X, $HANJUI_GATE_Y, 600)
+		If $l_i_Hanjui = 0 Then
+			Out("[Step] Brother Hanjui is not at the gate, attempt " & $l_i_Attempt)
+			Leveler_MoveTo($HANJUI_GATE_X, $HANJUI_GATE_Y, True)
+			Sleep(400)
+			ContinueLoop
+		EndIf
+
+		Out("[Step] Speaking to Brother Hanjui to enter Zen Daijun, attempt " & $l_i_Attempt)
+		Agent_CancelAction()
+		Sleep(300)
+		If $l_b_QuestEntry Then
+			; Let's Go, then the party-move confirmation.
+			If Not Leveler_TalkAndDialog($l_i_Hanjui, $DIALOG_HANJUI_LETS_GO) Then
+				If Map_GetMapID() = $MAP_ZEN_OP Or Map_GetInstanceInfo("IsLoading") Then ExitLoop
+				ContinueLoop
+			EndIf
+			Sleep(400)
+			Ui_Dialog($DIALOG_HANJUI_YES)
+		Else
+			; After the quest, and in the Py4GW entry, Yes is the dialog sent to Hanjui.
+			If Not Leveler_TalkAndDialog($l_i_Hanjui, $DIALOG_HANJUI_YES) Then
+				If Map_GetMapID() = $MAP_ZEN_OP Or Map_GetInstanceInfo("IsLoading") Then ExitLoop
+				ContinueLoop
+			EndIf
+		EndIf
+
+		Local $l_h_Wait = TimerInit()
+		While TimerDiff($l_h_Wait) < 20000
+			If Map_GetMapID() = $MAP_ZEN_OP Then ExitLoop 2
+			If Map_GetInstanceInfo("IsLoading") Then ExitLoop 2
+			If Leveler_SkipCinematic() Then
+				Sleep(200)
+				ContinueLoop
+			EndIf
+			Sleep(200)
+		WEnd
+	Next
+
+	If Map_GetMapID() <> $MAP_ZEN_OP And Not Map_GetInstanceInfo("IsLoading") Then
+		; After the quest the gate is open, and Hanjui only says to hurry.
+		If Not $l_b_QuestEntry And (Leveler_PrimaryQuestHandedIn($QUEST_TO_ZEN) Or Map_IsMapUnlocked($MAP_ZEN_OP)) Then
+			Out("[Step] Brother Hanjui did not move the party. Walking the open gate.")
+			If Not Leveler_MoveAndExit($HAIJU_ZEN_PORTAL_X, $HAIJU_ZEN_PORTAL_Y, $MAP_ZEN_OP, True) Then Return False
+		Else
+			Out("[Step] Brother Hanjui did not open the Zen Daijun gate")
+			Return False
+		EndIf
+	EndIf
+	If Not Leveler_WaitForMap($MAP_ZEN_OP, 45000) Then Return False
+	If Leveler_QuestReadyForReward($QUEST_TO_ZEN) Then
+		Out("[Step] Taking the To Zen Daijun reward from Brother Hanjui")
+		Leveler_QuestFromNamedNpc($QUEST_TO_ZEN, "Hanjui", $DIALOG_TO_ZEN_COMPLETE, "complete")
+	EndIf
+	Return Map_GetMapID() = $MAP_ZEN_OP
+EndFunc
+
 ; Walk Jaya Bluffs / Haiju Lagoon to Zen Daijun.
+; The Haiju gate stays closed until To Zen Daijun is done. Brother Hanjui lets the party through.
 Func Leveler_Step_ToZenDaijun()
 	$g_s_CurrentHeader = "To Zen Daijun"
 	Out("=== " & $g_s_CurrentHeader & " ===")
@@ -2356,8 +2602,17 @@ Func Leveler_Step_ToZenDaijun()
 		Return True
 	EndIf
 
-	If $l_i_Map <> $MAP_JAYA And $l_i_Map <> $MAP_HAIJU Then
+	If Not Leveler_PrimaryQuestHandedIn($QUEST_TO_ZEN) And Not Map_IsMapUnlocked($MAP_ZEN_OP) Then
+		If Map_GetMapID() <> $MAP_SEITUNG And Map_GetMapID() <> $MAP_JAYA And Map_GetMapID() <> $MAP_HAIJU Then
+			If Not Leveler_Travel($MAP_SEITUNG) Then Return False
+		EndIf
+		If Not Leveler_AdvanceZenGateQuests() Then Return False
+	EndIf
+
+	$l_i_Map = Map_GetMapID()
+	If $l_i_Map <> $MAP_JAYA And $l_i_Map <> $MAP_HAIJU And $l_i_Map <> $MAP_ZEN_OP Then
 		If Not Leveler_Travel($MAP_SEITUNG) Then Return False
+		If Not Leveler_AdvanceZenGateQuests() Then Return False
 		If Agent_GetDistanceToXY($SEITUNG_CRAFTER_X, $SEITUNG_CRAFTER_Y) < 600 Then Leveler_LeaveSeitungCrafter()
 		Leveler_PrepareForBattle()
 		Agent_CancelAction()
@@ -2371,6 +2626,7 @@ Func Leveler_Step_ToZenDaijun()
 	If Map_GetMapID() = $MAP_JAYA Then
 		If Not Leveler_WaitForLivePosition() Then Return False
 		If Not Leveler_CacheUtilityAIForMap($MAP_JAYA) Then Return False
+		If Not Leveler_AdvanceZenGateQuests() Then Return False
 		Out("[Step] Walking the Jaya Bluffs route to Haiju Lagoon")
 		If Not Leveler_JayaToHaiju() Then Return False
 	EndIf
@@ -2378,17 +2634,9 @@ Func Leveler_Step_ToZenDaijun()
 	If Map_GetMapID() = $MAP_HAIJU Then
 		If Not Leveler_WaitForLivePosition() Then Return False
 		If Not Leveler_CacheUtilityAIForMap($MAP_HAIJU) Then Return False
-		Out("[Step] Pathfinding Haiju Lagoon → Zen Daijun")
-		If Not Leveler_MoveTo(16489, -22213, True) Then
-			If Map_GetMapID() = $MAP_ZEN_OP Then Return True
-			Out("[Step] Pathfinder did not reach the Zen Daijun entrance")
-			Return False
-		EndIf
-		If Map_GetMapID() = $MAP_ZEN_OP Then Return True
-		Leveler_MoveAndDialog(16489, -22213, $DIALOG_FORMAL_SKIP, True)
-		If Map_GetMapID() <> $MAP_ZEN_OP Then
-			If Not Leveler_MoveAndExit(16489, -22213, $MAP_ZEN_OP, True) Then Return False
-		EndIf
+		If Not Leveler_AdvanceZenGateQuests() Then Return False
+		Out("[Step] Speaking to Brother Hanjui at the Zen Daijun gate")
+		If Not Leveler_EnterZenByHanjui() Then Return False
 	EndIf
 
 	If Map_GetMapID() <> $MAP_ZEN_OP Then Return False
