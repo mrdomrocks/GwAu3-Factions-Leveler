@@ -557,11 +557,13 @@ Func Leveler_FinishIfCompleteUnavailable($a_i_QuestID, $a_i_NpcModel = 0)
 EndFunc
 
 ; Formal Introduction objective text. Decode can come back empty on the first read.
+; RequestInfos only while the quest is in the log. Doing it after a hand-in crashes the client.
 Func Leveler_FormalObjectiveText()
 	If Not Leveler_QuestInLog($QUEST_FORMAL_INTRO) Then Return ""
+	Quest_RequestInfos($QUEST_FORMAL_INTRO)
 	Local $l_s_Text = ""
 	Local $i
-	For $i = 1 To 4
+	For $i = 1 To 6
 		$l_s_Text = Quest_GetQuestInfo($QUEST_FORMAL_INTRO, "Objectives")
 		If $l_s_Text <> "" And $l_s_Text <> "0" Then Return $l_s_Text
 		Sleep(200)
@@ -570,11 +572,13 @@ Func Leveler_FormalObjectiveText()
 EndFunc
 
 ; True while A Formal Introduction still says to meet Master Togo.
-; The objectives string keeps the finished Meet line after the dialog, so a later
-; objective means the meeting is done. An empty read stays pending.
+; The finished Meet line can stay after the dialog, so a later objective means the
+; meeting is finished. An empty read stays pending. A missing quest stays false so a
+; blank log at Minister Cho's Estate does not send the character back to the monastery.
+; The Sunqua Vale talk uses Master Togo's position, not this missing-log result.
 Func Leveler_FormalMeetTogoPending()
-	If Not Leveler_QuestInLog($QUEST_FORMAL_INTRO) Then Return False
 	If Leveler_QuestReadyForReward($QUEST_FORMAL_INTRO) Then Return False
+	If Not Leveler_QuestInLog($QUEST_FORMAL_INTRO) Then Return False
 	Local $l_s_Text = Leveler_FormalObjectiveText()
 	If $l_s_Text = "" Then Return True
 	If StringInStr($l_s_Text, "Accompany Master Togo") Then Return False
@@ -584,23 +588,54 @@ Func Leveler_FormalMeetTogoPending()
 	Return True
 EndFunc
 
+; True once Master Togo has left the Sunqua Vale gate and the escort is underway.
+; Objective text alone is not enough: later lines can already be in the log while he is still waiting.
+Func Leveler_FormalEscortStarted()
+	If Leveler_QuestReadyForReward($QUEST_FORMAL_INTRO) Then Return True
+	If Leveler_FormalIntroductionTurnedIn() Then Return True
+	If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return False
+	Local $l_i_Togo = Leveler_FindMasterTogo()
+	If $l_i_Togo <> 0 Then
+		If Agent_GetDistanceToXY($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y, $l_i_Togo) > 300 Then Return True
+		Return False
+	EndIf
+	; Togo is not visible. The monastery exit is far from his gate, so player distance
+	; from the start is not proof the escort began.
+	If Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y) < 2000 Then Return True
+	If Leveler_QuestInLog($QUEST_FORMAL_INTRO) And Agent_GetDistanceToXY($TOGO_SUNQUA_X, $TOGO_SUNQUA_Y) > 1500 Then
+		Local $l_s_Text = Leveler_FormalObjectiveText()
+		If StringInStr($l_s_Text, "Accompany Master Togo") Then Return True
+		If StringInStr($l_s_Text, "Guardsman Zui") Then Return True
+		If StringInStr($l_s_Text, "Guardsman Kayao") Then Return True
+	EndIf
+	Return False
+EndFunc
+
+; True while Master Togo still has to be spoken to outside the monastery.
+Func Leveler_FormalNeedsTogoTalk()
+	If Leveler_QuestReadyForReward($QUEST_FORMAL_INTRO) Then Return False
+	If Leveler_FormalIntroductionTurnedIn() Then Return False
+	If Map_GetMapID() = $MAP_SUNQUA_VALE Then Return Not Leveler_FormalEscortStarted()
+	Return Leveler_FormalMeetTogoPending()
+EndFunc
+
 ; Wait until the Master Togo dialog has advanced A Formal Introduction.
 Func Leveler_WaitFormalMeetTogoDone($a_i_Timeout = 8000)
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
-		If Not Leveler_FormalMeetTogoPending() Then Return True
+		If Leveler_FormalEscortStarted() Then Return True
 		Sleep(250)
 	WEnd
-	Return Not Leveler_FormalMeetTogoPending()
+	Return Leveler_FormalEscortStarted()
 EndFunc
 
-; After the one dialog, wait until the quest advances or Master Togo starts the escort.
+; After the dialog, wait until Master Togo starts walking. A sent dialog is not enough.
 Func Leveler_WaitFormalTogoDialogDone($a_f_StartX, $a_f_StartY, $a_i_Timeout = 8000)
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
-		If Not Leveler_FormalMeetTogoPending() Then Return True
+		If Leveler_FormalEscortStarted() Then Return True
 		Local $l_i_Togo = Leveler_FindMasterTogo($a_f_StartX, $a_f_StartY)
 		If $l_i_Togo <> 0 Then
 			Local $l_f_Moved = Sqrt((Agent_GetAgentInfo($l_i_Togo, "X") - $a_f_StartX) ^ 2 + (Agent_GetAgentInfo($l_i_Togo, "Y") - $a_f_StartY) ^ 2)
@@ -608,7 +643,7 @@ Func Leveler_WaitFormalTogoDialogDone($a_f_StartX, $a_f_StartY, $a_i_Timeout = 8
 		EndIf
 		Sleep(250)
 	WEnd
-	Return True
+	Return Leveler_FormalEscortStarted()
 EndFunc
 
 #EndRegion Resume

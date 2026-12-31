@@ -1516,7 +1516,7 @@ EndFunc
 
 ; Stay on Master Togo until he stops near Guardsman Zui.
 ; Togo waits on the estate stairs, which can be well over 400 from Zui's tile.
-Func Leveler_FollowTogo($a_i_Timeout = 180000)
+Func Leveler_FollowTogo($a_i_Timeout = 300000)
 	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_h_Timer = TimerInit()
 	Local $l_f_LastX = $TOGO_SUNQUA_X
@@ -1569,23 +1569,28 @@ Func Leveler_FollowTogo($a_i_Timeout = 180000)
 			$l_h_Still = TimerInit()
 		EndIf
 
+		Local $l_f_FromStart = Sqrt(($l_f_X - $TOGO_SUNQUA_X) ^ 2 + ($l_f_Y - $TOGO_SUNQUA_Y) ^ 2)
+		Local $l_f_Still = TimerDiff($l_h_Still)
+		; He has not been spoken to. Do not follow a stationary Togo and then restart the quest.
+		If $l_f_FromStart < 300 And $l_f_Still > 20000 Then
+			Out("[Move] Master Togo is still waiting at the monastery gate.")
+			Return False
+		EndIf
 		Local $l_f_Zui = Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y, $l_i_Togo)
 		If $l_f_Zui < 400 And $l_f_Dist < 350 Then
 			Out("[Move] Togo reached Guardsman Zui")
 			Return True
 		EndIf
 
-		If $l_f_Zui < 3000 And TimerDiff($l_h_Check) > 1000 Then
+		If $l_f_FromStart > 2000 And $l_f_Zui < 3000 And TimerDiff($l_h_Check) > 1000 Then
 			$l_h_Check = TimerInit()
 			Local $l_i_Zui = Leveler_GetZui()
 			Local $l_b_Marked = $l_i_Zui <> 0 And Agent_GetAgentInfo($l_i_Zui, "HasQuest")
-			Local $l_b_Objective = StringInStr(Quest_GetQuestInfo($QUEST_FORMAL_INTRO, "Objectives"), "Guardsman Zui") <> 0
-			Local $l_f_Still = TimerDiff($l_h_Still)
-			If ($l_b_Marked Or $l_b_Objective) And $l_f_Zui < 2500 And $l_f_Still > 3000 Then
+			If $l_b_Marked And $l_f_Zui < 1800 And $l_f_Still > 4000 Then
 				Out("[Move] Guardsman Zui is ready. Togo stopped " & Round($l_f_Zui) & " from him.")
 				Return True
 			EndIf
-			If $l_f_Zui < 2000 And $l_f_Still > 6000 Then
+			If $l_f_Zui < 1800 And $l_f_Still > 6000 Then
 				Out("[Move] Togo stopped " & Round($l_f_Zui) & " from Guardsman Zui. Going to Zui.")
 				Return True
 			EndIf
@@ -1613,7 +1618,9 @@ Func Leveler_FollowTogo($a_i_Timeout = 180000)
 	WEnd
 
 	Out("[Move] Follow Togo timed out on map " & Map_GetMapID())
-	Return Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y) < 3000 Or Map_GetMapID() <> $l_i_StartMap
+	If Map_GetMapID() <> $l_i_StartMap Then Return True
+	If Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y) < 1800 And Leveler_FormalTogoNearZui(1800) Then Return True
+	Return False
 EndFunc
 
 ; Talk NPC nearest to X/Y that still has a quest marker.
