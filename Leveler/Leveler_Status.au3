@@ -83,6 +83,12 @@ Func Leveler_QuestFlagIndex($a_i_QuestID)
 			Return $LEVELER_Q_JOURNEY
 		Case $QUEST_ROAD_LESS
 			Return $LEVELER_Q_ROAD
+		Case $QUEST_LOOKING_TROUBLE
+			Return $LEVELER_Q_LOOKING
+		Case $QUEST_TO_RESCUE
+			Return $LEVELER_Q_RESCUE
+		Case $QUEST_TO_ZEN
+			Return $LEVELER_Q_TO_ZEN
 		Case $QUEST_SEARCH_CURE
 			Return $LEVELER_Q_CURE
 		Case $QUEST_BROTHER_TOSAI
@@ -134,6 +140,12 @@ Func Leveler_QuestIDFromFlag($a_i_Flag)
 			Return $QUEST_JOURNEY_MASTER
 		Case $LEVELER_Q_ROAD
 			Return $QUEST_ROAD_LESS
+		Case $LEVELER_Q_LOOKING
+			Return $QUEST_LOOKING_TROUBLE
+		Case $LEVELER_Q_RESCUE
+			Return $QUEST_TO_RESCUE
+		Case $LEVELER_Q_TO_ZEN
+			Return $QUEST_TO_ZEN
 		Case $LEVELER_Q_CURE
 			Return $QUEST_SEARCH_CURE
 		Case $LEVELER_Q_TOSAI
@@ -166,10 +178,11 @@ Func Leveler_QuestIDFromFlag($a_i_Flag)
 	Return 0
 EndFunc
 
-; True when the sticky run flag (or QuestFinished) says this quest is done.
+; True when the sticky run flag says this quest is done.
+; A quest with no flag is not done here. QuestFinished already checks the log, and calling it from here recurses until AutoIt exits.
 Func Leveler_IsQuestDone($a_i_QuestID)
 	Local $l_i_Flag = Leveler_QuestFlagIndex($a_i_QuestID)
-	If $l_i_Flag < 0 Then Return Leveler_QuestFinished($a_i_QuestID)
+	If $l_i_Flag < 0 Then Return False
 	Return $g_ab_QuestDone[$l_i_Flag] = True
 EndFunc
 
@@ -235,6 +248,16 @@ Func Leveler_RefreshQuestFlags($a_b_Reset = False)
 	EndIf
 	If Leveler_QuestProgress($QUEST_ROAD_LESS) Then
 		Leveler_MarkQuestDone($QUEST_JOURNEY_MASTER)
+	EndIf
+	; A later Shing Jea quest, or the Zen Daijun unlock, means the earlier gate quest was handed in.
+	If Leveler_QuestProgress($QUEST_TO_RESCUE) Or Leveler_QuestProgress($QUEST_TO_ZEN) Or Map_IsMapUnlocked($MAP_ZEN_OP) Then
+		Leveler_MarkQuestDone($QUEST_LOOKING_TROUBLE)
+	EndIf
+	If Leveler_QuestProgress($QUEST_TO_ZEN) Or Map_IsMapUnlocked($MAP_ZEN_OP) Then
+		Leveler_MarkQuestDone($QUEST_TO_RESCUE)
+	EndIf
+	If Map_IsMapUnlocked($MAP_ZEN_OP) Then
+		Leveler_MarkQuestDone($QUEST_TO_ZEN)
 	EndIf
 	If Leveler_HasIncompleteQuest($QUEST_BROTHER_TOSAI) Then
 		; Seek out Brother Tosai is only offered after The Search for a Cure.
