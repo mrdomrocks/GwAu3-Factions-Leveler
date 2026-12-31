@@ -1398,20 +1398,77 @@ Func Leveler_NearestRouteIndexXY(Const ByRef $a_af_Route, $a_f_X, $a_f_Y)
 	Return $l_i_Best
 EndFunc
 
+; Walk one route hop and stop close to it. A 200-unit arrival leaves the next hop starting off the road.
+Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
+	Local $l_i_StartMap = Map_GetMapID()
+	Local $l_h_Leg = TimerInit()
+	Local $l_h_Stuck = TimerInit()
+	Local $l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+	Local $l_b_Retried = False
+
+	While TimerDiff($l_h_Leg) < 20000
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
+		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
+		If Leveler_SkipCinematic() Then
+			Sleep(200)
+			ContinueLoop
+		EndIf
+		If ($a_b_Combat Or Leveler_ShouldFightHere()) And Leveler_InDanger($LEVELER_AGGRO) Then
+			Leveler_CombatTick()
+			$l_h_Stuck = TimerInit()
+			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+			ContinueLoop
+		EndIf
+		If TimerDiff($l_h_Stuck) > 2000 Then
+			Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
+			Local $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+			If Sqrt(($l_f_MyX - $l_f_StuckX) ^ 2 + ($l_f_MyY - $l_f_StuckY) ^ 2) < 50 Then
+				If $l_b_Retried Then Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120
+				$l_b_Retried = True
+				Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
+				If Map_GetMapID() <> $l_i_StartMap Then Return True
+			EndIf
+			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+			$l_h_Stuck = TimerInit()
+		EndIf
+		Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
+		Sleep(50)
+	WEnd
+
+	If Map_GetMapID() <> $l_i_StartMap Then Return True
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
+	If Not Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat) Then Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120
+	Local $l_h_Close = TimerInit()
+	While TimerDiff($l_h_Close) < 4000 And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= 90
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $l_i_StartMap Then Return True
+		Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
+		Sleep(50)
+	WEnd
+	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120
+EndFunc
+
 ; Follow a fixed route toward a destination. Used where one straight walk leaves the road.
 Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = False, $a_s_Label = "")
 	If $a_s_Label <> "" Then Out("[Path] " & $a_s_Label & " " & Round($a_f_X) & ", " & Round($a_f_Y))
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 500 Then Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
 
+	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_i_To = Leveler_NearestRouteIndexXY($a_af_Route, $a_f_X, $a_f_Y)
 	Local $l_i_Index = Leveler_NearestRoutePoint($a_af_Route)
 	Local $l_i_Fails = 0
 
 	; Step onto the route before following it.
-	If Agent_GetDistanceToXY($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1]) > 350 Then
-		If Not Leveler_MoveTo($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1], $a_b_Combat) Then
-			Out("[Path] Failed to reach the route at " & Round($a_af_Route[$l_i_Index][0]) & ", " & Round($a_af_Route[$l_i_Index][1]))
-			Return False
+	If Agent_GetDistanceToXY($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1]) > 250 Then
+		If Not Leveler_WalkRouteHop($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1], $a_b_Combat) Then
+			If Not Leveler_MoveTo($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1], $a_b_Combat) Then
+				Out("[Path] Failed to reach the route at " & Round($a_af_Route[$l_i_Index][0]) & ", " & Round($a_af_Route[$l_i_Index][1]))
+				Return False
+			EndIf
 		EndIf
 		$l_i_Index = Leveler_NearestRoutePoint($a_af_Route)
 	EndIf
@@ -1420,14 +1477,17 @@ Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = 
 	If $l_i_To < $l_i_Index Then $l_i_Step = -1
 	While True
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
 		Local $l_f_PX = $a_af_Route[$l_i_Index][0]
 		Local $l_f_PY = $a_af_Route[$l_i_Index][1]
-		If Agent_GetDistanceToXY($l_f_PX, $l_f_PY) >= $LEVELER_ARRIVE_RANGE Then
-			If Not Leveler_MoveTo($l_f_PX, $l_f_PY, $a_b_Combat) Then
+		If Agent_GetDistanceToXY($l_f_PX, $l_f_PY) >= 90 Then
+			If Not Leveler_WalkRouteHop($l_f_PX, $l_f_PY, $a_b_Combat) Then
 				If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+				If Map_GetMapID() <> $l_i_StartMap Then Return True
 				$l_i_Fails += 1
-				If $l_i_Fails > 2 Then
-					Out("[Path] Failed to reach " & Round($a_f_X) & ", " & Round($a_f_Y))
+				Out("[Path] Route hop " & Round($l_f_PX) & ", " & Round($l_f_PY) & " missed, try " & $l_i_Fails)
+				If $l_i_Fails > 3 Then
+					Out("[Path] Failed to reach " & Round($a_f_X) & ", " & Round($a_f_Y) & " at hop " & Round($l_f_PX) & ", " & Round($l_f_PY))
 					Return False
 				EndIf
 				; A fight can pull the character off the road. Rejoin at the nearest point.
@@ -1445,7 +1505,28 @@ Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = 
 		$l_i_Index += $l_i_Step
 	WEnd
 
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
 	Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
+EndFunc
+
+; Sunqua Vale road to the Tsumei Village portal, then through the gate.
+Func Leveler_WalkSunquaToTsumei()
+	If Map_GetMapID() = $MAP_TSUMEI Then Return True
+	If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return False
+	Leveler_SetPacifist()
+	If Not Leveler_WalkRouteTo($g_af_SunquaTsumeiRoute, -4842, -13267, True, "Tsumei Village") Then Return False
+	Return Leveler_MoveAndExit(-4842, -13267, $MAP_TSUMEI, False)
+EndFunc
+
+; Tsumei Village road to the Panjiang Peninsula gate.
+Func Leveler_LeaveTsumeiForPanjiang()
+	If Map_GetMapID() = $MAP_PANJIANG Then Return True
+	If Map_GetMapID() <> $MAP_TSUMEI Then Return False
+	Leveler_PrepareForBattle()
+	If Agent_GetDistanceToXY(-11600, -17400) >= 500 Then
+		If Not Leveler_WalkRouteTo($g_af_TsumeiPanjiangRoute, -11600, -17400, False, "Panjiang gate") Then Return False
+	EndIf
+	Return Leveler_MoveAndExit(-11600, -17400, $MAP_PANJIANG, True)
 EndFunc
 
 ; Kinya road from the Ran Musu gate to Soar Honorclaw and the Afflicted.
@@ -1756,7 +1837,6 @@ Func Leveler_RunRanMusuToTenguHandIn()
 	Sleep(1500)
 	If Not Leveler_CacheUtilityAIForMap($MAP_KINYA) Then Return False
 
-	If Not Leveler_WalkKinyaTo($TENGU_KINYA_START_X, $TENGU_KINYA_START_Y, "Kinya start") Then Return False
 	If Not Leveler_UpdateTenguAtSoar() Then Return False
 	If Not Leveler_WalkKinyaTo($TENGU_AFFLICTED_X, $TENGU_AFFLICTED_Y, "Afflicted") Then Return False
 	If Not Leveler_WaitOutOfCombat() Then Return False
@@ -1837,36 +1917,26 @@ Func Leveler_Step_TheThreatGrows()
 	If $l_i_Map = $MAP_PANJIANG Then
 		Out("[Step] Already in Panjiang Peninsula. Going to Sister Tai.")
 	ElseIf $l_i_Map = $MAP_TSUMEI Then
-		Leveler_PrepareForBattle()
-		If Not Leveler_MoveAndExit(-11600, -17400, $MAP_PANJIANG, True) Then Return False
+		If Not Leveler_LeaveTsumeiForPanjiang() Then Return False
 	ElseIf $l_i_Map = $MAP_SUNQUA_VALE Then
 		Out("[Step] Resuming in Sunqua Vale. Continuing to Tsumei Village.")
-		Leveler_SetPacifist()
-		If Not Leveler_MoveTo(18245.78, -9448.29, False) Then Return False
-		If Not Leveler_MoveAndExit(-4842, -13267, $MAP_TSUMEI, False) Then Return False
-		Leveler_PrepareForBattle()
-		If Not Leveler_MoveAndExit(-11600, -17400, $MAP_PANJIANG, True) Then Return False
+		If Not Leveler_WalkSunquaToTsumei() Then Return False
+		If Not Leveler_LeaveTsumeiForPanjiang() Then Return False
 	ElseIf $l_i_Map = $MAP_KINYA Then
 		Out("[Step] The Threat Grows is in the log in Kinya. Continuing to Tsumei via Shing Jea.")
 		If Not Leveler_Travel($MAP_SHING_JEA) Then Return False
 		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(-14961, 11453, $MAP_SUNQUA_VALE, True) Then Return False
-		Leveler_SetPacifist()
-		If Not Leveler_MoveTo(18245.78, -9448.29, False) Then Return False
-		If Not Leveler_MoveAndExit(-4842, -13267, $MAP_TSUMEI, False) Then Return False
-		Leveler_PrepareForBattle()
-		If Not Leveler_MoveAndExit(-11600, -17400, $MAP_PANJIANG, True) Then Return False
+		If Not Leveler_WalkSunquaToTsumei() Then Return False
+		If Not Leveler_LeaveTsumeiForPanjiang() Then Return False
 	ElseIf $l_b_Resume Then
 		Out("[Step] Staying on explorable map " & $l_i_Map & " to finish The Threat Grows")
 	Else
 		If Not Leveler_Travel($MAP_SHING_JEA) Then Return False
 		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(-14961, 11453, $MAP_SUNQUA_VALE, True) Then Return False
-		Leveler_SetPacifist()
-		If Not Leveler_MoveTo(18245.78, -9448.29, False) Then Return False
-		If Not Leveler_MoveAndExit(-4842, -13267, $MAP_TSUMEI, False) Then Return False
-		Leveler_PrepareForBattle()
-		If Not Leveler_MoveAndExit(-11600, -17400, $MAP_PANJIANG, True) Then Return False
+		If Not Leveler_WalkSunquaToTsumei() Then Return False
+		If Not Leveler_LeaveTsumeiForPanjiang() Then Return False
 	EndIf
 
 	If Not Leveler_MoveTo(10077.84, 8047.69, True) Then Return False
