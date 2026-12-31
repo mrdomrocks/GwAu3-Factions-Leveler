@@ -841,7 +841,7 @@ Func Leveler_GoToWajjun()
 	If Map_GetMapID() = $MAP_WAJJUN Then Return True
 	If Not Leveler_Travel($MAP_MARKETPLACE) Then Return False
 	If Not Leveler_WaitUntilMapReady() Then Return False
-	Leveler_PrepareForBattle()
+	If Not Leveler_PrepareForBattle() Then Return False
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	Out("[Step] Exiting The Marketplace to Wajjun Bazaar")
 	If Not Leveler_PathToExit(11430.00, 15200.00, $MAP_WAJJUN, False) Then Return False
