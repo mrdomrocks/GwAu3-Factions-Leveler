@@ -1,2 +1,7 @@
 Progress/*.txt
 Progress/*.tmp
+update.sha
+update.zip
+update.unpacking/
+update.unpack.sh
+update.unpack.done

@@ -17,6 +17,7 @@ The main script is `Factions_Character_Leveler.au3`. The step modules live in `L
 1. Launch Guild Wars and log the Factions character in.
 2. Run `Factions_Character_Leveler.au3` with AutoIt3 x86.
    On Windows the script asks for administrator rights so it can read the client. On Linux under Wine it stays in the current process; launch it inside the same Wine prefix as Guild Wars.
+   On launch the leveler checks GitHub for a newer copy of these scripts. If one is there, it downloads it, keeps the `Progress` folder, and restarts. Start with `-noupdate` to skip that check. A folder that is a git checkout is left as it is. The first copy that includes this check has to be placed by hand; launches after that can update themselves.
    Start loads `API\Plugins\Pathfinder\GWPathfinder.dll`. If the Pathfinder maps are missing, the leveler downloads `maps.rar` into that plugin folder. GWPathfinder v1.1.0 only loads map files named `<id>_<Name>_<Explorable|Outpost>.json`, so the archive is unpacked into `maps\`, renamed per `API\Plugins\Pathfinder\maps-rename.txt`, and then deleted. The newest maps release with a `maps.rar` is used. Release 2.0.3 has none, so the download falls back to 2.0.1. The download is about 1.7 GB and the unpacked maps take about 14 GB. Windows uses tar, 7-Zip, or WinRAR. Wine uses the host's `bsdtar` or `unar`. v1.0.0 reads `maps.rar` as it is.
 3. Pick the character, click Start. The script binds the Guild Wars or Guild Wars Reforged window so key presses reach the client. Refresh reloads the logged-in character list.
 
