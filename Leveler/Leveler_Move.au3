@@ -128,8 +128,13 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 			EndIf
 		EndIf
 		If Not $l_b_Ok And Map_GetMapID() = $l_i_StartMap And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
-			Out("[Move] Mesh walk did not arrive; creeping the last stretch")
-			$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 90000, $a_b_Combat)
+			; A long straight creep leaves the road. Only the last stretch is walked directly.
+			If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 700 Then
+				Out("[Move] Mesh walk did not arrive; creeping the last stretch")
+				$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 20000, $a_b_Combat)
+			Else
+				Out("[Move] Mesh walk did not arrive and the destination is still far")
+			EndIf
 		EndIf
 	Else
 		If ($l_b_Mission Or $l_b_Explorable) And Not $g_b_LevelerPathfinderGaveUp And Not $g_b_LevelerPathfinderDeferred Then
@@ -284,6 +289,12 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 			$l_f_GoY = $l_a_Path[$l_i_Index][1]
 			$l_i_Layer = $l_a_Path[$l_i_Index][2]
 		EndIf
+		; A long click toward the next mesh point cuts the corner. Step along that line instead.
+		Local $l_f_Hop = Sqrt(($l_f_GoX - $l_f_MyX) ^ 2 + ($l_f_GoY - $l_f_MyY) ^ 2)
+		If $l_f_Hop > 240 Then
+			$l_f_GoX = $l_f_MyX + ($l_f_GoX - $l_f_MyX) / $l_f_Hop * 240
+			$l_f_GoY = $l_f_MyY + ($l_f_GoY - $l_f_MyY) / $l_f_Hop * 240
+		EndIf
 		; The last stretch of an exit stays on the plane we reached. Forcing layer 0 here walks back off the bridge.
 		If $l_f_Dist < 400 Then $l_i_Layer = Agent_GetAgentInfo(-2, "Plane")
 
@@ -317,9 +328,9 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 			Local $l_f_Dx = $l_f_GoX - $l_f_MyX
 			Local $l_f_Dy = $l_f_GoY - $l_f_MyY
 			Local $l_f_Len = Sqrt($l_f_Dx ^ 2 + $l_f_Dy ^ 2)
-			If $l_f_Len > 350 Then
-				$l_f_GoX = $l_f_MyX + $l_f_Dx / $l_f_Len * 350
-				$l_f_GoY = $l_f_MyY + $l_f_Dy / $l_f_Len * 350
+			If $l_f_Len > 220 Then
+				$l_f_GoX = $l_f_MyX + $l_f_Dx / $l_f_Len * 220
+				$l_f_GoY = $l_f_MyY + $l_f_Dy / $l_f_Len * 220
 			EndIf
 		EndIf
 		Map_MoveLayer($l_f_GoX, $l_f_GoY, $l_i_Layer)
@@ -336,7 +347,7 @@ Func Leveler_MeshIndex($a_a_Path, $a_i_Index)
 	Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
 	While $a_i_Index < $l_i_N
 		Local $l_f_D = Sqrt(($l_f_X - $a_a_Path[$a_i_Index][0]) ^ 2 + ($l_f_Y - $a_a_Path[$a_i_Index][1]) ^ 2)
-		If $l_f_D < 250 Then
+		If $l_f_D < 100 Then
 			$a_i_Index += 1
 			ContinueLoop
 		EndIf
@@ -360,7 +371,8 @@ Func Leveler_BuildMeshPath($a_f_X, $a_f_Y, $a_v_Obstacles)
 	ElseIf IsArray($a_v_Obstacles) Then
 		$l_v_Obs = $a_v_Obstacles
 	EndIf
-	Return Leveler_FindPath($a_f_X, $a_f_Y, $l_v_Obs, 450)
+	; 120 keeps the walk on the mesh. 450 lets the next click cut a corner off the road.
+	Return Leveler_FindPath($a_f_X, $a_f_Y, $l_v_Obs, 120)
 EndFunc
 
 ; Pathfinder path to a point. $a_b_Avoid adds nearby obstacles so the run steps around them.
@@ -369,7 +381,7 @@ Func Leveler_BuildRunPath($a_f_X, $a_f_Y, $a_b_Avoid)
 	If Not Leveler_PathMeshReady() Then Return $l_a_None
 	Local $l_v_Obs = 0
 	If $a_b_Avoid Then $l_v_Obs = Leveler_GetObstacles(400, 2500)
-	Return Leveler_FindPath($a_f_X, $a_f_Y, $l_v_Obs, $g_iPathfinder_SimplifyRange)
+	Return Leveler_FindPath($a_f_X, $a_f_Y, $l_v_Obs, 120)
 EndFunc
 
 ; Heroes avoid combat so they follow the run instead of pulling Destroyers. 0 = Fight, 2 = Avoid.
