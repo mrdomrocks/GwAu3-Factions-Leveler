@@ -21,6 +21,7 @@ Leveler_EnsureAdmin()
 #include "Leveler/Leveler_Const.au3"
 #include "Leveler/Leveler_UtilityAI.au3"
 #include "Leveler/Leveler_Pathfinder.au3"
+#include "Leveler/Leveler_Update.au3"
 #include "Leveler/Leveler_Move.au3"
 #include "Leveler/Leveler_Quest.au3"
 #include "Leveler/Leveler_Prof.au3"
@@ -131,6 +132,9 @@ EndIf
 
 ; Info lines stay out of the console, as on Zaishen Runner.
 Log_SetDebugMode(False)
+
+; A newer copy on GitHub is downloaded here, then this process restarts on it.
+If Leveler_CheckUpdate() Then Exit
 
 #Region Main Loop
 Core_AutoStart()
