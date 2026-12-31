@@ -315,6 +315,9 @@ Func Leveler_Step_ExitOverlook()
 		Return True
 	EndIf
 	Leveler_SetPacifist()
+	If Map_GetMapID() = $MAP_MONASTERY_OVERLOOK Then
+		If Not Leveler_WalkRouteTo($g_af_OverlookRoute, -7048, 5817, False, "Monastery exit") Then Return False
+	EndIf
 	If Not Leveler_MoveAndDialog(-7048, 5817, $DIALOG_EXIT_OVERLOOK, False) Then
 		If Map_GetMapID() <> $MAP_SHING_JEA Then Map_Move(-7048, 5817, 10)
 	EndIf
@@ -375,7 +378,7 @@ Func Leveler_Step_FormingAParty()
 		Out("[Step] Forming A Party already in the log")
 	EndIf
 	If Leveler_SkipIfQuestDone($QUEST_FORMING_A_PARTY, "Forming A Party") Then Return True
-	If Not Leveler_MoveAndExit(-14961, 11453, $MAP_SUNQUA_VALE, True) Then Return False
+	If Not Leveler_LeaveShingForSunqua(True) Then Return False
 	Out("[Step] In Sunqua Vale at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ". Handing Forming A Party in to Ludo.")
 	If Not Leveler_WaitForQuestInLog($QUEST_FORMING_A_PARTY, 5000) And Not Leveler_FormingPartyAlreadyHandedIn() Then
 		Out("[Step] Forming A Party is not in the log yet after entering Sunqua Vale. Staying on this step.")
@@ -859,8 +862,8 @@ Func Leveler_TalkToSunquaTogo()
 			EndIf
 		ElseIf Leveler_FormalEscortStarted() Then
 			; Togo is gone after the escort started. Walk the Sunqua points, then talk to Guardsman Zui.
-			If Not Leveler_MoveTo(16182.62, -7841.86, False) Then Return False
-			If Not Leveler_MoveTo(6611.58, 15847.51, False) Then Return False
+			If Not Leveler_WalkRouteTo($g_af_SunquaZuiRoute, 16182.62, -7841.86, False, "Sunqua escort road") Then Return False
+			If Not Leveler_WalkRouteTo($g_af_SunquaZuiRoute, 6611.58, 15847.51, False, "Guardsman Zui") Then Return False
 		Else
 			Out("[Step] Master Togo is not at the Sunqua Vale gate yet.")
 			Return False
@@ -966,7 +969,7 @@ Func Leveler_Step_ToChosEstate()
 	EndIf
 	Leveler_SetPacifist()
 	If Not Leveler_EnsureFormingPartyHenchmen() Then Return False
-	If Not Leveler_MoveAndExit(-14961, 11453, $MAP_SUNQUA_VALE, False) Then Return False
+	If Not Leveler_LeaveShingForSunqua(False) Then Return False
 	Leveler_SetPacifist()
 	Return Leveler_TalkToSunquaTogo()
 EndFunc
@@ -1509,6 +1512,15 @@ Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = 
 	Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
 EndFunc
 
+; Shing Jea Monastery road to the Sunqua Vale gate, then through it.
+Func Leveler_LeaveShingForSunqua($a_b_Combat = False)
+	If Map_GetMapID() = $MAP_SUNQUA_VALE Then Return True
+	If Map_GetMapID() = $MAP_SHING_JEA Then
+		If Not Leveler_WalkRouteTo($g_af_ShingSunquaRoute, -14961, 11453, $a_b_Combat, "Sunqua Vale gate") Then Return False
+	EndIf
+	Return Leveler_MoveAndExit(-14961, 11453, $MAP_SUNQUA_VALE, $a_b_Combat)
+EndFunc
+
 ; Sunqua Vale road to the Tsumei Village portal, then through the gate.
 Func Leveler_WalkSunquaToTsumei()
 	If Map_GetMapID() = $MAP_TSUMEI Then Return True
@@ -1676,9 +1688,7 @@ Func Leveler_CompleteLostTreasureAtNem()
 		If Not Leveler_WalkPoint($LOST_TOWN_APPROACH_X, $LOST_TOWN_APPROACH_Y, False, "Ran Musu approach") Then Return False
 		Leveler_PrepareForBattle()
 		Leveler_SetPacifist()
-		If Not Leveler_WalkPoint($LOST_TOWN_PATH1_X, $LOST_TOWN_PATH1_Y, False, "Ran Musu path 1") Then Return False
-		If Not Leveler_WalkPoint($LOST_TOWN_PATH2_X, $LOST_TOWN_PATH2_Y, False, "Ran Musu path 2") Then Return False
-		If Not Leveler_WalkPoint($LOST_TOWN_PATH3_X, $LOST_TOWN_PATH3_Y, False, "Ran Musu path 3") Then Return False
+		If Not Leveler_WalkRouteTo($g_af_RanMusuNorthRoute, $LOST_TOWN_PORTAL_X, $LOST_TOWN_PORTAL_Y, False, "Ran Musu north gate") Then Return False
 		Out("[Path] Exit Ran Musu into Minister Cho's Estate")
 		If Not Leveler_MoveAndExit($LOST_TOWN_PORTAL_X, $LOST_TOWN_PORTAL_Y, $MAP_CHO_EXPLORABLE, False) Then Return False
 	EndIf
@@ -1926,7 +1936,7 @@ Func Leveler_Step_TheThreatGrows()
 		Out("[Step] The Threat Grows is in the log in Kinya. Continuing to Tsumei via Shing Jea.")
 		If Not Leveler_Travel($MAP_SHING_JEA) Then Return False
 		Leveler_PrepareForBattle()
-		If Not Leveler_MoveAndExit(-14961, 11453, $MAP_SUNQUA_VALE, True) Then Return False
+		If Not Leveler_LeaveShingForSunqua(True) Then Return False
 		If Not Leveler_WalkSunquaToTsumei() Then Return False
 		If Not Leveler_LeaveTsumeiForPanjiang() Then Return False
 	ElseIf $l_b_Resume Then
@@ -1934,12 +1944,16 @@ Func Leveler_Step_TheThreatGrows()
 	Else
 		If Not Leveler_Travel($MAP_SHING_JEA) Then Return False
 		Leveler_PrepareForBattle()
-		If Not Leveler_MoveAndExit(-14961, 11453, $MAP_SUNQUA_VALE, True) Then Return False
+		If Not Leveler_LeaveShingForSunqua(True) Then Return False
 		If Not Leveler_WalkSunquaToTsumei() Then Return False
 		If Not Leveler_LeaveTsumeiForPanjiang() Then Return False
 	EndIf
 
-	If Not Leveler_MoveTo(10077.84, 8047.69, True) Then Return False
+	If Map_GetMapID() = $MAP_PANJIANG Then
+		If Not Leveler_WalkRouteTo($g_af_PanjiangTaiRoute, 10077.84, 8047.69, True, "Sister Tai") Then Return False
+	ElseIf Not Leveler_MoveTo(10077.84, 8047.69, True) Then
+		Return False
+	EndIf
 	If Not Leveler_WaitUntilModelHasQuest($MODEL_SISTER_TAI) Then Return False
 	Leveler_SetPacifist()
 	If Not Leveler_QuestLoop($QUEST_THREAT_GROWS, 0, 0, $DIALOG_THREAT_COMPLETE, "complete", $MODEL_SISTER_TAI) Then Return False
@@ -2068,6 +2082,7 @@ Func Leveler_Step_TheRoadLessTraveled()
 		Out("[Step] Saoshang Trail. Caching UtilityAI, then fighting to Seitung Harbor.")
 		If Not Leveler_CacheUtilityAIForMap($MAP_SAOSHANG) Then Return False
 		If Not Leveler_QuestLoop($QUEST_ROAD_LESS, 1254, 10875, $DIALOG_ROAD_STEP2, "step") Then Return False
+		If Not Leveler_WalkRouteTo($g_af_SaoshangRoute, 16600, 13150, True, "Seitung gate") Then Return False
 		If Not Leveler_MoveAndExit(16600, 13150, $MAP_SEITUNG, True) Then Return False
 	EndIf
 
@@ -2329,8 +2344,7 @@ Func Leveler_Step_ToZenDaijun()
 		If Not Leveler_WaitUntilMapReady() Then Return False
 		Sleep(800)
 		Out("[Step] Walking the Seitung Harbor path to Jaya Bluffs")
-		If Not Leveler_MoveTo(18000, 11650, False) Then Return False
-		If Not Leveler_MoveTo(19000, 13000, False) Then Return False
+		If Not Leveler_WalkRouteTo($g_af_SeitungJayaRoute, 16777, 17540, False, "Jaya Bluffs gate") Then Return False
 		If Not Leveler_PathToExit(16777, 17540, $MAP_JAYA, False) Then Return False
 	EndIf
 
@@ -2586,12 +2600,7 @@ Func Leveler_Step_ToKainengCenter()
 		Leveler_PrepareForBattle()
 	EndIf
 
-	If Not Leveler_MoveTo(-10254.0, -1759.0, True) Then Return False
-	If Not Leveler_MoveTo(-10332.0, 1442.0, True) Then Return False
-	If Not Leveler_MoveTo(-10965.0, 9309.0, True) Then Return False
-	If Not Leveler_MoveTo(-9467.0, 14207.0, True) Then Return False
-	If Not Leveler_MoveTo(-8601.28, 17419.64, True) Then Return False
-	If Not Leveler_MoveTo(-6857.17, 19098.28, True) Then Return False
+	If Not Leveler_WalkRouteTo($g_af_BukdekRoute, -6706, 20388, True, "Kaineng Center gate") Then Return False
 	If Not Leveler_MoveAndExit(-6706, 20388, $MAP_KAINENG, True) Then Return False
 	Out("[Step] Arrived in Kaineng Center")
 	Return True
@@ -2827,21 +2836,9 @@ Func Leveler_Step_AMastersBurden()
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	If Not Leveler_CacheUtilityAIForMap($MAP_WAJJUN) Then Return False
 
-	If Not Leveler_MoveTo(10033.88, 13838.59, True) Then Return False
-	If Not Leveler_MoveTo(11637.23, 11837.92, True) Then Return False
-	If Not Leveler_MoveTo(10007.72, 10951.80, True) Then Return False
-	If Not Leveler_MoveTo(8200.78, 12134.04, True) Then Return False
-	If Not Leveler_MoveTo(8133.31, 7629.99, True) Then Return False
-	If Not Leveler_MoveTo(5329.09, 7626.73, True) Then Return False
-	If Not Leveler_MoveTo(4145.20, 6584.09, True) Then Return False
-	If Not Leveler_MoveTo(-1663.82, 7113.72, True) Then Return False
+	If Not Leveler_WalkRouteTo($g_af_WajjunBurdenRoute, $TOGO_WAJJUN_X, $TOGO_WAJJUN_Y, True, "Master Togo") Then Return False
 	If Not Leveler_MastersBurdenSpeakTogo() Then Return False
-	If Not Leveler_MoveTo(4207.15, 6226.59, True) Then Return False
-	If Not Leveler_MoveTo(4944.20, 3398.03, True) Then Return False
-	If Not Leveler_MoveTo(4401.08, 618.24, True) Then Return False
-	If Not Leveler_MoveTo(5802.95, -2295.56, True) Then Return False
-	If Not Leveler_MoveTo(4671.93, -5007.46, True) Then Return False
-	If Not Leveler_MoveTo($JIA_WAJJUN_X, $JIA_WAJJUN_Y, True) Then Return False
+	If Not Leveler_WalkRouteTo($g_af_WajjunBurdenRoute, $JIA_WAJJUN_X, $JIA_WAJJUN_Y, True, "Jia") Then Return False
 	If Not Leveler_MastersBurdenSpeakJia() Then Return False
 	If Not Leveler_QuestReadyForReward($QUEST_MASTERS_BURDEN) Then
 		Out("[Step] A Master's Burden is not ready for reward. Jia has not been spoken to.")
@@ -3058,12 +3055,7 @@ Func Leveler_Step_ToBorealStation()
 		If Not Leveler_WaitUntilMapReady() Then Return False
 	EndIf
 
-	If Not Leveler_MoveTo(16738.77, 3046.05, True) Then Return False
-	If Not Leveler_MoveTo(13028.36, 6146.36, True) Then Return False
-	If Not Leveler_MoveTo(10968.19, 9623.72, True) Then Return False
-	If Not Leveler_MoveTo(3918.55, 10383.79, True) Then Return False
-	If Not Leveler_MoveTo(8435, 14378, True) Then Return False
-	If Not Leveler_MoveTo(10134, 16742, True) Then Return False
+	If Not Leveler_WalkRouteTo($g_af_TunnelsRoute, 10134, 16742, True, "Tunnels road") Then Return False
 	Sleep(3000)
 	Leveler_SetPacifist()
 	Leveler_SetHeroesBehavior(2)
@@ -3132,7 +3124,11 @@ Func Leveler_Step_ToEyeOfTheNorth()
 		Sleep(400)
 	EndIf
 	If Not Leveler_JoraSpeakDone() Then
-		If Not Leveler_MoveTo($JORA_DESTROYERS_X, $JORA_DESTROYERS_Y, True) Then Return False
+		If Map_GetMapID() = $MAP_ICE_CLIFF Then
+			If Not Leveler_WalkRouteTo($g_af_IceCliffRoute, $JORA_DESTROYERS_X, $JORA_DESTROYERS_Y, True, "Jora") Then Return False
+		ElseIf Not Leveler_MoveTo($JORA_DESTROYERS_X, $JORA_DESTROYERS_Y, True) Then
+			Return False
+		EndIf
 		If Leveler_IsEotnMap() Then Return Leveler_EnterHallOfMonuments()
 		If Not Leveler_WaitIceCliffIntro($l_b_JustEntered) Then Return False
 		If Not Leveler_TalkJoraAgainstDestroyers() Then Return False
@@ -3140,11 +3136,9 @@ Func Leveler_Step_ToEyeOfTheNorth()
 		Out("[Step] Against the Destroyers is already past Jora. Continuing north.")
 	EndIf
 	If Leveler_IsEotnMap() Then Return Leveler_EnterHallOfMonuments()
-	If Not Leveler_MoveTo(3743.31, -15862.36, True) Then Return False
-	If Leveler_IsEotnMap() Then Return Leveler_EnterHallOfMonuments()
-	If Not Leveler_MoveTo(3607.21, -6937.32, True) Then Return False
-	If Leveler_IsEotnMap() Then Return Leveler_EnterHallOfMonuments()
-	If Not Leveler_MoveTo(2557.23, -275.97, True) Then Return False
+	If Map_GetMapID() = $MAP_ICE_CLIFF Then
+		If Not Leveler_WalkRouteTo($g_af_IceCliffRoute, -641.25, 2069.27, True, "Eye of the North gate") Then Return False
+	EndIf
 	If Leveler_IsEotnMap() Then Return Leveler_EnterHallOfMonuments()
 	If Not Leveler_MoveAndExit(-641.25, 2069.27, $MAP_EOTN, True) Then Return False
 	Out("[Step] Arrived at Eye of the North. Entering the Hall of Monuments.")
@@ -3563,7 +3557,7 @@ Func Leveler_Step_AnUnwelcomeGuest()
 			[-9540.45, 7760.86], _
 			[-5038.08, 2977.42] _
 			]
-	If Not Leveler_FollowCoords($l_af_Out, True) Then Return False
+	If Not Leveler_WalkRouteTo($g_af_ZenGuestRoute, -5038.08, 2977.42, True, "Zen Daijun shrine road") Then Return False
 	If Not Leveler_InteractGadgetAt(-4862.00, 3005.00, True) Then Return False
 	If Not Leveler_MoveTo(-9643.93, 7759.69, True) Then Return False
 	If Not Leveler_WaitMs(5000) Then Return False
