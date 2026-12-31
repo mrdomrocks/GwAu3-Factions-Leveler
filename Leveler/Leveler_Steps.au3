@@ -356,7 +356,7 @@ Func Leveler_Step_FormingAParty()
 		If Not Leveler_Travel($MAP_SHING_JEA) Then Return False
 	EndIf
 	; Party_LeaveGroup + Leveler_AddHenchmanList before accept. Forming A Party requires a full party of 4.
-	If Not Leveler_PrepareForBattle() Then Return False
+	Leveler_PrepareForBattle()
 	If Not Leveler_EnsureFormingPartyHenchmen() Then Return False
 	If Not Leveler_HasQuest($QUEST_FORMING_A_PARTY) Then
 		; Town walk. Shing Jea Monastery is an outpost, so this does not call FindPath.
@@ -1425,7 +1425,7 @@ Func Leveler_CompleteLostTreasureAtNem()
 		If Not Leveler_WaitUntilMapReady() Then Return False
 		Leveler_SetPacifist()
 		If Not Leveler_WalkPoint($LOST_TOWN_APPROACH_X, $LOST_TOWN_APPROACH_Y, False, "Ran Musu approach") Then Return False
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		Leveler_SetPacifist()
 		If Not Leveler_WalkPoint($LOST_TOWN_PATH1_X, $LOST_TOWN_PATH1_Y, False, "Ran Musu path 1") Then Return False
 		If Not Leveler_WalkPoint($LOST_TOWN_PATH2_X, $LOST_TOWN_PATH2_Y, False, "Ran Musu path 2") Then Return False
@@ -1581,7 +1581,7 @@ Func Leveler_RunRanMusuToTenguHandIn()
 	Leveler_SetPacifist()
 	If Not Leveler_AcceptTenguAtAng() Then Return False
 	If Not Leveler_HasQuest($QUEST_WARNING_TENGU) Then Return True
-	If Not Leveler_PrepareForBattle() Then Return False
+	Leveler_PrepareForBattle()
 	Out("[Path] Leave Ran Musu for Kinya Province")
 	If Not Leveler_MoveAndExit($TENGU_PORTAL_X, $TENGU_PORTAL_Y, $MAP_KINYA, True) Then Return False
 	If Not Leveler_WaitUntilMapReady() Then Return False
@@ -1657,7 +1657,7 @@ Func Leveler_Step_TheThreatGrows()
 	If Not $l_b_Resume And Not Leveler_HasQuest($QUEST_THREAT_GROWS) And Not Leveler_HasQuest($QUEST_JOURNEY_MASTER) Then
 		If Map_GetMapID() <> $MAP_KINYA Then
 			If Not Leveler_Travel($MAP_RAN_MUSU) Then Return False
-			If Not Leveler_PrepareForBattle() Then Return False
+			Leveler_PrepareForBattle()
 			If Not Leveler_MoveAndExit(14730, 15176, $MAP_KINYA, True) Then Return False
 		EndIf
 		If Not Leveler_QuestLoop($QUEST_THREAT_GROWS, -1023, 4844, $DIALOG_THREAT_ACCEPT, "accept") Then Return False
@@ -1667,35 +1667,35 @@ Func Leveler_Step_TheThreatGrows()
 	If $l_i_Map = $MAP_PANJIANG Then
 		Out("[Step] Already in Panjiang Peninsula. Going to Sister Tai.")
 	ElseIf $l_i_Map = $MAP_TSUMEI Then
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(-11600, -17400, $MAP_PANJIANG, True) Then Return False
 	ElseIf $l_i_Map = $MAP_SUNQUA_VALE Then
 		Out("[Step] Resuming in Sunqua Vale. Continuing to Tsumei Village.")
 		Leveler_SetPacifist()
 		If Not Leveler_MoveTo(18245.78, -9448.29, False) Then Return False
 		If Not Leveler_MoveAndExit(-4842, -13267, $MAP_TSUMEI, False) Then Return False
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(-11600, -17400, $MAP_PANJIANG, True) Then Return False
 	ElseIf $l_i_Map = $MAP_KINYA Then
 		Out("[Step] The Threat Grows is in the log in Kinya. Continuing to Tsumei via Shing Jea.")
 		If Not Leveler_Travel($MAP_SHING_JEA) Then Return False
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(-14961, 11453, $MAP_SUNQUA_VALE, True) Then Return False
 		Leveler_SetPacifist()
 		If Not Leveler_MoveTo(18245.78, -9448.29, False) Then Return False
 		If Not Leveler_MoveAndExit(-4842, -13267, $MAP_TSUMEI, False) Then Return False
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(-11600, -17400, $MAP_PANJIANG, True) Then Return False
 	ElseIf $l_b_Resume Then
 		Out("[Step] Staying on explorable map " & $l_i_Map & " to finish The Threat Grows")
 	Else
 		If Not Leveler_Travel($MAP_SHING_JEA) Then Return False
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(-14961, 11453, $MAP_SUNQUA_VALE, True) Then Return False
 		Leveler_SetPacifist()
 		If Not Leveler_MoveTo(18245.78, -9448.29, False) Then Return False
 		If Not Leveler_MoveAndExit(-4842, -13267, $MAP_TSUMEI, False) Then Return False
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(-11600, -17400, $MAP_PANJIANG, True) Then Return False
 	EndIf
 
@@ -1797,7 +1797,7 @@ Func Leveler_Step_TheRoadLessTraveled()
 		Out("[Step] Forming the party in Shing Jea, then entering Linnok Courtyard")
 		Ui_SetDifficulty(False)
 		Local $l_ai_Hench = Leveler_FormingPartyHenchIDs()
-		If Not Leveler_AddHenchmanList($l_ai_Hench) Then Return False
+		Leveler_AddHenchmanList($l_ai_Hench)
 		Out("[Step] Walking to Linnok Courtyard with the party")
 		If Not Leveler_MoveAndExit(-3480, 9460, $MAP_LINNOK, False) Then Return False
 	EndIf
@@ -2084,7 +2084,7 @@ Func Leveler_Step_ToZenDaijun()
 	If $l_i_Map <> $MAP_JAYA And $l_i_Map <> $MAP_HAIJU Then
 		If Not Leveler_Travel($MAP_SEITUNG) Then Return False
 		If Agent_GetDistanceToXY($SEITUNG_CRAFTER_X, $SEITUNG_CRAFTER_Y) < 600 Then Leveler_LeaveSeitungCrafter()
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		Agent_CancelAction()
 		If Not Leveler_WaitUntilMapReady() Then Return False
 		Sleep(800)
@@ -2340,10 +2340,10 @@ Func Leveler_Step_ToKainengCenter()
 
 	If Map_GetMapID() <> $MAP_BUKDEK Then
 		If Not Leveler_Travel($MAP_MARKETPLACE) Then Return False
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(16640, 19882, $MAP_BUKDEK, True) Then Return False
 	Else
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 	EndIf
 
 	If Not Leveler_MoveTo(-10254.0, -1759.0, True) Then Return False
@@ -2581,7 +2581,7 @@ Func Leveler_Step_AMastersBurden()
 	If Map_GetMapID() <> $MAP_WAJJUN Then
 		If Not Leveler_GoToWajjun() Then Return False
 	Else
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 	EndIf
 
 	If Not Leveler_WaitUntilMapReady() Then Return False
@@ -2734,7 +2734,7 @@ Func Leveler_Step_UnlockMox()
 		Return True
 	EndIf
 	If Not Leveler_Travel($MAP_KAINENG) Then Return False
-	If Not Leveler_PrepareForBattle() Then Return False
+	Leveler_PrepareForBattle()
 	If Not Leveler_MoveAndExit(3243, -4911, $MAP_BUKDEK, True) Then Return False
 	If Not Leveler_MoveAndDialog(-5803.48, 18951.70, $DIALOG_UNLOCK_MOX, True) Then Return False
 	Sleep(1000)
@@ -2760,10 +2760,10 @@ Func Leveler_EnsureLevel10()
 		If Map_GetMapID() <> $MAP_KAINENG Or Not Map_GetInstanceInfo("IsOutpost") Then
 			If Not Leveler_Travel($MAP_KAINENG) Then Return False
 		EndIf
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(3243, -4911, $MAP_BUKDEK, True) Then Return False
 	Else
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 	EndIf
 	Local $l_h_Limit = TimerInit()
 	Local $l_af_Farm[2][2] = [[-5803.48, 18951.70], [-10103.00, 16493.00]]
@@ -2804,7 +2804,7 @@ Func Leveler_Step_ToBorealStation()
 			If Not Leveler_QuestLoop($QUEST_EARTH_MOVE, 3747.00, -2174.00, $DIALOG_EARTH_ACCEPT, "accept") Then Return False
 		EndIf
 		Leveler_MoveTo(3444.90, -1728.31, False)
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(3243, -4911, $MAP_BUKDEK, True) Then Return False
 		If Not Leveler_QuestLoop($QUEST_EARTH_MOVE, -10103.00, 16493.00, $DIALOG_GENERIC_TALK, "step") Then
 			If Map_GetMapID() <> $MAP_TUNNELS Then Map_WaitMapLoading($MAP_TUNNELS, -1, 45000)
@@ -2875,20 +2875,11 @@ Func Leveler_Step_ToEyeOfTheNorth()
 	EndIf
 
 	Local $l_b_JustEntered = False
-	; Henchmen cannot be invited inside Ice Cliff. A solo entry has to go back to Boreal.
-	If Map_GetMapID() = $MAP_ICE_CLIFF And Leveler_HenchmanCount() < 1 Then
-		Out("[Step] Ice Cliff Chasms has no henchmen. Returning to Boreal Station to form the party.")
-		If Not Leveler_Travel($MAP_BOREAL) Then Return False
-	EndIf
 	If Map_GetMapID() <> $MAP_ICE_CLIFF Then
 		If Not Leveler_Travel($MAP_BOREAL) Then Return False
 		; Leave and refill the party in Boreal Station. Doing that inside Ice Cliff sends party packets the client drops.
 		If Not Leveler_IsOutpost() Then Return False
-		If Not Leveler_PrepareForBattle() Then Return False
-		If Leveler_HenchmanCount() < 1 Then
-			Out("[Step] Boreal Station party is still empty. Staying until henchmen join.")
-			Return False
-		EndIf
+		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndExit(4684, -27869, $MAP_ICE_CLIFF, True) Then Return False
 		$l_b_JustEntered = True
 	Else
@@ -3308,7 +3299,7 @@ Func Leveler_Step_AnUnwelcomeGuest()
 			If Not Leveler_QuestLoop($QUEST_UNWELCOME, 0, 0, $DIALOG_UNWELCOME_ACCEPT, "accept", $MODEL_ZUNRAA) Then Return False
 		EndIf
 		; Heroes are not unlocked yet. Seitung fills the party with henchmen only.
-		If Not Leveler_PrepareForBattle() Then Return False
+		Leveler_PrepareForBattle()
 		If Not Leveler_MoveAndDialog(20350.00, 9087.00, $DIALOG_ZEN_SKIP, False) Then Return False
 		If Not Leveler_WaitForMap($MAP_ZEN_EXP, 30000) Then Return False
 	EndIf
