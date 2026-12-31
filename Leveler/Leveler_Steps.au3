@@ -644,9 +644,13 @@ Func Leveler_BuyKainengInterrupts()
 	Return Leveler_EquipTrainerSkills()
 EndFunc
 
-; Speak to Master Togo once. One dialog, then the escort can start.
+; Speak to Master Togo and wait until he starts the escort.
 Func Leveler_SpeakToMasterTogo()
-	If $g_b_FormalTogoSpoken Or (Not $g_b_FormalTogoRetry And Not Leveler_FormalMeetTogoPending()) Then Return True
+	If Leveler_FormalEscortStarted() Then
+		$g_b_FormalTogoSpoken = True
+		$g_b_FormalTogoRetry = False
+		Return True
+	EndIf
 
 	Local $l_i_Togo = Leveler_FindMasterTogo()
 	If $l_i_Togo = 0 Then
@@ -673,17 +677,39 @@ Func Leveler_SpeakToMasterTogo()
 
 	$l_i_Togo = Leveler_FindMasterTogo($l_f_TogoX, $l_f_TogoY)
 	If $l_i_Togo = 0 Then
+		If Leveler_FormalEscortStarted() Then Return True
 		Out("[Step] Master Togo left before the dialog finished")
 		Return False
 	EndIf
-	If Not $g_b_FormalTogoRetry And Not Leveler_FormalMeetTogoPending() Then Return True
+	If Leveler_FormalEscortStarted() Then Return True
 
-	Out("[Step] Sending one Master Togo dialog.")
+	Out("[Step] Talking to Master Togo. Formal Introduction: " & Leveler_FormalObjectiveText())
 	If Not Leveler_TalkAndDialog($l_i_Togo, $DIALOG_FORMAL_TOGO_TALK) Then Return False
+	If Leveler_WaitFormalTogoDialogDone($l_f_TogoX, $l_f_TogoY, 4000) Then
+		$g_b_FormalTogoSpoken = True
+		$g_b_FormalTogoRetry = False
+		Out("[Step] Master Togo started the escort. Formal Introduction: " & Leveler_FormalObjectiveText())
+		Return True
+	EndIf
+
+	; 0x15 opens the talk. The escort starts on the quest update.
+	Out("[Step] Master Togo is still waiting. Sending the Formal Introduction update.")
+	$l_i_Togo = Leveler_FindMasterTogo($l_f_TogoX, $l_f_TogoY)
+	If $l_i_Togo = 0 Then Return False
+	If Agent_GetDistance($l_i_Togo) >= $LEVELER_ARRIVE_RANGE Then
+		If Not Leveler_TalkAndDialog($l_i_Togo, $DIALOG_FORMAL_STEP) Then Return False
+	Else
+		Game_Dialog($DIALOG_FORMAL_STEP)
+		Sleep(600)
+	EndIf
+	If Not Leveler_WaitFormalTogoDialogDone($l_f_TogoX, $l_f_TogoY, 8000) Then
+		Out("[Step] Master Togo did not start the escort. Formal Introduction: " & Leveler_FormalObjectiveText())
+		$g_b_FormalTogoSpoken = False
+		Return False
+	EndIf
 	$g_b_FormalTogoSpoken = True
 	$g_b_FormalTogoRetry = False
-	Leveler_WaitFormalTogoDialogDone($l_f_TogoX, $l_f_TogoY, 8000)
-	Out("[Step] Master Togo dialog sent. Following Master Togo. Formal Introduction: " & Leveler_FormalObjectiveText())
+	Out("[Step] Master Togo started the escort. Formal Introduction: " & Leveler_FormalObjectiveText())
 	Return True
 EndFunc
 
@@ -696,12 +722,36 @@ Func Leveler_RestartFormalEscort($a_s_Reason)
 	Return False
 EndFunc
 
+; True when Master Togo is close enough for Guardsman Zui to let the party in.
+Func Leveler_FormalTogoNearZui($a_f_Range = 1800)
+	Local $l_i_Togo = Leveler_FindMasterTogo($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y)
+	If $l_i_Togo = 0 Then Return False
+	Return Agent_GetDistanceToXY($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y, $l_i_Togo) < $a_f_Range
+EndFunc
+
 ; Talk to Zui in Sunqua Vale for Formal Introduction.
 Func Leveler_TalkToGuardsmanZui()
 	Local $l_i_Attempt
 	For $l_i_Attempt = 1 To 3
 		If $g_b_LevelerPaused Then Return False
 		If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return Leveler_HandInFormalAtKayao()
+
+		; Zui will not open the gate until Master Togo is with the party.
+		If Not Leveler_FormalTogoNearZui() Then
+			Out("[Step] Waiting for Master Togo at Guardsman Zui.")
+			Local $l_h_Wait = TimerInit()
+			While TimerDiff($l_h_Wait) < 20000 And Not Leveler_FormalTogoNearZui()
+				If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+				If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return Leveler_HandInFormalAtKayao()
+				Local $l_i_WaitingTogo = Leveler_FindMasterTogo($ZUI_SUNQUA_X, $ZUI_SUNQUA_Y)
+				If $l_i_WaitingTogo <> 0 And Agent_GetDistance($l_i_WaitingTogo) > 250 Then Leveler_StepTowardAgent($l_i_WaitingTogo)
+				Sleep(300)
+			WEnd
+			If Not Leveler_FormalTogoNearZui() And Leveler_FindMasterTogo() <> 0 Then
+				Out("[Step] Master Togo is not at Guardsman Zui yet. Following him again.")
+				Return False
+			EndIf
+		EndIf
 
 		Local $l_i_Zui = Leveler_GetZui()
 		Local $l_f_X = $ZUI_SUNQUA_X
@@ -730,6 +780,10 @@ Func Leveler_TalkToGuardsmanZui()
 		Sleep(2000)
 	Next
 	If $g_b_LevelerPaused Then Return False
+	If Not Leveler_FormalTogoNearZui(1800) And Leveler_FindMasterTogo() <> 0 Then
+		Out("[Step] Guardsman Zui is waiting for Master Togo. Following him again.")
+		Return False
+	EndIf
 	Return Leveler_RestartFormalEscort("Guardsman Zui did not let the party in.")
 EndFunc
 
@@ -739,22 +793,22 @@ Func Leveler_SendZuiDialogs($a_i_Zui)
 	If Not Leveler_TalkAndDialog($a_i_Zui, $DIALOG_FORMAL_TOGO_TALK) Then Return False
 	If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return Leveler_HandInFormalAtKayao()
 	Sleep(500)
-	Ui_Dialog($DIALOG_FORMAL_STEP)
+	Game_Dialog($DIALOG_FORMAL_STEP)
 	Sleep(800)
 	If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return Leveler_HandInFormalAtKayao()
-	Ui_Dialog($DIALOG_FORMAL_TOGO_DONE)
+	Game_Dialog($DIALOG_FORMAL_TOGO_DONE)
 	Sleep(500)
-	Ui_Dialog($DIALOG_FORMAL_ZUI)
+	Game_Dialog($DIALOG_FORMAL_ZUI)
 	Sleep(800)
 	If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return Leveler_HandInFormalAtKayao()
-	Ui_Dialog($DIALOG_FORMAL_ZUI_2)
+	Game_Dialog($DIALOG_FORMAL_ZUI_2)
 	Sleep(500)
-	Ui_Dialog($DIALOG_FORMAL_ZUI_2_TALK)
+	Game_Dialog($DIALOG_FORMAL_ZUI_2_TALK)
 	Sleep(800)
 	If Map_GetMapID() <> $MAP_SUNQUA_VALE Then Return Leveler_HandInFormalAtKayao()
-	Ui_Dialog($DIALOG_FORMAL_SKIP)
+	Game_Dialog($DIALOG_FORMAL_SKIP)
 	Sleep(500)
-	Ui_Dialog($DIALOG_FORMAL_ZUI_2_TALK)
+	Game_Dialog($DIALOG_FORMAL_ZUI_2_TALK)
 	Sleep(1500)
 	If Map_GetMapID() <> $MAP_CHO_OUTPOST Then
 		If Not Map_WaitMapLoading($MAP_CHO_OUTPOST, -1, 20000) Then
@@ -768,16 +822,26 @@ Func Leveler_SendZuiDialogs($a_i_Zui)
 	Return Leveler_HandInFormalAtKayao()
 EndFunc
 
-; Speak to Master Togo once in Sunqua Vale, then follow him to Guardsman Zui.
+; Speak to Master Togo in Sunqua Vale, then follow him to Guardsman Zui.
 Func Leveler_TalkToSunquaTogo()
-	If Not $g_b_FormalTogoSpoken And ($g_b_FormalTogoRetry Or Leveler_FormalMeetTogoPending()) Then
-		Out("[Step] Formal Introduction still needs Master Togo. Speaking to him once before following.")
+	; The quest log can be blank for a moment after zoning in. That is not a finished meeting.
+	Leveler_WaitForQuestInLog($QUEST_FORMAL_INTRO, 6000)
+	If Leveler_FindMasterTogo() = 0 And Not Leveler_FormalEscortStarted() Then
+		Local $l_h_Togo = TimerInit()
+		While TimerDiff($l_h_Togo) < 5000 And Leveler_FindMasterTogo() = 0
+			If $g_b_LevelerPaused Then Return False
+			Sleep(250)
+		WEnd
+	EndIf
+	If Leveler_FormalNeedsTogoTalk() Then
+		Out("[Step] Formal Introduction still needs Master Togo. Speaking to him before following.")
 		If Not Leveler_SpeakToMasterTogo() Then Return False
-	ElseIf Not Leveler_FormalMeetTogoPending() Then
+	Else
 		$g_b_FormalTogoSpoken = True
 	EndIf
-	If Not $g_b_FormalTogoSpoken And Leveler_FormalMeetTogoPending() Then
-		Out("[Step] Master Togo has not been spoken to. Not pathing on.")
+	If Leveler_FormalNeedsTogoTalk() Then
+		Out("[Step] Master Togo has not started the escort. Not pathing on.")
+		$g_b_FormalTogoSpoken = False
 		Return False
 	EndIf
 
@@ -786,15 +850,25 @@ Func Leveler_TalkToSunquaTogo()
 			Out("[Step] Following Master Togo to Guardsman Zui.")
 			If Not Leveler_FollowTogo() Then
 				If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+				If Leveler_FormalNeedsTogoTalk() Then
+					Out("[Step] Master Togo is still at the monastery gate. Talking to him again.")
+					$g_b_FormalTogoSpoken = False
+					Return False
+				EndIf
 				Return Leveler_RestartFormalEscort("Master Togo did not reach Guardsman Zui.")
 			EndIf
-		Else
-			; Togo is gone. Walk the Sunqua points, then talk to Guardsman Zui.
+		ElseIf Leveler_FormalEscortStarted() Then
+			; Togo is gone after the escort started. Walk the Sunqua points, then talk to Guardsman Zui.
 			If Not Leveler_MoveTo(16182.62, -7841.86, False) Then Return False
 			If Not Leveler_MoveTo(6611.58, 15847.51, False) Then Return False
+		Else
+			Out("[Step] Master Togo is not at the Sunqua Vale gate yet.")
+			Return False
 		EndIf
 	EndIf
-	If Map_GetMapID() = $MAP_SUNQUA_VALE Then Return Leveler_TalkToGuardsmanZui()
+	If Map_GetMapID() = $MAP_SUNQUA_VALE Then
+		If Not Leveler_TalkToGuardsmanZui() Then Return False
+	EndIf
 	If Map_GetMapID() <> $MAP_CHO_OUTPOST Then
 		If Not Map_WaitMapLoading($MAP_CHO_OUTPOST) Then Return False
 	EndIf
