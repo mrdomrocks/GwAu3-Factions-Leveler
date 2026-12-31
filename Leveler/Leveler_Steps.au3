@@ -1382,6 +1382,96 @@ Func Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat = False, $a_s_Label = "")
 	Return True
 EndFunc
 
+; Index of the route point nearest a coordinate.
+Func Leveler_NearestRouteIndexXY(Const ByRef $a_af_Route, $a_f_X, $a_f_Y)
+	Local $l_i_Best = 0
+	Local $l_f_Best = 999999
+	For $i = 0 To UBound($a_af_Route) - 1
+		Local $l_f_Dx = $a_af_Route[$i][0] - $a_f_X
+		Local $l_f_Dy = $a_af_Route[$i][1] - $a_f_Y
+		Local $l_f_Dist = Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+; Follow a fixed route toward a destination. Used where one straight walk leaves the road.
+Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = False, $a_s_Label = "")
+	If $a_s_Label <> "" Then Out("[Path] " & $a_s_Label & " " & Round($a_f_X) & ", " & Round($a_f_Y))
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 500 Then Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
+
+	Local $l_i_To = Leveler_NearestRouteIndexXY($a_af_Route, $a_f_X, $a_f_Y)
+	Local $l_i_Index = Leveler_NearestRoutePoint($a_af_Route)
+	Local $l_i_Fails = 0
+
+	; Step onto the route before following it.
+	If Agent_GetDistanceToXY($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1]) > 350 Then
+		If Not Leveler_MoveTo($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1], $a_b_Combat) Then
+			Out("[Path] Failed to reach the route at " & Round($a_af_Route[$l_i_Index][0]) & ", " & Round($a_af_Route[$l_i_Index][1]))
+			Return False
+		EndIf
+		$l_i_Index = Leveler_NearestRoutePoint($a_af_Route)
+	EndIf
+
+	Local $l_i_Step = 1
+	If $l_i_To < $l_i_Index Then $l_i_Step = -1
+	While True
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		Local $l_f_PX = $a_af_Route[$l_i_Index][0]
+		Local $l_f_PY = $a_af_Route[$l_i_Index][1]
+		If Agent_GetDistanceToXY($l_f_PX, $l_f_PY) >= $LEVELER_ARRIVE_RANGE Then
+			If Not Leveler_MoveTo($l_f_PX, $l_f_PY, $a_b_Combat) Then
+				If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+				$l_i_Fails += 1
+				If $l_i_Fails > 2 Then
+					Out("[Path] Failed to reach " & Round($a_f_X) & ", " & Round($a_f_Y))
+					Return False
+				EndIf
+				; A fight can pull the character off the road. Rejoin at the nearest point.
+				$l_i_Index = Leveler_NearestRoutePoint($a_af_Route)
+				If $l_i_To < $l_i_Index Then
+					$l_i_Step = -1
+				Else
+					$l_i_Step = 1
+				EndIf
+				ContinueLoop
+			EndIf
+		EndIf
+		$l_i_Fails = 0
+		If $l_i_Index = $l_i_To Then ExitLoop
+		$l_i_Index += $l_i_Step
+	WEnd
+
+	Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
+EndFunc
+
+; Kinya road from the Ran Musu gate to Soar Honorclaw and the Afflicted.
+Func Leveler_WalkKinyaTo($a_f_X, $a_f_Y, $a_s_Label = "")
+	If Map_GetMapID() <> $MAP_KINYA Then Return Leveler_WalkPoint($a_f_X, $a_f_Y, True, $a_s_Label)
+	Return Leveler_WalkRouteTo($g_af_KinyaTenguRoute, $a_f_X, $a_f_Y, True, $a_s_Label)
+EndFunc
+
+; Leave Ran Musu by the south gate and wait until Kinya position has updated.
+Func Leveler_LeaveRanMusuForKinya()
+	Local $l_i_FromMap = Map_GetMapID()
+	If $l_i_FromMap = $MAP_RAN_MUSU Then
+		If Agent_GetDistanceToXY($TENGU_PORTAL_X, $TENGU_PORTAL_Y) >= 500 Then
+			If Not Leveler_WalkRouteTo($g_af_RanMusuSouthRoute, $TENGU_PORTAL_X, $TENGU_PORTAL_Y, False, "Ran Musu south gate") Then Return False
+		EndIf
+	EndIf
+	Local $l_f_FromX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
+	$l_i_FromMap = Map_GetMapID()
+	If Not Leveler_MoveAndExit($TENGU_PORTAL_X, $TENGU_PORTAL_Y, $MAP_KINYA, True) Then Return False
+	If Not Leveler_WaitUntilMapReady() Then Return False
+	If Map_GetMapID() <> $MAP_KINYA Then Return False
+	If Not Leveler_WaitTravelPosition($l_i_FromMap, $l_f_FromX, $l_f_FromY) Then Return False
+	Return Map_GetMapID() = $MAP_KINYA
+EndFunc
+
 ; Keep talking until the quest leaves the log. Do not skip because IsCompleted is set.
 Func Leveler_ForceCompleteDialog($a_i_QuestID, $a_f_X, $a_f_Y, $a_i_Dialog, $a_i_NpcModel = 0, $a_s_NpcName = "")
 	Out("[Quest] Complete #" & $a_i_QuestID & " dialog 0x" & Hex($a_i_Dialog, 6))
@@ -1584,7 +1674,7 @@ Func Leveler_UpdateTenguAtSoar()
 	If Not Leveler_HasQuest($QUEST_WARNING_TENGU) Then Return True
 	If Leveler_QuestReadyForReward($QUEST_WARNING_TENGU) Then Return True
 	Out("[Path] Update Warning the Tengu at Soar Honorclaw (0x815304)")
-	If Not Leveler_WalkPoint($TENGU_SOAR_X, $TENGU_SOAR_Y, True, "Soar Honorclaw") Then Return False
+	If Not Leveler_WalkKinyaTo($TENGU_SOAR_X, $TENGU_SOAR_Y, "Soar Honorclaw") Then Return False
 	If Not Leveler_WaitOutOfCombat() Then Return False
 	If Not Leveler_QuestLoop($QUEST_WARNING_TENGU, $TENGU_SOAR_X, $TENGU_SOAR_Y, $DIALOG_TENGU_STEP, "step", 0) Then
 		Out("[Path] Soar update dialog did not apply. Continuing to the Afflicted.")
@@ -1596,7 +1686,7 @@ EndFunc
 Func Leveler_HandInTenguAtSoar()
 	Out("[Path] Hand in Warning the Tengu at Soar Honorclaw (0x815307)")
 	Leveler_ShowTenguStepOnGui()
-	If Not Leveler_WalkPoint($TENGU_SOAR_X, $TENGU_SOAR_Y, True, "Soar Honorclaw") Then Return False
+	If Not Leveler_WalkKinyaTo($TENGU_SOAR_X, $TENGU_SOAR_Y, "Soar Honorclaw") Then Return False
 	If Not Leveler_WaitOutOfCombat() Then Return False
 	If Not Leveler_HasQuest($QUEST_WARNING_TENGU) And Not Leveler_QuestReadyForReward($QUEST_WARNING_TENGU) Then
 		If Leveler_WarningTheTenguDone() Then Return True
@@ -1618,7 +1708,7 @@ Func Leveler_RunRanMusuToTenguHandIn()
 			If Not Leveler_HandInTenguAtSoar() Then Return False
 		Else
 			If Not Leveler_UpdateTenguAtSoar() Then Return False
-			If Not Leveler_WalkPoint($TENGU_AFFLICTED_X, $TENGU_AFFLICTED_Y, True, "Afflicted") Then Return False
+			If Not Leveler_WalkKinyaTo($TENGU_AFFLICTED_X, $TENGU_AFFLICTED_Y, "Afflicted") Then Return False
 			If Not Leveler_WaitOutOfCombat() Then Return False
 			If Not Leveler_HandInTenguAtSoar() Then Return False
 		EndIf
@@ -1633,7 +1723,7 @@ Func Leveler_RunRanMusuToTenguHandIn()
 		If Map_GetMapID() = $MAP_KINYA Then
 			If Not Leveler_CacheUtilityAIForMap($MAP_KINYA) Then Return False
 			If Not Leveler_UpdateTenguAtSoar() Then Return False
-			If Not Leveler_WalkPoint($TENGU_AFFLICTED_X, $TENGU_AFFLICTED_Y, True, "Afflicted") Then Return False
+			If Not Leveler_WalkKinyaTo($TENGU_AFFLICTED_X, $TENGU_AFFLICTED_Y, "Afflicted") Then Return False
 			If Not Leveler_WaitOutOfCombat() Then Return False
 			If Not Leveler_HandInTenguAtSoar() Then Return False
 			Return True
@@ -1661,15 +1751,14 @@ Func Leveler_RunRanMusuToTenguHandIn()
 	If Not Leveler_HasQuest($QUEST_WARNING_TENGU) Then Return True
 	Leveler_PrepareForBattle()
 	Out("[Path] Leave Ran Musu for Kinya Province")
-	If Not Leveler_MoveAndExit($TENGU_PORTAL_X, $TENGU_PORTAL_Y, $MAP_KINYA, True) Then Return False
-	If Not Leveler_WaitUntilMapReady() Then Return False
+	If Not Leveler_LeaveRanMusuForKinya() Then Return False
 	If Not Leveler_EquipTrainerSkills(False) Then Return False
 	Sleep(1500)
 	If Not Leveler_CacheUtilityAIForMap($MAP_KINYA) Then Return False
 
-	If Not Leveler_WalkPoint($TENGU_KINYA_START_X, $TENGU_KINYA_START_Y, True, "Kinya start") Then Return False
+	If Not Leveler_WalkKinyaTo($TENGU_KINYA_START_X, $TENGU_KINYA_START_Y, "Kinya start") Then Return False
 	If Not Leveler_UpdateTenguAtSoar() Then Return False
-	If Not Leveler_WalkPoint($TENGU_AFFLICTED_X, $TENGU_AFFLICTED_Y, True, "Afflicted") Then Return False
+	If Not Leveler_WalkKinyaTo($TENGU_AFFLICTED_X, $TENGU_AFFLICTED_Y, "Afflicted") Then Return False
 	If Not Leveler_WaitOutOfCombat() Then Return False
 	If Not Leveler_HandInTenguAtSoar() Then Return False
 	Return True
@@ -1736,9 +1825,12 @@ Func Leveler_Step_TheThreatGrows()
 		If Map_GetMapID() <> $MAP_KINYA Then
 			If Not Leveler_Travel($MAP_RAN_MUSU) Then Return False
 			Leveler_PrepareForBattle()
-			If Not Leveler_MoveAndExit(14730, 15176, $MAP_KINYA, True) Then Return False
+			If Not Leveler_LeaveRanMusuForKinya() Then Return False
 		EndIf
-		If Not Leveler_QuestLoop($QUEST_THREAT_GROWS, -1023, 4844, $DIALOG_THREAT_ACCEPT, "accept") Then Return False
+		If Map_GetMapID() = $MAP_KINYA And Agent_GetDistanceToXY($TENGU_SOAR_X, $TENGU_SOAR_Y) >= 500 Then
+			If Not Leveler_WalkKinyaTo($TENGU_SOAR_X, $TENGU_SOAR_Y, "Soar Honorclaw") Then Return False
+		EndIf
+		If Not Leveler_QuestLoop($QUEST_THREAT_GROWS, $TENGU_SOAR_X, $TENGU_SOAR_Y, $DIALOG_THREAT_ACCEPT, "accept") Then Return False
 	EndIf
 
 	Local $l_i_Map = Map_GetMapID()
