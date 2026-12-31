@@ -700,7 +700,8 @@ Func Leveler_StatusCheck()
 	Else
 		$g_ab_StepDone[$LEVELER_STEP_DESTROY_MON] = (Not Leveler_HasMonasteryArmor()) And ($l_b_SeitungArmor Or $l_b_ZenOp Or $l_b_ToZenPath)
 	EndIf
-	$g_ab_StepDone[$LEVELER_STEP_TO_ZEN] = $l_b_ZenOp Or $l_b_ToZenPath
+	; Jaya Bluffs and Haiju Lagoon are the walk to the gate, not the end of the step.
+	$g_ab_StepDone[$LEVELER_STEP_TO_ZEN] = $l_b_ZenOp
 	; A character already past Zen does not go back to Shing Jea for the second trainer visit.
 	$g_ab_StepDone[$LEVELER_STEP_SKILLS2] = Leveler_Skills2Unlocked() Or $l_b_Marketplace Or $l_b_Kaineng Or $l_b_Eotn
 	$g_ab_StepDone[$LEVELER_STEP_ZEN_MISSION] = $l_b_Marketplace Or ($l_b_ZenOp And $l_i_Map = $MAP_SEITUNG And Map_GetInstanceInfo("IsOutpost") And Not $l_b_ToZenPath)

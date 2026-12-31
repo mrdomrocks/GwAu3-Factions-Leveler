@@ -112,6 +112,14 @@ Global Const $MAP_SAOSHANG = 313 ; Saoshang Trail
 Global Const $MAP_SEITUNG = 250 ; Seitung Harbor
 Global Const $MAP_JAYA = 196 ; Jaya Bluffs
 Global Const $MAP_HAIJU = 237 ; Haiju Lagoon
+; Haiju Lagoon portal on the Jaya Bluffs path mesh. 23616, 1587 is past the portal.
+Global Const $JAYA_HAIJU_X = 23361
+Global Const $JAYA_HAIJU_Y = 1590
+; Brother Hanjui at the Haiju Lagoon gate. The portal behind him is 16058, -22830.
+Global Const $HANJUI_GATE_X = 16489
+Global Const $HANJUI_GATE_Y = -22213
+Global Const $HAIJU_ZEN_PORTAL_X = 16058
+Global Const $HAIJU_ZEN_PORTAL_Y = -22830
 Global Const $MAP_ZEN_OP = 213 ; Zen Daijun (mission outpost)
 Global Const $MAP_ZEN_EXP = 246 ; Zen Daijun (explorable / Unwelcome Guest)
 Global Const $MAP_ZEN_MISSION = 258 ; Zen Daijun (mission area)
@@ -172,6 +180,9 @@ Global Const $QUEST_WARNING_TENGU = 339 ; Warning the Tengu
 Global Const $QUEST_THREAT_GROWS = 340 ; The Threat Grows
 Global Const $QUEST_JOURNEY_MASTER = 341 ; Journey to the Master
 Global Const $QUEST_ROAD_LESS = 342 ; The Road Less Traveled
+Global Const $QUEST_LOOKING_TROUBLE = 343 ; Looking For Trouble
+Global Const $QUEST_TO_RESCUE = 344 ; To the Rescue
+Global Const $QUEST_TO_ZEN = 345 ; To Zen Daijun
 Global Const $QUEST_MASTERS_BURDEN = 349 ; A Master's Burden
 Global Const $QUEST_SEARCH_CURE = 336 ; The Search for a Cure
 Global Const $QUEST_BROTHER_TOSAI = 337 ; Seek out Brother Tosai
@@ -626,6 +637,16 @@ Global Const $DIALOG_ROAD_TSUKARO_LETS_GO = 0x800009
 Global Const $DIALOG_ROAD_TSUKARO_YES = 0x80000B
 Global Const $DIALOG_ROAD_STEP2 = 0x815604 ; Alias of $DIALOG_ROAD_TSUKARO_TALK
 Global Const $DIALOG_ROAD_COMPLETE = 0x815607
+Global Const $DIALOG_LOOKING_ACCEPT = 0x815701
+Global Const $DIALOG_LOOKING_COMPLETE = 0x815707
+Global Const $DIALOG_RESCUE_ACCEPT = 0x815801
+Global Const $DIALOG_RESCUE_COMPLETE = 0x815807
+Global Const $DIALOG_TO_ZEN_ACCEPT = 0x815901
+Global Const $DIALOG_TO_ZEN_STEP = 0x815904
+Global Const $DIALOG_TO_ZEN_COMPLETE = 0x815907
+; Brother Hanjui. During To Zen Daijun: "Let's Go!" then Yes. After the quest, Py4GW sends Yes.
+Global Const $DIALOG_HANJUI_LETS_GO = 0x800009
+Global Const $DIALOG_HANJUI_YES = 0x80000B
 Global Const $TSUKARO_LINNOK_X = 538.00
 Global Const $TSUKARO_LINNOK_Y = 10125.00
 Global Const $DIALOG_BURDEN_ACCEPT = 0x815D01
@@ -851,7 +872,7 @@ Global Const $g_af_ChoRoute[130][3] = [ _
 
 #Region Zen Daijun
 ; Jaya Bluffs from the Seitung Harbor entrance through the Haiju Lagoon portal.
-; Points sit in the middle of the narrow passes. The last two walk on through the portal.
+; Points sit in the middle of the narrow passes. The portal itself is 23361, 1590.
 Global Const $g_af_JayaRoute[53][2] = [ _
 		[10322, -13004], [9922, -12311], [9522, -11618], [9722, -11156], [10122, -10464], [10672, -9857], _
 		[11172, -9280], [11622, -8558], [12472, -8472], [13322, -8385], [14222, -8385], [15122, -8385], _
@@ -992,4 +1013,11 @@ Global $g_b_CinematicSkipLogged = False
 Global $g_i_DestroyerNameMap = 0
 ; Agent id to decoded name. Name reads decode on every call, so each enemy is read once per map.
 Global $g_o_DestroyerName = 0
+; Last map and XY accepted as the character's live position. A portal can change the map id
+; while XY is still the previous map, and a path built then aims at the wrong place.
+Global $g_b_LevelerHaveLivePos = False
+Global $g_i_LevelerLiveMap = 0
+Global $g_b_LevelerLiveFight = False
+Global $g_f_LevelerLiveX = 0
+Global $g_f_LevelerLiveY = 0
 #EndRegion Runtime State
