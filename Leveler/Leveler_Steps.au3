@@ -1027,6 +1027,7 @@ Func Leveler_Step_ChosMission()
 	; After a script restart inside the mission, join the route at the nearest point.
 	Local $l_i_Points = UBound($g_af_ChoRoute)
 	If $g_i_ChoLeg < 0 Or $g_i_ChoLeg >= $l_i_Points Then $g_i_ChoLeg = 0
+	If Not Leveler_WaitForLivePosition() Then Return False
 	If $g_i_ChoLeg = 0 Then $g_i_ChoLeg = Leveler_NearestRoutePoint($g_af_ChoRoute)
 	If $g_i_ChoLeg > 0 Then Out("[Step] Continuing Minister Cho's Estate from waypoint " & ($g_i_ChoLeg + 1) & " of " & $l_i_Points)
 	Local $l_i_Map = Map_GetMapID()
@@ -1063,6 +1064,8 @@ EndFunc
 
 ; Index of the route point nearest the player.
 Func Leveler_NearestRoutePoint(Const ByRef $a_af_Route)
+	; The nearest point is chosen from XY. After a portal that XY can still be the previous map.
+	Leveler_WaitForLivePosition()
 	Local $l_i_Best = 0
 	Local $l_f_Best = 999999
 	For $i = 0 To UBound($a_af_Route) - 1
@@ -1413,6 +1416,7 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 	While TimerDiff($l_h_Leg) < 20000
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
+		Leveler_RememberLivePosition()
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
 		If Leveler_SkipCinematic() Then
 			Sleep(200)
@@ -1458,6 +1462,8 @@ EndFunc
 ; Follow a fixed route toward a destination. Used where one straight walk leaves the road.
 Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = False, $a_s_Label = "")
 	If $a_s_Label <> "" Then Out("[Path] " & $a_s_Label & " " & Round($a_f_X) & ", " & Round($a_f_Y))
+	; Nearest-point picks use XY. After a portal that XY can still be the previous map.
+	If Not Leveler_WaitForLivePosition() Then Return False
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 500 Then Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
 
 	Local $l_i_StartMap = Map_GetMapID()
@@ -2224,7 +2230,10 @@ EndFunc
 
 ; Walk the fixed Jaya Bluffs route into Haiju Lagoon.
 ; The shortest mesh path hugs the walls of the narrow passes, and one long walk times out while fighting.
+; Seitung Harbor's gate XY is 16777, 17540. Left stale on Jaya Bluffs, that point is nearest 23100, 1550,
+; so the walk starts at the Haiju end and never follows the route from the entrance.
 Func Leveler_JayaToHaiju()
+	If Not Leveler_WaitForLivePosition() Then Return False
 	Leveler_PrepareCombatAI()
 	$g_b_LevelerPathCombat = True
 	Local $l_i_Count = UBound($g_af_JayaRoute)
@@ -2245,6 +2254,7 @@ Func Leveler_JayaToHaiju()
 	While $l_i_Index < $l_i_Count
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $MAP_JAYA Or Map_GetInstanceInfo("IsLoading") Then ExitLoop
+		Leveler_RememberLivePosition()
 		If Agent_GetAgentInfo(-2, "IsDead") Then
 			Sleep(500)
 			$l_h_Leg = TimerInit()
@@ -2276,7 +2286,7 @@ Func Leveler_JayaToHaiju()
 
 		Local $l_f_X = $g_af_JayaRoute[$l_i_Index][0]
 		Local $l_f_Y = $g_af_JayaRoute[$l_i_Index][1]
-		If Agent_GetDistanceToXY($l_f_X, $l_f_Y) < 60 Then
+		If Agent_GetDistanceToXY($l_f_X, $l_f_Y) < 90 Then
 			$l_i_Index += 1
 			$l_i_Fails = 0
 			If $l_i_Index > $l_i_Furthest Then
@@ -2313,7 +2323,17 @@ Func Leveler_JayaToHaiju()
 			ContinueLoop
 		EndIf
 
-		Map_MoveLayer($l_f_X, $l_f_Y, 0)
+		; A long click cuts the corner of a narrow pass. Step along the line on the plane we are on.
+		Local $l_f_GoX = $l_f_X
+		Local $l_f_GoY = $l_f_Y
+		Local $l_f_FromX = Agent_GetAgentInfo(-2, "X")
+		Local $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
+		Local $l_f_Hop = Sqrt(($l_f_X - $l_f_FromX) ^ 2 + ($l_f_Y - $l_f_FromY) ^ 2)
+		If $l_f_Hop > 240 Then
+			$l_f_GoX = $l_f_FromX + ($l_f_X - $l_f_FromX) / $l_f_Hop * 240
+			$l_f_GoY = $l_f_FromY + ($l_f_Y - $l_f_FromY) / $l_f_Hop * 240
+		EndIf
+		Map_MoveLayer($l_f_GoX, $l_f_GoY, Agent_GetAgentInfo(-2, "Plane"))
 		Sleep(50)
 	WEnd
 
@@ -2323,7 +2343,7 @@ Func Leveler_JayaToHaiju()
 	EndIf
 	If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 	Out("[Path] Jaya Bluffs route ended on map " & Map_GetMapID() & ". Trying the pathfinder.")
-	Return Leveler_PathToExit(23616, 1587, $MAP_HAIJU, True)
+	Return Leveler_PathToExit($JAYA_HAIJU_X, $JAYA_HAIJU_Y, $MAP_HAIJU, True)
 EndFunc
 
 ; Walk Jaya Bluffs / Haiju Lagoon to Zen Daijun.
@@ -2349,12 +2369,14 @@ Func Leveler_Step_ToZenDaijun()
 	EndIf
 
 	If Map_GetMapID() = $MAP_JAYA Then
+		If Not Leveler_WaitForLivePosition() Then Return False
 		If Not Leveler_CacheUtilityAIForMap($MAP_JAYA) Then Return False
 		Out("[Step] Walking the Jaya Bluffs route to Haiju Lagoon")
 		If Not Leveler_JayaToHaiju() Then Return False
 	EndIf
 
 	If Map_GetMapID() = $MAP_HAIJU Then
+		If Not Leveler_WaitForLivePosition() Then Return False
 		If Not Leveler_CacheUtilityAIForMap($MAP_HAIJU) Then Return False
 		Out("[Step] Pathfinding Haiju Lagoon → Zen Daijun")
 		If Not Leveler_MoveTo(16489, -22213, True) Then
@@ -2425,6 +2447,7 @@ EndFunc
 Func Leveler_ZenDaijunRoute()
 	Local $l_i_Points = UBound($g_af_ZenRoute)
 	If $g_i_ZenLeg < 0 Or $g_i_ZenLeg >= $l_i_Points Then $g_i_ZenLeg = 0
+	If Not Leveler_WaitForLivePosition() Then Return False
 	If $g_i_ZenLeg = 0 Then $g_i_ZenLeg = Leveler_NearestRoutePoint($g_af_ZenRoute)
 	If $g_i_ZenLeg > 0 Then Out("[Step] Continuing Zen Daijun from waypoint " & ($g_i_ZenLeg + 1) & " of " & $l_i_Points)
 	Local $l_i_Map = Map_GetMapID()

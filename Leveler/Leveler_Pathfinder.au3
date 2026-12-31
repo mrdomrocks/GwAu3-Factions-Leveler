@@ -133,6 +133,8 @@ EndFunc
 ; $a_v_Obstacles is a [n][3] array of x, y, radius, or 0.
 Func Leveler_FindPath($a_f_X, $a_f_Y, $a_v_Obstacles = 0, $a_f_Simplify = 1250)
 	Local $l_a_None[0][4]
+	; The query starts at the character XY. After a portal that XY can still be the previous map.
+	If Not Leveler_WaitForLivePosition() Then Return SetError(1, 0, $l_a_None)
 	If Not Leveler_PathMeshReady() Then Return SetError(1, 0, $l_a_None)
 	Local $l_i_Map = Leveler_PathfinderMapID(), $l_i_Type = Leveler_PathfinderInstance()
 

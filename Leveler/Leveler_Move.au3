@@ -91,6 +91,8 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 	If $g_b_LevelerPaused Then Return False
 	If $g_b_KilroyMode Or $g_b_FarmMode Or Leveler_IsPunchoutMap() Then Leveler_HandleKilroyDeath()
 	If Leveler_IsWiped() Then Return False
+	; A path built from the previous map's XY aims at the wrong place on this one.
+	If Not Leveler_WaitForLivePosition() Then Return False
 
 	If Leveler_ShouldFightHere() Then
 		$a_b_Combat = True
@@ -155,6 +157,7 @@ EndFunc
 ; Rebuilding that path every tick, and cancelling the move, only stepped two waypoints at a time.
 Func Leveler_RunTo($a_f_X, $a_f_Y, $a_i_Timeout = 180000)
 	If $g_b_LevelerPaused Then Return False
+	If Not Leveler_WaitForLivePosition() Then Return False
 	Leveler_SetPacifist()
 	Leveler_EnsurePathfinder()
 	Local $l_i_StartMap = Map_GetMapID()
@@ -182,6 +185,7 @@ Func Leveler_RunTo($a_f_X, $a_f_Y, $a_i_Timeout = 180000)
 			ContinueLoop
 		EndIf
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
+		Leveler_RememberLivePosition()
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
 
 		If IsArray($l_a_Path) Then
@@ -226,6 +230,7 @@ EndFunc
 ; One mesh route, walked in order. Do not rebuild it every second: the new first point is
 ; often the ramp behind the character, and that is the bridge back-and-forth.
 Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
+	If Not Leveler_WaitForLivePosition() Then Return False
 	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_a_Path = Leveler_BuildMeshPath($a_f_X, $a_f_Y, $a_v_Obstacles)
 	If UBound($l_a_Path) = 0 Then
@@ -254,6 +259,7 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 			ContinueLoop
 		EndIf
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
+		Leveler_RememberLivePosition()
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
 
 		If $a_b_Combat Or $g_b_SpiritRiftWatch Then
@@ -403,6 +409,7 @@ EndFunc
 ; Straight move on the current layer. A long click stops at a bridge ramp, so a stall
 ; becomes short steps. One attempt uses the other plane; flipping every tick is the back-and-forth.
 Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = False)
+	If Not Leveler_WaitForLivePosition() Then Return False
 	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_h_Timer = TimerInit()
 	Local $l_h_Stuck = TimerInit()
@@ -420,6 +427,7 @@ Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = Fals
 			ContinueLoop
 		EndIf
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
+		Leveler_RememberLivePosition()
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
 		If $a_b_Combat Then Leveler_CombatTick()
 
@@ -794,6 +802,7 @@ Func Leveler_MoveAndExit($a_f_X, $a_f_Y, $a_i_MapID, $a_b_Combat = False)
 	If $l_i_StartMap = $a_i_MapID Then Return True
 
 	Out("[Move] Exit to map " & $a_i_MapID & " via " & Round($a_f_X) & ", " & Round($a_f_Y))
+	Leveler_RememberLivePosition()
 	If Not Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat) Then
 		If ($l_b_EotnDest And Leveler_IsEotnMap()) Or Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitUntilMapReady()
 		Out("[Move] Did not reach the portal at " & Round($a_f_X) & ", " & Round($a_f_Y))
@@ -807,6 +816,7 @@ Func Leveler_MoveAndExit($a_f_X, $a_f_Y, $a_i_MapID, $a_b_Combat = False)
 	Local $l_f_DirY = 0
 	For $i = 1 To 12
 		If Map_GetMapID() <> $l_i_StartMap Then ExitLoop
+		Leveler_RememberLivePosition()
 		Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
 		Local $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
 		Local $l_f_Dx = $a_f_X - $l_f_MyX
@@ -835,12 +845,14 @@ EndFunc
 ; Pathfinder to a portal, then walk through it.
 Func Leveler_PathToExit($a_f_X, $a_f_Y, $a_i_MapID, $a_b_Combat = False)
 	Out("[Path] Pathfinder to portal " & Round($a_f_X) & ", " & Round($a_f_Y) & " → map " & $a_i_MapID)
-	If Map_GetMapID() = $a_i_MapID Then Return Leveler_CacheIfFightMap()
+	Leveler_RememberLivePosition()
+	If Not Leveler_WaitForLivePosition() Then Return False
+	If Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitUntilMapReady()
 	If Not Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat) Then
-		If Map_GetMapID() = $a_i_MapID Then Return Leveler_CacheIfFightMap()
+		If Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitUntilMapReady()
 		Out("[Path] Pathfinder did not reach the portal. Walking the last stretch.")
 	EndIf
-	If Map_GetMapID() = $a_i_MapID Then Return Leveler_CacheIfFightMap()
+	If Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitUntilMapReady()
 	If Not Leveler_MoveAndExit($a_f_X, $a_f_Y, $a_i_MapID, $a_b_Combat) Then
 		Out("[Path] Did not load map " & $a_i_MapID & " (now " & Map_GetMapID() & ")")
 		Return False
@@ -930,6 +942,7 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 		Sleep(800)
 		If Not Leveler_WaitUntilMapReady() Then Return False
 	EndIf
+	Leveler_RememberLivePosition()
 	Out("[Move] Travel to map " & $a_i_MapID)
 	If Not Map_TravelTo($a_i_MapID) Then
 		If $l_b_EotnDest And $a_i_MapID = $MAP_EOTN_EVENT Then
@@ -971,6 +984,77 @@ EndFunc
 ; True when both coordinates are still the loading placeholder.
 Func Leveler_PositionIsBlank($a_f_X, $a_f_Y)
 	Return Abs($a_f_X) < 5 And Abs($a_f_Y) < 5
+EndFunc
+
+; Save XY only while it still belongs to the instance we last accepted.
+; After a portal the map id or instance changes first, and the old XY must stay frozen until the new one arrives.
+; Cho and Zen can keep the outpost map id, so the fight instance is part of that check.
+Func Leveler_RememberLivePosition()
+	If Not Leveler_ClientIsReady() Then Return
+	Local $l_i_Map = Map_GetMapID()
+	Local $l_b_Fight = Leveler_InFightInstance()
+	Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+	If Leveler_PositionIsBlank($l_f_X, $l_f_Y) Then Return
+	If $g_b_LevelerHaveLivePos And ($l_i_Map <> $g_i_LevelerLiveMap Or $l_b_Fight <> $g_b_LevelerLiveFight) Then Return
+	$g_i_LevelerLiveMap = $l_i_Map
+	$g_b_LevelerLiveFight = $l_b_Fight
+	$g_f_LevelerLiveX = $l_f_X
+	$g_f_LevelerLiveY = $l_f_Y
+	$g_b_LevelerHaveLivePos = True
+EndFunc
+
+; True once XY has left the previous instance position and settled.
+Func Leveler_WaitPositionLeft($a_f_X, $a_f_Y, $a_i_Timeout = 12000)
+	Local $l_h_Timer = TimerInit()
+	Local $l_b_Moved = False
+	Local $l_f_StableX = 0
+	Local $l_f_StableY = 0
+	Local $l_h_Stable = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Then Return False
+		If Leveler_ClientIsReady() Then
+			Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+			Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+			Local $l_b_LeftOld = Abs($l_f_X - $a_f_X) > 80 Or Abs($l_f_Y - $a_f_Y) > 80
+			If $l_b_LeftOld And Not Leveler_PositionIsBlank($l_f_X, $l_f_Y) Then
+				If Not $l_b_Moved Or Abs($l_f_X - $l_f_StableX) > 40 Or Abs($l_f_Y - $l_f_StableY) > 40 Then
+					$l_b_Moved = True
+					$l_f_StableX = $l_f_X
+					$l_f_StableY = $l_f_Y
+					$l_h_Stable = TimerInit()
+				ElseIf TimerDiff($l_h_Stable) >= 1000 Then
+					Return True
+				EndIf
+			EndIf
+		EndIf
+		Sleep(100)
+	WEnd
+	Out("[Move] Position stayed at " & Round($a_f_X) & ", " & Round($a_f_Y) & " after the instance changed")
+	Return False
+EndFunc
+
+; True once the character XY is the current instance's position, not the one just left.
+; Pathfinder and route picks read that XY, so every walk waits here after a zone.
+Func Leveler_WaitForLivePosition($a_i_Timeout = 12000)
+	If Map_GetInstanceInfo("IsLoading") Or Not Leveler_ClientIsReady() Then Return False
+	If Not $g_b_LevelerHaveLivePos Then
+		Leveler_RememberLivePosition()
+		Return $g_b_LevelerHaveLivePos
+	EndIf
+	If Map_GetMapID() = $g_i_LevelerLiveMap And Leveler_InFightInstance() = $g_b_LevelerLiveFight Then
+		Leveler_RememberLivePosition()
+		Return True
+	EndIf
+	Out("[Move] Waiting for position on map " & Map_GetMapID() & " after leaving map " & $g_i_LevelerLiveMap)
+	If Map_GetMapID() <> $g_i_LevelerLiveMap Then
+		If Not Leveler_WaitTravelPosition($g_i_LevelerLiveMap, $g_f_LevelerLiveX, $g_f_LevelerLiveY, $a_i_Timeout) Then Return False
+	Else
+		If Not Leveler_WaitPositionLeft($g_f_LevelerLiveX, $g_f_LevelerLiveY, $a_i_Timeout) Then Return False
+	EndIf
+	$g_b_LevelerHaveLivePos = False
+	Leveler_RememberLivePosition()
+	Return $g_b_LevelerHaveLivePos
 EndFunc
 
 ; Map travel can report the new map while the player XY is still the previous map's position,
@@ -2691,12 +2775,14 @@ Func Leveler_WaitUntilMapReady($a_i_Timeout = 45000)
 		If Leveler_ClientDisconnected() Then $g_b_ConnectionLost = True
 		If Leveler_ClientIsReady() Then
 			If $g_b_ConnectionLost Then Return Leveler_ResumeFromCurrentPosition()
+			If Not Leveler_WaitForLivePosition() Then Return False
 			Return Leveler_CacheIfFightMap()
 		EndIf
 		Sleep(250)
 	WEnd
 	If Leveler_ClientIsReady() Then
 		If $g_b_ConnectionLost Then Return Leveler_ResumeFromCurrentPosition()
+		If Not Leveler_WaitForLivePosition() Then Return False
 		Return Leveler_CacheIfFightMap()
 	EndIf
 	Return False

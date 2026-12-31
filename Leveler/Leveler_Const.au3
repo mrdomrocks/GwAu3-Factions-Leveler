@@ -112,6 +112,9 @@ Global Const $MAP_SAOSHANG = 313 ; Saoshang Trail
 Global Const $MAP_SEITUNG = 250 ; Seitung Harbor
 Global Const $MAP_JAYA = 196 ; Jaya Bluffs
 Global Const $MAP_HAIJU = 237 ; Haiju Lagoon
+; Haiju Lagoon portal on the Jaya Bluffs path mesh. 23616, 1587 is past the portal.
+Global Const $JAYA_HAIJU_X = 23361
+Global Const $JAYA_HAIJU_Y = 1590
 Global Const $MAP_ZEN_OP = 213 ; Zen Daijun (mission outpost)
 Global Const $MAP_ZEN_EXP = 246 ; Zen Daijun (explorable / Unwelcome Guest)
 Global Const $MAP_ZEN_MISSION = 258 ; Zen Daijun (mission area)
@@ -851,7 +854,7 @@ Global Const $g_af_ChoRoute[130][3] = [ _
 
 #Region Zen Daijun
 ; Jaya Bluffs from the Seitung Harbor entrance through the Haiju Lagoon portal.
-; Points sit in the middle of the narrow passes. The last two walk on through the portal.
+; Points sit in the middle of the narrow passes. The portal itself is 23361, 1590.
 Global Const $g_af_JayaRoute[53][2] = [ _
 		[10322, -13004], [9922, -12311], [9522, -11618], [9722, -11156], [10122, -10464], [10672, -9857], _
 		[11172, -9280], [11622, -8558], [12472, -8472], [13322, -8385], [14222, -8385], [15122, -8385], _
@@ -992,4 +995,11 @@ Global $g_b_CinematicSkipLogged = False
 Global $g_i_DestroyerNameMap = 0
 ; Agent id to decoded name. Name reads decode on every call, so each enemy is read once per map.
 Global $g_o_DestroyerName = 0
+; Last map and XY accepted as the character's live position. A portal can change the map id
+; while XY is still the previous map, and a path built then aims at the wrong place.
+Global $g_b_LevelerHaveLivePos = False
+Global $g_i_LevelerLiveMap = 0
+Global $g_b_LevelerLiveFight = False
+Global $g_f_LevelerLiveX = 0
+Global $g_f_LevelerLiveY = 0
 #EndRegion Runtime State
