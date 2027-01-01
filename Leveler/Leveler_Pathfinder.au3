@@ -3,7 +3,9 @@
 ; GWPathfinder.dll load, map data setup, and path queries. Everything is read from ..\..\API\Plugins\Pathfinder.
 ; GWPathfinder v1.0.0 takes no instance type and reads the 2.0.1 maps.rar names as they are.
 ; v1.1.0 takes an instance type and only loads <id>_<Name>_<Explorable|Outpost>.json. Release 2.0.3 has no
-; maps.rar, so 2.0.1's maps.rar is unpacked into maps\ and renamed per maps-rename.txt. ~1.7 GB download, 14 GB on disk.
+; maps.rar, so 2.0.1's maps.rar is unpacked into maps\ beside the DLL and renamed per maps-rename.txt.
+; The GwAu3 plugin folder does not ship that list, so the leveler copies its own maps-rename.txt there.
+; ~1.7 GB download, 14 GB on disk.
 ; FindPathWithObstacles is called here directly: Pathfinder_FindPath takes a different number of arguments in
 ; GwAu3 before and after 2026-11-09, and a call with the wrong count aborts AutoIt before Start.
 
@@ -205,17 +207,40 @@ EndFunc
 Func Leveler_PathfinderMapsReady($a_s_Dir)
 	Local $l_s_Maps = $a_s_Dir & "\maps"
 	If Not FileExists($l_s_Maps) Then Return False
-	Leveler_PathfinderRename($l_s_Maps, $a_s_Dir & "\maps-rename.txt")
+	Local $l_s_List = Leveler_PathfinderRenameList($a_s_Dir)
+	If $l_s_List = "" Then Return False
+	Leveler_PathfinderRename($l_s_Maps, $l_s_List)
 	Return Leveler_PathfinderMapCount($l_s_Maps, "*_Explorable.json") > 0
+EndFunc
+
+; The rename list beside the DLL. The leveler copies its own maps-rename.txt into that plugin folder.
+Func Leveler_PathfinderRenameList($a_s_Dir)
+	Local $l_s_Plugin = $a_s_Dir & "\maps-rename.txt"
+	Local $l_s_Bundled = @ScriptDir & "\maps-rename.txt"
+	If FileExists($l_s_Bundled) Then FileCopy($l_s_Bundled, $l_s_Plugin, 1)
+	If FileExists($l_s_Plugin) Then Return $l_s_Plugin
+	If FileExists($l_s_Bundled) Then Return $l_s_Bundled
+	Return ""
 EndFunc
 
 ; True when $a_s_Dir\maps holds maps v1.1.0 can load, setting it up first when it is not there yet.
 Func Leveler_PathfinderGetMaps($a_s_Dir)
 	Local $l_s_Maps = $a_s_Dir & "\maps", $l_s_Rar = $a_s_Dir & "\maps.rar"
-	Local $l_s_List = $a_s_Dir & "\maps-rename.txt"
+	Local $l_s_List = Leveler_PathfinderRenameList($a_s_Dir)
+	If $l_s_List = "" Then Return Leveler_PathfinderGiveUp("maps-rename.txt is missing beside the leveler and in " & $a_s_Dir)
 	If Leveler_PathfinderMapsReady($a_s_Dir) Then
 		If FileExists($l_s_Rar) Then FileDelete($l_s_Rar) ; unpacked: the DLL reads the folder
 		Return True
+	EndIf
+
+	; A previous unpack can already be in maps\ under the archive names. Name those files and stop.
+	If FileExists($l_s_Maps) And Leveler_PathfinderMapCount($l_s_Maps, "*.json") >= $LEVELER_PF_MIN_FILES Then
+		Leveler_PathfinderRename($l_s_Maps, $l_s_List)
+		If Leveler_PathfinderMapCount($l_s_Maps, "*_Explorable.json") > 0 Then
+			If FileExists($l_s_Rar) Then FileDelete($l_s_Rar)
+			Out("[Move] Pathfinder maps ready in " & $l_s_Maps & " (" & Leveler_PathfinderMapCount($l_s_Maps, "*.json") & " map files).")
+			Return True
+		EndIf
 	EndIf
 
 	If Not FileExists($l_s_Rar) Then
@@ -227,12 +252,13 @@ Func Leveler_PathfinderGetMaps($a_s_Dir)
 				" GB free on drive " & StringLeft($a_s_Dir, 2) & " (" & Round(DriveSpaceFree($a_s_Dir) / 1000) & " GB free)")
 	EndIf
 
+	Out("[Move] Unpacking the Pathfinder maps into " & $l_s_Maps)
 	If Not Leveler_PathfinderUnpack($a_s_Dir) Then Return False
 	Leveler_PathfinderRename($l_s_Maps, $l_s_List)
 	If Leveler_PathfinderMapCount($l_s_Maps, "*_Explorable.json") = 0 Then Return Leveler_PathfinderGiveUp( _
-			"the Pathfinder maps unpacked, but none of them could be named for the plugin (is API\Plugins\Pathfinder\maps-rename.txt there?)")
+			"the Pathfinder maps unpacked into " & $l_s_Maps & ", but none of them could be named for the plugin")
 	FileDelete($l_s_Rar)
-	Out("[Move] Pathfinder maps ready (" & Leveler_PathfinderMapCount($l_s_Maps, "*.json") & " map files).")
+	Out("[Move] Pathfinder maps ready in " & $l_s_Maps & " (" & Leveler_PathfinderMapCount($l_s_Maps, "*.json") & " map files).")
 	Return True
 EndFunc
 
