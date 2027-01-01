@@ -1459,8 +1459,246 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120
 EndFunc
 
+; Distance from a coordinate to the nearest point on a road route.
+Func Leveler_RouteDistanceToXY(Const ByRef $a_af_Route, $a_f_X, $a_f_Y)
+	Local $l_i_Index = Leveler_NearestRouteIndexXY($a_af_Route, $a_f_X, $a_f_Y)
+	Local $l_f_Dx = $a_af_Route[$l_i_Index][0] - $a_f_X
+	Local $l_f_Dy = $a_af_Route[$l_i_Index][1] - $a_f_Y
+	Return Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy)
+EndFunc
+
+; Walk a road when this destination sits on one. Returns 1 if the road walk arrived,
+; -1 if a road was chosen and the walk failed, and 0 when this map has no road for the destination.
+Func Leveler_TryWalkRoad($a_f_X, $a_f_Y, $a_b_Combat)
+	Local $l_i_Map = Map_GetMapID()
+	Local $l_f_BestDest = 401
+	Local $l_f_BestHere = 999999
+	Local $l_i_Best = 0
+
+	; Mission routes are walked one waypoint at a time so doors and shrines stay in order.
+	; The Unwelcome Guest tour revisits a point, so that road is walked forward by the quest step.
+	Switch $l_i_Map
+		Case $MAP_SHING_JEA
+			Leveler_ConsiderRoad($g_af_ShingSunquaRoute, 1, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_ShingXunlaiRoute, 2, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_ShingCrafterRoute, 3, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_ShingArmorRoute, 4, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_ShingMonasteryArmorRoute, 5, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_ShingTrainerRoute, 6, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_ShingLinnokRoute, 7, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_LINNOK, $MAP_MONASTERY_OVERLOOK, $MAP_SAOSHANG, $MAP_SEITUNG
+			If $l_i_Map = $MAP_LINNOK Then Leveler_ConsiderRoad($g_af_LinnokTogoRoute, 8, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			If $l_i_Map = $MAP_MONASTERY_OVERLOOK Then Leveler_ConsiderRoad($g_af_OverlookRoute, 9, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			If $l_i_Map = $MAP_SAOSHANG Then Leveler_ConsiderRoad($g_af_SaoshangRoute, 10, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			If $l_i_Map = $MAP_SEITUNG Then
+				Leveler_ConsiderRoad($g_af_SeitungJayaRoute, 11, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+				Leveler_ConsiderRoad($g_af_SeitungBurdenRoute, 12, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			EndIf
+		Case $MAP_SUNQUA_VALE
+			Leveler_ConsiderRoad($g_af_SunquaTsumeiRoute, 13, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_SunquaZuiRoute, 14, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_TSUMEI
+			Leveler_ConsiderRoad($g_af_TsumeiPanjiangRoute, 15, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_PANJIANG
+			Leveler_ConsiderRoad($g_af_PanjiangTaiRoute, 16, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_RAN_MUSU
+			Leveler_ConsiderRoad($g_af_RanMusuSouthRoute, 17, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_RanMusuNorthRoute, 18, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_KINYA
+			Leveler_ConsiderRoad($g_af_KinyaTenguRoute, 19, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_JAYA
+			Leveler_ConsiderRoad($g_af_JayaRoute, 20, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_JayaSizhouRoute, 21, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_HAIJU
+			Leveler_ConsiderRoad($g_af_HaijuRoute, 22, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_ZEN_EXP
+			Leveler_ConsiderRoad($g_af_ZenGuestRoute, 23, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_KAINENG_DOCKS
+			Leveler_ConsiderRoad($g_af_DocksBurdenRoute, 24, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_MARKETPLACE
+			Leveler_ConsiderRoad($g_af_MarketplaceBukdekRoute, 25, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_MarketplaceDocksRoute, 26, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_MarketplaceWajjunRoute, 27, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_MarketplaceBukdekDocksRoute, 28, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_MarketplaceDocksBukdekRoute, 29, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_BUKDEK
+			Leveler_ConsiderRoad($g_af_BukdekRoute, 30, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_BukdekMoxRoute, 31, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_BukdekFarmRoute, 32, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_WAJJUN
+			Leveler_ConsiderRoad($g_af_WajjunBurdenRoute, 33, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_WajjunTogoRoute, 34, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_KAINENG, $MAP_KC_SUNSPEARS
+			Leveler_ConsiderRoad($g_af_KainengChaosRoute, 35, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_KainengCrafterRoute, 36, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_KainengMichikoRoute, 37, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_KainengSunspearsRoute, 38, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_TUNNELS
+			Leveler_ConsiderRoad($g_af_TunnelsRoute, 39, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_BOREAL
+			Leveler_ConsiderRoad($g_af_BorealIceRoute, 40, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_ICE_CLIFF
+			Leveler_ConsiderRoad($g_af_IceCliffRoute, 41, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_IceNorthRoute, 42, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_IceJoraRoute, 43, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_EOTN, $MAP_EOTN_EVENT
+			Leveler_ConsiderRoad($g_af_EotnIceRoute, 44, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_GUNNAR
+			Leveler_ConsiderRoad($g_af_GunnarKilroyRoute, 45, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_BEJUNKAN
+			Leveler_ConsiderRoad($g_af_BejunkanRoute, 46, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_BejunkanSunspearsRoute, 47, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_LIONS_GATE
+			Leveler_ConsiderRoad($g_af_LionsGateRoute, 48, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_LIONS_ARCH, $MAP_LIONS_ARCH_WINTERSDAY
+			Leveler_ConsiderRoad($g_af_LionsArchFigoRoute, 49, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			Leveler_ConsiderRoad($g_af_LionsArchEastFigoRoute, 50, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_BLOODSTONE_FEN
+			Leveler_ConsiderRoad($g_af_BloodstoneRoute, 51, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+		Case $MAP_GTOB
+			Leveler_ConsiderRoad($g_af_GtobPurveyorRoute, 52, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+	EndSwitch
+
+	If $l_i_Best = 0 Then Return 0
+	$g_b_LevelerRoadWalk = True
+	Local $l_b_Ok = Leveler_WalkChosenRoad($l_i_Best, $a_f_X, $a_f_Y, $a_b_Combat)
+	$g_b_LevelerRoadWalk = False
+	If $l_b_Ok Then Return 1
+	Return -1
+EndFunc
+
+; Keep the road whose point is nearest the destination. A tie goes to the road the character is already on.
+Func Leveler_ConsiderRoad(Const ByRef $a_af_Route, $a_i_Id, $a_f_X, $a_f_Y, ByRef $a_f_BestDest, ByRef $a_f_BestHere, ByRef $a_i_Best)
+	Local $l_f_Dest = Leveler_RouteDistanceToXY($a_af_Route, $a_f_X, $a_f_Y)
+	If $l_f_Dest > 400 Then Return
+	Local $l_f_Here = Leveler_RouteDistanceToXY($a_af_Route, Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"))
+	If $l_f_Dest + 40 < $a_f_BestDest Or ($l_f_Dest <= $a_f_BestDest + 40 And $l_f_Here < $a_f_BestHere) Then
+		$a_f_BestDest = $l_f_Dest
+		$a_f_BestHere = $l_f_Here
+		$a_i_Best = $a_i_Id
+	EndIf
+EndFunc
+
+Func Leveler_WalkChosenRoad($a_i_Id, $a_f_X, $a_f_Y, $a_b_Combat)
+	Switch $a_i_Id
+		Case 1
+			Return Leveler_WalkRouteTo($g_af_ShingSunquaRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Shing Jea road")
+		Case 2
+			Return Leveler_WalkRouteTo($g_af_ShingXunlaiRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Xunlai road")
+		Case 3
+			Return Leveler_WalkRouteTo($g_af_ShingCrafterRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Weapon crafter road")
+		Case 4
+			Return Leveler_WalkRouteTo($g_af_ShingArmorRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Armor crafter road")
+		Case 5
+			Return Leveler_WalkRouteTo($g_af_ShingMonasteryArmorRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Monastery armor road")
+		Case 6
+			Return Leveler_WalkRouteTo($g_af_ShingTrainerRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Trainer road")
+		Case 7
+			Return Leveler_WalkRouteTo($g_af_ShingLinnokRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Linnok gate road")
+		Case 8
+			Return Leveler_WalkRouteTo($g_af_LinnokTogoRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Linnok road")
+		Case 9
+			Return Leveler_WalkRouteTo($g_af_OverlookRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Overlook road")
+		Case 10
+			Return Leveler_WalkRouteTo($g_af_SaoshangRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Saoshang road")
+		Case 11
+			Return Leveler_WalkRouteTo($g_af_SeitungJayaRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Jaya Bluffs gate road")
+		Case 12
+			Return Leveler_WalkRouteTo($g_af_SeitungBurdenRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Seitung road")
+		Case 13
+			Return Leveler_WalkRouteTo($g_af_SunquaTsumeiRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Tsumei road")
+		Case 14
+			Return Leveler_WalkRouteTo($g_af_SunquaZuiRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Sunqua road")
+		Case 15
+			Return Leveler_WalkRouteTo($g_af_TsumeiPanjiangRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Panjiang gate road")
+		Case 16
+			Return Leveler_WalkRouteTo($g_af_PanjiangTaiRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Panjiang road")
+		Case 17
+			Return Leveler_WalkRouteTo($g_af_RanMusuSouthRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Ran Musu south road")
+		Case 18
+			Return Leveler_WalkRouteTo($g_af_RanMusuNorthRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Ran Musu north road")
+		Case 19
+			Return Leveler_WalkRouteTo($g_af_KinyaTenguRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Kinya road")
+		Case 20
+			Return Leveler_WalkRouteTo($g_af_JayaRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Jaya Bluffs road")
+		Case 21
+			Return Leveler_WalkRouteTo($g_af_JayaSizhouRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Sizhou Hall road")
+		Case 22
+			Return Leveler_WalkRouteTo($g_af_HaijuRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Haiju Lagoon road")
+		Case 23
+			Return Leveler_WalkRouteTo($g_af_ZenGuestRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Zen Daijun shrine road")
+		Case 24
+			Return Leveler_WalkRouteTo($g_af_DocksBurdenRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Kaineng Docks road")
+		Case 25
+			Return Leveler_WalkRouteTo($g_af_MarketplaceBukdekRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Marketplace road")
+		Case 26
+			Return Leveler_WalkRouteTo($g_af_MarketplaceDocksRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Marketplace road")
+		Case 27
+			Return Leveler_WalkRouteTo($g_af_MarketplaceWajjunRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Marketplace road")
+		Case 28
+			Return Leveler_WalkRouteTo($g_af_MarketplaceBukdekDocksRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Marketplace road")
+		Case 29
+			Return Leveler_WalkRouteTo($g_af_MarketplaceDocksBukdekRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Marketplace road")
+		Case 30
+			Return Leveler_WalkRouteTo($g_af_BukdekRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Bukdek road")
+		Case 31
+			Return Leveler_WalkRouteTo($g_af_BukdekMoxRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Bukdek road")
+		Case 32
+			Return Leveler_WalkRouteTo($g_af_BukdekFarmRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Bukdek road")
+		Case 33
+			Return Leveler_WalkRouteTo($g_af_WajjunBurdenRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Wajjun road")
+		Case 34
+			Return Leveler_WalkRouteTo($g_af_WajjunTogoRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Wajjun road")
+		Case 35
+			Return Leveler_WalkRouteTo($g_af_KainengChaosRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Kaineng Center road")
+		Case 36
+			Return Leveler_WalkRouteTo($g_af_KainengCrafterRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Kaineng Center road")
+		Case 37
+			Return Leveler_WalkRouteTo($g_af_KainengMichikoRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Kaineng Center road")
+		Case 38
+			Return Leveler_WalkRouteTo($g_af_KainengSunspearsRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Kaineng Center road")
+		Case 39
+			Return Leveler_WalkRouteTo($g_af_TunnelsRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Tunnels road")
+		Case 40
+			Return Leveler_WalkRouteTo($g_af_BorealIceRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Boreal Station road")
+		Case 41
+			Return Leveler_WalkRouteTo($g_af_IceCliffRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Ice Cliff road")
+		Case 42
+			Return Leveler_WalkRouteTo($g_af_IceNorthRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Ice Cliff north road")
+		Case 43
+			Return Leveler_WalkRouteTo($g_af_IceJoraRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Ice Cliff road")
+		Case 44
+			Return Leveler_WalkRouteTo($g_af_EotnIceRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Eye of the North road")
+		Case 45
+			Return Leveler_WalkRouteTo($g_af_GunnarKilroyRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Gunnar's Hold road")
+		Case 46
+			Return Leveler_WalkRouteTo($g_af_BejunkanRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Bejunkan Pier road")
+		Case 47
+			Return Leveler_WalkRouteTo($g_af_BejunkanSunspearsRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Bejunkan Pier road")
+		Case 48
+			Return Leveler_WalkRouteTo($g_af_LionsGateRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Lion's Gate road")
+		Case 49
+			Return Leveler_WalkRouteTo($g_af_LionsArchFigoRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Lion's Arch road")
+		Case 50
+			Return Leveler_WalkRouteTo($g_af_LionsArchEastFigoRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Lion's Arch road")
+		Case 51
+			Return Leveler_WalkRouteTo($g_af_BloodstoneRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Bloodstone Fen road")
+		Case 52
+			Return Leveler_WalkRouteTo($g_af_GtobPurveyorRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Great Temple road")
+	EndSwitch
+	Return False
+EndFunc
+
 ; Follow a fixed route toward a destination. Used where one straight walk leaves the road.
 Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = False, $a_s_Label = "")
+	Local $l_b_PrevRoad = $g_b_LevelerRoadWalk
+	$g_b_LevelerRoadWalk = True
+	Local $l_b_Ok = Leveler_WalkRouteBody($a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat, $a_s_Label)
+	$g_b_LevelerRoadWalk = $l_b_PrevRoad
+	Return $l_b_Ok
+EndFunc
+
+Func Leveler_WalkRouteBody(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat, $a_s_Label)
 	If $a_s_Label <> "" Then Out("[Path] " & $a_s_Label & " " & Round($a_f_X) & ", " & Round($a_f_Y))
 	; Nearest-point picks use XY. After a portal that XY can still be the previous map.
 	If Not Leveler_WaitForLivePosition() Then Return False
@@ -1515,6 +1753,58 @@ Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = 
 	WEnd
 
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
+	Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
+EndFunc
+
+; Walk the Unwelcome Guest road forward. The tour visits one point twice, so the nearest index can point backward.
+Func Leveler_WalkZenGuestTo($a_f_X, $a_f_Y, $a_b_Combat)
+	If Not Leveler_WaitForLivePosition() Then Return False
+	If $g_i_ZenGuestLeg < 0 Or $g_i_ZenGuestLeg >= UBound($g_af_ZenGuestRestRoute) Then
+		$g_i_ZenGuestLeg = Leveler_NearestRoutePoint($g_af_ZenGuestRestRoute)
+	EndIf
+
+	Local $l_i_To = -1
+	Local $l_f_Best = 999999
+	Local $i
+	For $i = $g_i_ZenGuestLeg To UBound($g_af_ZenGuestRestRoute) - 1
+		Local $l_f_Dx = $g_af_ZenGuestRestRoute[$i][0] - $a_f_X
+		Local $l_f_Dy = $g_af_ZenGuestRestRoute[$i][1] - $a_f_Y
+		Local $l_f_Dist = Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_To = $i
+		EndIf
+		; The first close point ahead is the visit this leg is walking to.
+		If $l_f_Dist < 180 And $l_i_To = $i Then ExitLoop
+	Next
+	If $l_i_To < 0 Then Return Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
+
+	Local $l_b_PrevRoad = $g_b_LevelerRoadWalk
+	$g_b_LevelerRoadWalk = True
+	Local $l_i_StartMap = Map_GetMapID()
+	Local $l_i_Index = $g_i_ZenGuestLeg
+	If $l_i_Index > $l_i_To Then $l_i_Index = $l_i_To
+	Out("[Path] Zen Daijun road " & Round($a_f_X) & ", " & Round($a_f_Y))
+	While $l_i_Index <= $l_i_To
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then
+			$g_b_LevelerRoadWalk = $l_b_PrevRoad
+			Return False
+		EndIf
+		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then
+			$g_b_LevelerRoadWalk = $l_b_PrevRoad
+			Return True
+		EndIf
+		If Agent_GetDistanceToXY($g_af_ZenGuestRestRoute[$l_i_Index][0], $g_af_ZenGuestRestRoute[$l_i_Index][1]) >= 90 Then
+			If Not Leveler_WalkRouteHop($g_af_ZenGuestRestRoute[$l_i_Index][0], $g_af_ZenGuestRestRoute[$l_i_Index][1], $a_b_Combat) Then
+				$g_b_LevelerRoadWalk = $l_b_PrevRoad
+				Return False
+			EndIf
+		EndIf
+		$l_i_Index += 1
+	WEnd
+	$g_i_ZenGuestLeg = $l_i_To
+	$g_b_LevelerRoadWalk = $l_b_PrevRoad
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120 Then Return True
 	Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
 EndFunc
 
@@ -3373,11 +3663,12 @@ Func Leveler_Step_ToBorealStation()
 	Leveler_SetPacifist()
 	Leveler_SetHeroesBehavior(2)
 	Out("[Step] Avoiding Destroyers. Running to the Boreal portal.")
-	Local $l_af_Run[4][2] = [[4523.25, 15448.03], [-43.80, 18365.45], [-10234.92, 16691.96], [-17917.68, 18480.57]]
+	; Short runs stay on the tunnel road. A long run's simplified path leaves it.
 	Local $i
-	For $i = 0 To 3
+	Local $l_i_Run = Leveler_NearestRouteIndexXY($g_af_TunnelsRunRoute, Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"))
+	For $i = $l_i_Run To UBound($g_af_TunnelsRunRoute) - 1
 		If Map_GetMapID() = $MAP_BOREAL Then ExitLoop
-		If Not Leveler_RunTo($l_af_Run[$i][0], $l_af_Run[$i][1]) Then
+		If Not Leveler_RunTo($g_af_TunnelsRunRoute[$i][0], $g_af_TunnelsRunRoute[$i][1]) Then
 			Leveler_SetHeroesBehavior(0)
 			Return False
 		EndIf
@@ -3872,21 +4163,22 @@ Func Leveler_Step_AnUnwelcomeGuest()
 			]
 	If Not Leveler_WalkRouteTo($g_af_ZenGuestRoute, -5038.08, 2977.42, True, "Zen Daijun shrine road") Then Return False
 	If Not Leveler_InteractGadgetAt(-4862.00, 3005.00, True) Then Return False
-	If Not Leveler_MoveTo(-9643.93, 7759.69, True) Then Return False
+	$g_i_ZenGuestLeg = -1
+	If Not Leveler_WalkZenGuestTo(-9643.93, 7759.69, True) Then Return False
 	If Not Leveler_WaitMs(5000) Then Return False
 
-	If Not Leveler_MoveTo(-8294.21, 10061.62, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(-8294.21, 10061.62, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_MoveTo(-6473.26, 8771.21, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(-6473.26, 8771.21, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_MoveTo(-6365.32, 10234.20, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(-6365.32, 10234.20, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_MoveTo(-8655.04, -769.98, True) Then Return False
+	If Not Leveler_WalkZenGuestTo(-8655.04, -769.98, True) Then Return False
 	If Not Leveler_WaitMs(5000) Then Return False
 
-	If Not Leveler_MoveTo(-6744.75, -1842.97, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(-6744.75, -1842.97, False) Then Return False
 	If Not Leveler_CombatBurst(10000) Then Return False
-	If Not Leveler_MoveTo(-7720.80, -905.19, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(-7720.80, -905.19, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
 
 	Local $l_af_Return[13][2] = [ _
@@ -3904,38 +4196,41 @@ Func Leveler_Step_AnUnwelcomeGuest()
 			[14062.33, 13088.72], _
 			[11775.22, 11310.60] _
 			]
-	If Not Leveler_FollowCoords($l_af_Return, True) Then Return False
+	Local $l_i_Return
+	For $l_i_Return = 0 To 12
+		If Not Leveler_WalkZenGuestTo($l_af_Return[$l_i_Return][0], $l_af_Return[$l_i_Return][1], True) Then Return False
+	Next
 	If Not Leveler_InteractGadgetAt(11665, 11386, True) Then Return False
 
-	If Not Leveler_MoveTo(12954.96, 9288.47, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(12954.96, 9288.47, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_MoveTo(12507.05, 11450.91, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(12507.05, 11450.91, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_MoveTo(7709.06, 4550.47, True) Then Return False
+	If Not Leveler_WalkZenGuestTo(7709.06, 4550.47, True) Then Return False
 	If Not Leveler_WaitMs(5000) Then Return False
 
-	If Not Leveler_MoveTo(9334.25, 5746.98, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(9334.25, 5746.98, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_MoveTo(7554.94, 6159.84, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(7554.94, 6159.84, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_MoveTo(9242.30, 6127.45, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(9242.30, 6127.45, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_MoveTo(4855.66, 1521.21, True) Then Return False
+	If Not Leveler_WalkZenGuestTo(4855.66, 1521.21, True) Then Return False
 	If Not Leveler_InteractGadgetAt(4754, 1451, True) Then Return False
-	If Not Leveler_MoveTo(2958.13, 6410.57, True) Then Return False
+	If Not Leveler_WalkZenGuestTo(2958.13, 6410.57, True) Then Return False
 
-	If Not Leveler_MoveTo(2683.69, 8036.28, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(2683.69, 8036.28, False) Then Return False
 	If Not Leveler_CombatBurst(8000) Then Return False
-	If Not Leveler_MoveTo(3366.55, -5996.11, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(3366.55, -5996.11, False) Then Return False
 	If Not Leveler_CombatBurst(10000) Then Return False
-	If Not Leveler_MoveTo(1866.87, -5454.60, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(1866.87, -5454.60, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_MoveTo(3322.93, -5703.29, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(3322.93, -5703.29, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_MoveTo(1855.78, -5376.80, False) Then Return False
+	If Not Leveler_WalkZenGuestTo(1855.78, -5376.80, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_MoveTo(-8655.04, -769.98, True) Then Return False
-	If Not Leveler_MoveTo(-7453.22, -1483.71, True) Then Return False
+	If Not Leveler_WalkZenGuestTo(-8655.04, -769.98, True) Then Return False
+	If Not Leveler_WalkZenGuestTo(-7453.22, -1483.71, True) Then Return False
 	If Not Leveler_WaitOutOfCombat(120000) Then Return False
 
 	If Not Leveler_Travel($MAP_SEITUNG) Then Return False

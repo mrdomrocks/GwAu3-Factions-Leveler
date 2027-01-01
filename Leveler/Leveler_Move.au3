@@ -105,6 +105,12 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 		Return Leveler_MoveAndFight($a_f_X, $a_f_Y)
 	EndIf
 
+	; A shortest mesh walk on these roads leaves the pathing mesh. Follow the recorded road instead.
+	If Not $g_b_LevelerRoadWalk And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= 500 Then
+		Local $l_i_Road = Leveler_TryWalkRoad($a_f_X, $a_f_Y, $a_b_Combat)
+		If $l_i_Road <> 0 Then Return $l_i_Road > 0
+	EndIf
+
 	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_b_Mission = Leveler_InMissionInstance()
 	Local $l_b_Explorable = Leveler_ShouldFightHere()

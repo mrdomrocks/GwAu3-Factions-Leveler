@@ -107,6 +107,15 @@ Func Leveler_PathfinderMapID()
 			Return $MAP_CHO_OUTPOST
 		Case $MAP_ZEN_MISSION
 			Return $MAP_ZEN_OP
+		Case $MAP_BLOODSTONE_FEN
+			; The published mesh is Bloodstone Fen map 10. The quest instance is map 471.
+			Return 10
+		Case $MAP_LIONS_ARCH_WINTERSDAY
+			Return $MAP_LIONS_ARCH
+		Case $MAP_KAMADAN_WINTERSDAY
+			Return $MAP_KAMADAN
+		Case $MAP_EOTN_EVENT
+			Return $MAP_EOTN
 	EndSwitch
 	Return $l_i_Map
 EndFunc
