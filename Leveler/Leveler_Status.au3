@@ -356,7 +356,6 @@ Func Leveler_SettlePunchClown()
 	Leveler_MarkQuestDone($QUEST_PUNCH_CLOWN, True)
 EndFunc
 
-; Against the Destroyers is out of the log and Keiran's Bow is owned. HoM map unlock is not enough.
 ; Missing Vanguard + Northern Allies + Knowledgeable Asura in the log means HoM heroes are done.
 Func Leveler_HomHeroQuestReady($a_i_QuestID)
 	If Leveler_HasQuest($a_i_QuestID) Then Return True

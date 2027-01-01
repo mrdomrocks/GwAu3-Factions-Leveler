@@ -78,9 +78,6 @@ GUICtrlSetOnEvent($g_h_OnTopCheckbox, "GuiButtonHandler")
 $g_h_DebugCheckbox = GUICtrlCreateCheckbox("Debug", 286, 39, 56, 24)
 GUICtrlSetOnEvent($g_h_DebugCheckbox, "GuiButtonHandler")
 
-$g_h_InfKitCheckbox = GUICtrlCreateCheckbox("Inf Ident/Salvage Pick Up", 348, 39, 260, 24)
-GUICtrlSetOnEvent($g_h_InfKitCheckbox, "GuiButtonHandler")
-
 $g_h_AutoSellCheckbox = GUICtrlCreateCheckbox("Auto Sell", 24, 112, 200, 22)
 GUICtrlSetOnEvent($g_h_AutoSellCheckbox, "GuiButtonHandler")
 
@@ -119,6 +116,10 @@ $g_s_Log_Callback = "Leveler_LogCallback"
 GUICtrlCreateTabItem("Consumables")
 Leveler_ConsumableCreateGui()
 Leveler_SummonCreateGui()
+$g_h_InfKitCheckbox = GUICtrlCreateCheckbox("Inf Ident/Salvage Pick Up", 24, 320, 260, 22)
+GUICtrlSetOnEvent($g_h_InfKitCheckbox, "GuiButtonHandler")
+GUICtrlSetTip($g_h_InfKitCheckbox, "Claims the infinite identification and salvage kits from the Purveyor after the Great Temple can be traveled to.")
+GUICtrlCreateLabel("Claims the infinite identification and salvage kits from the Purveyor once the Great Temple of Balthazar is unlocked.", 24, 346, 580, 32)
 GUICtrlCreateTabItem("")
 GUISetOnEvent($GUI_EVENT_CLOSE, "_Exit")
 GUISetState(@SW_SHOW)

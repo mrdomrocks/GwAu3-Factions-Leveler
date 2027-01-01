@@ -33,10 +33,15 @@ Func Leveler_ExecuteStep($a_i_Step)
 	EndIf
 	Leveler_RecordCurrentStep($a_i_Step)
 	If Not Leveler_MaybeClaimInfiniteKits() Then Return False
+	If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then Leveler_LeaveSeitungSpawn()
 	Leveler_MaybeSellWhiteDrops()
 	; Forming A Party runs before Mesmer skills exist. Do not spend points into a build on that step.
 	If Leveler_IsOutpost() And $a_i_Step <> $LEVELER_STEP_PARTY Then Leveler_SpendAttributePoints()
 	If Not Leveler_EnsureStepOutpost($a_i_Step) Then Return False
+	If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then
+		Leveler_LeaveSeitungSpawn()
+		Leveler_MaybeSellWhiteDrops()
+	EndIf
 	If Leveler_IsWiped() Then
 		Out("[Step] Wipe detected before '" & $g_as_StepNames[$a_i_Step] & "'. Recovering.")
 		Leveler_RecoverWipe()
@@ -1407,13 +1412,19 @@ EndFunc
 ; Walk one route hop and stop close to it. A 200-unit arrival leaves the next hop starting off the road.
 Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 	Local $l_i_StartMap = Map_GetMapID()
+	Local $l_i_Timeout = 20000
+	If Leveler_IsOutpost() Then
+		$l_i_Timeout = 90000
+		$g_i_OutpostUnstickTries = 0
+		Leveler_OutpostStuckReset()
+	EndIf
 	Local $l_h_Leg = TimerInit()
 	Local $l_h_Stuck = TimerInit()
 	Local $l_f_StuckX = Agent_GetAgentInfo(-2, "X")
 	Local $l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
 	Local $l_b_Retried = False
 
-	While TimerDiff($l_h_Leg) < 20000
+	While TimerDiff($l_h_Leg) < $l_i_Timeout
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
 		Leveler_RememberLivePosition()
@@ -1428,6 +1439,7 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 			Sleep(200)
 			ContinueLoop
 		EndIf
+		If Leveler_OutpostUnstickIfNeeded() Then Return Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
 		If ($a_b_Combat Or Leveler_ShouldFightHere()) And Leveler_InDanger($LEVELER_AGGRO) Then
 			Leveler_CombatTick()
 			$l_h_Stuck = TimerInit()
@@ -1439,10 +1451,13 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 			Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
 			Local $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
 			If Sqrt(($l_f_MyX - $l_f_StuckX) ^ 2 + ($l_f_MyY - $l_f_StuckY) ^ 2) < 50 Then
-				If $l_b_Retried Then Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120
-				$l_b_Retried = True
-				Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
-				If Map_GetMapID() <> $l_i_StartMap Then Return True
+				; Keep the hop walking until the 20-second outpost stall changes district.
+				If Not Leveler_IsOutpost() Then
+					If $l_b_Retried Then Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120
+					$l_b_Retried = True
+					Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
+					If Map_GetMapID() <> $l_i_StartMap Then Return True
+				EndIf
 			EndIf
 			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
 			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
@@ -1459,6 +1474,7 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 	While TimerDiff($l_h_Close) < 4000 And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= 90
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
+		If Leveler_OutpostUnstickIfNeeded() Then Return Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
 		Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
 		Sleep(50)
 	WEnd
@@ -1707,11 +1723,43 @@ Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = 
 	Return $l_b_Ok
 EndFunc
 
+; True when this Haiju point is in Linkei Township: close to the spur and well off the main road.
+Func Leveler_HaijuInLinkei($a_f_X = Default, $a_f_Y = Default)
+	If $a_f_X = Default Then
+		$a_f_X = Agent_GetAgentInfo(-2, "X")
+		$a_f_Y = Agent_GetAgentInfo(-2, "Y")
+	EndIf
+	Local $l_f_Spur = Leveler_RouteDistanceToXY($g_af_HaijuLinkeiSpur, $a_f_X, $a_f_Y)
+	Local $l_f_Road = Leveler_RouteDistanceToXY($g_af_HaijuRoute, $a_f_X, $a_f_Y)
+	Return $l_f_Spur < 700 And $l_f_Road > 500
+EndFunc
+
+; Walk the Linkei spur. A straight walk from the Haiju road to the township crosses a hole in the mesh.
+Func Leveler_WalkHaijuLinkeiTo($a_f_X, $a_f_Y, $a_b_Combat = False)
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
+	Local $l_b_Prev = $g_b_LevelerHaijuSpur
+	$g_b_LevelerHaijuSpur = True
+	Local $l_b_Ok = Leveler_WalkRouteTo($g_af_HaijuLinkeiSpur, $a_f_X, $a_f_Y, $a_b_Combat, "Linkei Township path")
+	$g_b_LevelerHaijuSpur = $l_b_Prev
+	Return $l_b_Ok
+EndFunc
+
 Func Leveler_WalkRouteBody(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat, $a_s_Label)
 	If $a_s_Label <> "" Then Out("[Path] " & $a_s_Label & " " & Round($a_f_X) & ", " & Round($a_f_Y))
 	; Nearest-point picks use XY. After a portal that XY can still be the previous map.
 	If Not Leveler_WaitForLivePosition() Then Return False
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 500 Then Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
+
+	; Linkei sits off the Haiju road. Leave or enter on the spur before the main-road hops.
+	If Map_GetMapID() = $MAP_HAIJU And Not $g_b_LevelerHaijuSpur Then
+		Local $l_b_DestLinkei = Leveler_HaijuInLinkei($a_f_X, $a_f_Y)
+		If Leveler_HaijuInLinkei() Then
+			If $l_b_DestLinkei Then Return Leveler_WalkHaijuLinkeiTo($a_f_X, $a_f_Y, $a_b_Combat)
+			If Not Leveler_WalkHaijuLinkeiTo($g_af_HaijuLinkeiSpur[0][0], $g_af_HaijuLinkeiSpur[0][1], $a_b_Combat) Then Return False
+			If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+			If Map_GetMapID() <> $MAP_HAIJU Or Map_GetInstanceInfo("IsLoading") Then Return True
+		EndIf
+	EndIf
 
 	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_i_To = Leveler_NearestRouteIndexXY($a_af_Route, $a_f_X, $a_f_Y)
@@ -1772,6 +1820,10 @@ Func Leveler_WalkRouteBody(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat,
 
 	If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
+	; The last stretch into Linkei follows the spur. A straight walk from the road hits the mesh gap.
+	If Map_GetMapID() = $MAP_HAIJU And Not $g_b_LevelerHaijuSpur And Leveler_HaijuInLinkei($a_f_X, $a_f_Y) Then
+		Return Leveler_WalkHaijuLinkeiTo($a_f_X, $a_f_Y, $a_b_Combat)
+	EndIf
 	Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
 EndFunc
 
@@ -2405,6 +2457,7 @@ Func Leveler_Step_TheRoadLessTraveled()
 		If Not Leveler_Travel($MAP_SEITUNG) Then Return False
 	EndIf
 	Leveler_SetPacifist()
+	If Not Leveler_LeaveSeitungSpawn() Then Return False
 	Leveler_MoveTo(16852, 12812, False)
 	If Leveler_HasQuest($QUEST_ROAD_LESS) Or Leveler_QuestReadyForReward($QUEST_ROAD_LESS) Then
 		Out("[Step] Handing in The Road Less Traveled to Brother Pe Wan")
@@ -2455,6 +2508,7 @@ Func Leveler_Step_CraftSeitungArmor()
 
 	If Not Leveler_Travel($MAP_SEITUNG) Then Return False
 	Leveler_SetPacifist()
+	If Not Leveler_LeaveSeitungSpawn() Then Return False
 	If Not Leveler_OpenSeitungCrafter($l_ai_Pieces[0][0]) Then Return False
 	Local $l_b_Crafted = Leveler_CraftSeitungArmor()
 	Leveler_LeaveSeitungCrafter()
@@ -2468,10 +2522,17 @@ EndFunc
 
 ; Walk a short straight stretch on the current plane. True on arrival.
 Func Leveler_StraightTo($a_f_X, $a_f_Y, $a_f_Range = 100, $a_i_Timeout = 6000)
+	If Leveler_IsOutpost() Then
+		If $a_i_Timeout < 25000 Then $a_i_Timeout = 25000
+		$g_i_OutpostUnstickTries = 0
+		Leveler_OutpostStuckReset()
+	EndIf
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $a_f_Range Then Return True
+		; A district change respawns the character, so this short hop is left for the caller to retry.
+		If Leveler_OutpostUnstickIfNeeded() Then Return False
 		Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
 		Sleep(200)
 	WEnd
@@ -2595,7 +2656,7 @@ Func Leveler_JayaToHaiju()
 			; A fight that did nothing falls through and keeps walking.
 			If TimerDiff($l_h_Fight) >= 300 Then
 				$l_i_Fights += 1
-				Leveler_LootNearby(0, 800, 2000)
+				Leveler_LootNearby(0, 1800, 7000)
 				If Map_GetMapID() <> $MAP_JAYA Then ExitLoop
 				; Rejoin the route where the fight left the character.
 				$l_i_Index = Leveler_NearestRoutePoint($g_af_JayaRoute)
@@ -2700,8 +2761,8 @@ Func Leveler_RoadHelps(Const ByRef $a_af_Route, $a_f_X, $a_f_Y)
 	Return Leveler_RouteDistanceToXY($a_af_Route, $a_f_X, $a_f_Y) < $l_f_Direct
 EndFunc
 
-; Quest markers on Jaya Bluffs and Haiju Lagoon sit off the shortest mesh walk.
-; Follow the road toward the marker. Other maps keep the mesh walk.
+; Quest markers on Jaya Bluffs and Haiju Lagoon sit off a straight walk.
+; Follow the road toward the marker. Other maps walk the marker coordinate, then the mesh if that stalls.
 Func Leveler_WalkQuestMarker($a_f_X, $a_f_Y)
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map = $MAP_JAYA Then
@@ -2709,13 +2770,13 @@ Func Leveler_WalkQuestMarker($a_f_X, $a_f_Y)
 		If Leveler_WalkRouteTo($g_af_JayaSizhouRoute, $a_f_X, $a_f_Y, True, "Sizhou Hall road") Then Return True
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $MAP_JAYA Then Return True
-		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 1200 Then Return False
 		Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
 	ElseIf $l_i_Map = $MAP_HAIJU Then
 		If Leveler_WalkRouteTo($g_af_HaijuRoute, $a_f_X, $a_f_Y, True, "Haiju Lagoon road") Then Return True
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $MAP_HAIJU Then Return True
-		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 1200 Then Return False
+		; The marker can sit in Linkei Township, off the road and across a mesh gap.
+		If Leveler_HaijuInLinkei($a_f_X, $a_f_Y) Then Return Leveler_WalkHaijuLinkeiTo($a_f_X, $a_f_Y, True)
 		Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
 	EndIf
 	Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
@@ -3002,6 +3063,7 @@ Func Leveler_Step_ToZenDaijun()
 	$l_i_Map = Map_GetMapID()
 	If $l_i_Map <> $MAP_JAYA And $l_i_Map <> $MAP_HAIJU And $l_i_Map <> $MAP_ZEN_OP Then
 		If Not Leveler_Travel($MAP_SEITUNG) Then Return False
+		If Not Leveler_LeaveSeitungSpawn() Then Return False
 		If Not Leveler_AdvanceZenGateQuests() Then Return False
 		If Agent_GetDistanceToXY($SEITUNG_CRAFTER_X, $SEITUNG_CRAFTER_Y) < 600 Then Leveler_LeaveSeitungCrafter()
 		Leveler_PrepareForBattle()
@@ -3829,7 +3891,7 @@ Func Leveler_EnterHallOfMonuments()
 	Return False
 EndFunc
 
-; Unlock the Hall of Monuments pool and take Keiran's Bow.
+; Unlock the Hall of Monuments pool.
 Func Leveler_Step_UnlockEotnPool()
 	$g_s_CurrentHeader = "Unlock Eye of the North Pool"
 	Out("=== " & $g_s_CurrentHeader & " ===")
@@ -3871,14 +3933,9 @@ Func Leveler_Step_UnlockEotnPool()
 
 	Leveler_TalkHomHero($MODEL_GWEN, $GWEN_HOM_X, $GWEN_HOM_Y, $DIALOG_GWEN_TAPESTRY, "Gwen")
 	Leveler_TalkHomHero($MODEL_GWEN, $GWEN_HOM_X, $GWEN_HOM_Y, $DIALOG_VANGUARD_STEP, "Gwen")
-	If Not Leveler_HasKeiranBow() Then
-		Leveler_TalkHomHero($MODEL_GWEN, $GWEN_HOM_X, $GWEN_HOM_Y, $DIALOG_KEIRAN_BOW, "Gwen")
-	EndIf
 	Leveler_TalkHomHero($MODEL_OGDEN, $OGDEN_HOM_X, $OGDEN_HOM_Y, $DIALOG_OGDEN_ALLIES, "Ogden Stonehealer")
 	Leveler_TalkHomHero($MODEL_VEKK, $VEKK_HOM_X, $VEKK_HOM_Y, $DIALOG_VEKK_ASURA, "Vekk")
 
-	Local $l_i_Bow = Item_FindItemByModelID($MODEL_KEIRAN_BOW)
-	If $l_i_Bow <> 0 Then Item_EquipItem($l_i_Bow)
 	If Not Leveler_HomHeroesTalked() Then
 		Out("[Step] HoM hero quests are not all in the log yet. Retrying hero dialogs next pass.")
 		Return False
@@ -4151,6 +4208,95 @@ EndFunc
 
 #Region Post 20
 ; Gunnar's Hold, Kilroy, the level 20 farm, An Unwelcome Guest, and the later unlocks.
+
+; True when bags 1-4 have no empty slot.
+Func Leveler_InventoryIsFull()
+	Local $l_i_Bag = 0
+	Local $l_i_Slot = 0
+	Return Not Leveler_FindEmptyInventorySlot($l_i_Bag, $l_i_Slot)
+EndFunc
+
+; Xunlai chest gadget in the current outpost.
+Func Leveler_FindXunlaiChest()
+	Local $l_i_Best = 0
+	Local $l_f_Best = 20000
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "IsGadgetType") Then ContinueLoop
+		Local $l_s_Name = Agent_GetAgentInfo($i, "Name")
+		If Not StringInStr($l_s_Name, "Xunlai") Then ContinueLoop
+		If Not StringInStr($l_s_Name, "Chest") Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistance($i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+; Step away from Mei Ling when she is standing on the spawn.
+Func Leveler_StepOffMeiLing()
+	Local $l_i_Mei = Leveler_GetAgentByName("Mei Ling")
+	If $l_i_Mei = 0 Then Return True
+	If Agent_GetDistance($l_i_Mei) >= 280 Then Return True
+	Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+	Local $l_f_Dx = $l_f_MyX - Agent_GetAgentInfo($l_i_Mei, "X")
+	Local $l_f_Dy = $l_f_MyY - Agent_GetAgentInfo($l_i_Mei, "Y")
+	Local $l_f_Len = Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy)
+	If $l_f_Len < 20 Then
+		$l_f_Dx = $SEITUNG_MERCHANT_X - $l_f_MyX
+		$l_f_Dy = $SEITUNG_MERCHANT_Y - $l_f_MyY
+		$l_f_Len = Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy)
+	EndIf
+	If $l_f_Len < 1 Then Return True
+	Out("[Move] Mei Ling is blocking the Seitung spawn. Stepping clear.")
+	Agent_CancelAction()
+	Return Leveler_StraightTo($l_f_MyX + ($l_f_Dx / $l_f_Len) * 450, $l_f_MyY + ($l_f_Dy / $l_f_Len) * 450, 140, 8000)
+EndFunc
+
+; Walk Seitung Harbor to the Xunlai chest so the character is clear of Mei Ling.
+Func Leveler_LeaveSeitungSpawn()
+	If $g_b_SeitungLeavingSpawn Then Return True
+	If $g_b_LevelerPaused Then Return False
+	If Map_GetMapID() <> $MAP_SEITUNG Or Not Leveler_IsOutpost() Then Return True
+	If Not Leveler_WaitForLivePosition() Then Return False
+
+	Local $l_i_Chest = Leveler_FindXunlaiChest()
+	If $l_i_Chest <> 0 And Agent_GetDistance($l_i_Chest) < 350 Then Return True
+
+	Local $l_b_NearSpawn = Agent_GetDistanceToXY($SEITUNG_SPAWN_X, $SEITUNG_SPAWN_Y) < $SEITUNG_SPAWN_RANGE
+	Local $l_i_Mei = Leveler_GetAgentByName("Mei Ling")
+	Local $l_b_NearMei = $l_i_Mei <> 0 And Agent_GetDistance($l_i_Mei) < 500
+	If Not $l_b_NearSpawn And Not $l_b_NearMei And Not Leveler_InventoryIsFull() Then Return True
+
+	$g_b_SeitungLeavingSpawn = True
+	Leveler_SetPacifist()
+	Leveler_StepOffMeiLing()
+
+	$l_i_Chest = Leveler_FindXunlaiChest()
+	If $l_i_Chest = 0 Then
+		Out("[Move] Walking toward the Seitung Harbor merchant so the Xunlai chest comes into range")
+		If Not Leveler_MoveTo($SEITUNG_MERCHANT_X, $SEITUNG_MERCHANT_Y, False) Then
+			$g_b_SeitungLeavingSpawn = False
+			Return False
+		EndIf
+		$l_i_Chest = Leveler_FindXunlaiChest()
+	EndIf
+	If $l_i_Chest = 0 Then
+		Out("[Move] Xunlai chest not found in Seitung Harbor")
+		$g_b_SeitungLeavingSpawn = False
+		Return Agent_GetDistanceToXY($SEITUNG_MERCHANT_X, $SEITUNG_MERCHANT_Y) < 400
+	EndIf
+
+	Out("[Move] Walking to the Seitung Harbor Xunlai chest")
+	Local $l_b_Ok = Leveler_MoveTo(Agent_GetAgentInfo($l_i_Chest, "X"), Agent_GetAgentInfo($l_i_Chest, "Y"), False)
+	$g_b_SeitungLeavingSpawn = False
+	Return $l_b_Ok
+EndFunc
 
 ; Walk Seitung Harbor to Zunraa's shrine.
 Func Leveler_SeitungZunraaPath()
@@ -4501,8 +4647,6 @@ Func Leveler_RunPunchClownInstance()
 	If Leveler_HasQuest($QUEST_PUNCH_CLOWN) Then
 		Leveler_QuestLoop($QUEST_PUNCH_CLOWN, 17341.00, -4796.00, $DIALOG_PUNCH_COMPLETE, "complete")
 	EndIf
-	Sleep(800)
-	If Leveler_ClientIsReady() And Not Map_GetInstanceInfo("IsLoading") Then Leveler_EquipModel($MODEL_KEIRAN_BOW)
 	Return True
 EndFunc
 
@@ -4820,6 +4964,10 @@ EndFunc
 
 ; HelpTools MoveTo: Map_Move with a random offset, then wait until close or blocked.
 Func Leveler_HelpToolsMoveTo($a_f_X, $a_f_Y, $a_i_Random = 50)
+	If Leveler_IsOutpost() Then
+		$g_i_OutpostUnstickTries = 0
+		Leveler_OutpostStuckReset()
+	EndIf
 	Local $l_i_Blocked = 0
 	Local $l_i_MapLoading = Map_GetInstanceInfo("Type")
 	Local $l_i_MapLoadingOld
@@ -4832,6 +4980,13 @@ Func Leveler_HelpToolsMoveTo($a_f_X, $a_f_Y, $a_i_Random = 50)
 		$l_i_MapLoadingOld = $l_i_MapLoading
 		$l_i_MapLoading = Map_GetInstanceInfo("Type")
 		If $l_i_MapLoading <> $l_i_MapLoadingOld Then ExitLoop
+		If Leveler_OutpostUnstickIfNeeded() Then
+			$l_i_Blocked = 0
+			$l_f_DestX = $a_f_X + Random(-$a_i_Random, $a_i_Random)
+			$l_f_DestY = $a_f_Y + Random(-$a_i_Random, $a_i_Random)
+			Map_Move($l_f_DestX, $l_f_DestY, 0)
+			ContinueLoop
+		EndIf
 		If Agent_GetAgentInfo(-2, "MoveX") = 0 And Agent_GetAgentInfo(-2, "MoveY") = 0 Then
 			$l_i_Blocked += 1
 			$l_f_DestX = $a_f_X + Random(-$a_i_Random, $a_i_Random)

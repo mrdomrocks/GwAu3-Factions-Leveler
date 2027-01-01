@@ -72,7 +72,8 @@ Func Leveler_WaitForEotn($a_i_Timeout = 45000)
 EndFunc
 
 #Region Movement
-; Mesh walk / Map_MoveLayer wrappers and portal exits.
+; Coordinate walks, mesh support, and portal exits.
+; Explorables walk the destination XY first. The mesh is used when that walk stalls, and on mission bridges.
 ; Bridges need the mesh layer of each waypoint. Rebuilding the route, or finishing on layer 0, walks back off the bridge.
 
 ; Fight in explorables, missions, and punch-out instances. Stay pacifist in outposts.
@@ -83,11 +84,86 @@ Func Leveler_ShouldFightHere()
 	Return Leveler_InFightInstance()
 EndFunc
 
+; Clear the outpost stall timer so the next walk starts a fresh 20-second wait.
+Func Leveler_OutpostStuckReset()
+	$g_h_OutpostStuck = 0
+	$g_f_OutpostStuckX = 0
+	$g_f_OutpostStuckY = 0
+EndFunc
+
+; True when this outpost walk has been still for 20 seconds and the district was changed.
+; Callers then rebuild the walk from the new spawn.
+Func Leveler_OutpostUnstickIfNeeded()
+	If $g_b_OutpostUnsticking Then Return False
+	If Map_GetInstanceInfo("IsLoading") Then
+		Leveler_OutpostStuckReset()
+		Return False
+	EndIf
+	If Not Leveler_IsOutpost() Then
+		Leveler_OutpostStuckReset()
+		Return False
+	EndIf
+	If $g_b_LevelerPaused Then
+		Leveler_OutpostStuckReset()
+		Return False
+	EndIf
+
+	Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+	If $g_h_OutpostStuck = 0 Then
+		$g_h_OutpostStuck = TimerInit()
+		$g_f_OutpostStuckX = $l_f_X
+		$g_f_OutpostStuckY = $l_f_Y
+		Return False
+	EndIf
+
+	Local $l_f_Moved = Sqrt(($l_f_X - $g_f_OutpostStuckX) ^ 2 + ($l_f_Y - $g_f_OutpostStuckY) ^ 2)
+	If $l_f_Moved >= $LEVELER_OUTPOST_STUCK_MOVE Then
+		$g_h_OutpostStuck = TimerInit()
+		$g_f_OutpostStuckX = $l_f_X
+		$g_f_OutpostStuckY = $l_f_Y
+		$g_i_OutpostUnstickTries = 0
+		Return False
+	EndIf
+
+	If TimerDiff($g_h_OutpostStuck) < $LEVELER_OUTPOST_STUCK_MS Then Return False
+	If $g_i_OutpostUnstickTries >= $LEVELER_OUTPOST_UNSTICK_MAX Then Return False
+
+	$g_i_OutpostUnstickTries += 1
+	$g_b_OutpostUnsticking = True
+	Out("[Move] Stuck while moving in the outpost. Changing district to reload position.")
+	Agent_CancelAction()
+	Local $l_i_Map = Map_GetMapID()
+	Leveler_Travel($l_i_Map, True)
+	If Map_GetMapID() = $l_i_Map Then Leveler_WaitUntilMapReady()
+	Leveler_WaitForLivePosition()
+	$g_b_OutpostUnsticking = False
+	Leveler_OutpostStuckReset()
+	Return Leveler_IsOutpost() And Map_GetMapID() = $l_i_Map
+EndFunc
+
+; True in an explorable. Missions, punch-out, and outposts keep their own walk.
+; Cho / Zen / Vizunah / Nahpui can keep the lobby map id, so those ids stay on the mesh walk.
+Func Leveler_ExplorableCoordWalk()
+	If Not Leveler_ShouldFightHere() Then Return False
+	If Leveler_IsPunchoutMap() Then Return False
+	Switch Map_GetMapID()
+		Case $MAP_CHO_OUTPOST, $MAP_CHO_MISSION, $MAP_ZEN_OP, $MAP_ZEN_MISSION, $MAP_VIZUNAH, $MAP_VIZUNAH_MISSION, $MAP_NAHPUI, $MAP_NAHPUI_MISSION
+			Return False
+	EndSwitch
+	Return True
+EndFunc
+
 ; $a_b_Combat True = fight while walking. False is ignored in explorables.
 ; Outposts never fight. Returns True if we arrived or the map changed.
-; A loaded mesh is walked once, in order, on each waypoint's layer.
+; Explorables walk the destination coordinate first. The mesh is used when that walk stalls.
+; Missions still walk the mesh: a loaded mesh is walked once, in order, on each waypoint's layer.
 ; Pathfinder_MoveTo is not used: it rebuilds the path every second and ends on layer 0, which walks back and forth on a bridge.
 Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
+	If Leveler_IsOutpost() Then
+		$g_i_OutpostUnstickTries = 0
+		Leveler_OutpostStuckReset()
+	EndIf
 	If $g_b_LevelerPaused Then Return False
 	If $g_b_KilroyMode Or $g_b_FarmMode Or Leveler_IsPunchoutMap() Then Leveler_HandleKilroyDeath()
 	If Leveler_IsWiped() Then Return False
@@ -127,23 +203,18 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 
 	Local $l_b_Ok = False
 	Local $l_b_HaveMesh = Leveler_PathMeshReady()
-	If $l_b_HaveMesh Then
-		$l_b_Ok = Leveler_WalkMesh($a_f_X, $a_f_Y, $l_v_Obstacles, $a_b_Combat)
+	Local $l_b_CoordFirst = Leveler_ExplorableCoordWalk()
+	If $l_b_CoordFirst Then
+		; Stop a blocked coordinate walk after 10 seconds without progress so the mesh can help.
+		$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 90000, $a_b_Combat, 10000)
 		If Not $l_b_Ok And Map_GetMapID() = $l_i_StartMap And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
-			If $l_v_Obstacles <> 0 Then
-				Out("[Move] Retrying mesh route without combat obstacles")
-				$l_b_Ok = Leveler_WalkMesh($a_f_X, $a_f_Y, 0, $a_b_Combat)
+			If $l_b_HaveMesh Then
+				Out("[Move] Coordinate walk stalled; using the path mesh")
+				$l_b_Ok = Leveler_TryMeshWalk($a_f_X, $a_f_Y, $l_v_Obstacles, $a_b_Combat, $l_i_StartMap)
 			EndIf
 		EndIf
-		If Not $l_b_Ok And Map_GetMapID() = $l_i_StartMap And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
-			; A long straight creep leaves the road. Only the last stretch is walked directly.
-			If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 700 Then
-				Out("[Move] Mesh walk did not arrive; creeping the last stretch")
-				$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 20000, $a_b_Combat)
-			Else
-				Out("[Move] Mesh walk did not arrive and the destination is still far")
-			EndIf
-		EndIf
+	ElseIf $l_b_HaveMesh Then
+		$l_b_Ok = Leveler_TryMeshWalk($a_f_X, $a_f_Y, $l_v_Obstacles, $a_b_Combat, $l_i_StartMap)
 	Else
 		If ($l_b_Mission Or $l_b_Explorable) And Not $g_b_LevelerPathfinderGaveUp And Not $g_b_LevelerPathfinderDeferred Then
 			Out("[Move] No path mesh for map " & $l_i_StartMap & "; creeping across bridges on the current layer")
@@ -153,7 +224,7 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 
 	If Map_GetMapID() <> $l_i_StartMap Then Return True
 	If Leveler_IsWiped() Then Return False
-	If $a_b_Combat And Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then Leveler_LootNearby(0, 1200, 2500)
+	If $a_b_Combat And Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then Leveler_LootNearby(0, 1800, 7000)
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
 	Return $l_b_Ok
 EndFunc
@@ -193,6 +264,15 @@ Func Leveler_RunTo($a_f_X, $a_f_Y, $a_i_Timeout = 180000)
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
 		Leveler_RememberLivePosition()
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+		If Leveler_OutpostUnstickIfNeeded() Then
+			$l_a_Path = Leveler_BuildRunPath($a_f_X, $a_f_Y, $l_b_Avoid)
+			$l_i_Index = 0
+			$l_h_Timer = TimerInit()
+			$l_h_Stuck = TimerInit()
+			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+			ContinueLoop
+		EndIf
 
 		If IsArray($l_a_Path) Then
 			While $l_i_Index < UBound($l_a_Path)
@@ -231,6 +311,27 @@ Func Leveler_RunTo($a_f_X, $a_f_Y, $a_i_Timeout = 180000)
 	WEnd
 	If Map_GetMapID() <> $l_i_StartMap Then Return True
 	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE
+EndFunc
+
+; Mesh walk, then a retry without enemy obstacles. Only the last stretch is crept if the destination is close.
+Func Leveler_TryMeshWalk($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat, $a_i_StartMap)
+	Local $l_b_Ok = Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
+	If Not $l_b_Ok And Map_GetMapID() = $a_i_StartMap And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
+		If $a_v_Obstacles <> 0 Then
+			Out("[Move] Retrying mesh route without combat obstacles")
+			$l_b_Ok = Leveler_WalkMesh($a_f_X, $a_f_Y, 0, $a_b_Combat)
+		EndIf
+	EndIf
+	If Not $l_b_Ok And Map_GetMapID() = $a_i_StartMap And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
+		; A long straight creep leaves the road. Only the last stretch is walked directly.
+		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 700 Then
+			Out("[Move] Mesh walk did not arrive; creeping the last stretch")
+			$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 20000, $a_b_Combat)
+		Else
+			Out("[Move] Mesh walk did not arrive and the destination is still far")
+		EndIf
+	EndIf
+	Return $l_b_Ok
 EndFunc
 
 ; One mesh route, walked in order. Do not rebuild it every second: the new first point is
@@ -274,6 +375,24 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 			ContinueLoop
 		EndIf
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+		If Leveler_OutpostUnstickIfNeeded() Then
+			If Not Leveler_WaitForLivePosition() Then Return False
+			$l_a_Path = Leveler_BuildMeshPath($a_f_X, $a_f_Y, $a_v_Obstacles)
+			If UBound($l_a_Path) = 0 Then Return False
+			Out("[Move] Mesh route to " & Round($a_f_X) & ", " & Round($a_f_Y) & " (" & UBound($l_a_Path) & " waypoints)")
+			$l_i_Index = 0
+			$l_i_Layer = $l_a_Path[0][2]
+			$l_h_Timer = TimerInit()
+			$l_h_Stuck = TimerInit()
+			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+			$l_f_Best = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
+			$l_h_Best = TimerInit()
+			$l_b_Creep = False
+			$l_b_Rebuilt = False
+			$l_i_Forced = 0
+			ContinueLoop
+		EndIf
 
 		If $a_b_Combat Or $g_b_SpiritRiftWatch Then
 			Local $l_b_Fighting = $a_b_Combat And Leveler_ShouldFightHere() And Leveler_CountFightEnemies($LEVELER_AGGRO) > 0
@@ -285,6 +404,9 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 				$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
 				$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
 				$l_b_Creep = False
+				If Not Leveler_InDanger($LEVELER_AGGRO) And Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then
+					Leveler_LootNearby(0, 1800, 7000)
+				EndIf
 			EndIf
 		EndIf
 
@@ -421,8 +543,10 @@ EndFunc
 
 ; Straight move on the current layer. A long click stops at a bridge ramp, so a stall
 ; becomes short steps. One attempt uses the other plane; flipping every tick is the back-and-forth.
-Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = False)
+; $a_i_StallMs > 0 returns False when the walk stops getting closer, so a mesh route can take over.
+Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = False, $a_i_StallMs = 0)
 	If Not Leveler_WaitForLivePosition() Then Return False
+	If Leveler_IsOutpost() And $a_i_Timeout < 45000 Then $a_i_Timeout = 45000
 	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_h_Timer = TimerInit()
 	Local $l_h_Stuck = TimerInit()
@@ -436,15 +560,33 @@ Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = Fals
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_IsWiped() Then Return False
 		If Leveler_SkipCinematic() Then
+			$l_h_Best = TimerInit()
 			Sleep(250)
 			ContinueLoop
 		EndIf
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
 		Leveler_RememberLivePosition()
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+		If Leveler_OutpostUnstickIfNeeded() Then
+			$l_h_Timer = TimerInit()
+			$l_h_Stuck = TimerInit()
+			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+			$l_f_Best = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
+			$l_h_Best = TimerInit()
+			$l_b_Creep = False
+			$l_b_TriedOtherPlane = False
+			ContinueLoop
+		EndIf
 		Leveler_ConsumableTick()
 		Leveler_SummonTick()
-		If $a_b_Combat Then Leveler_CombatTick()
+		If $a_b_Combat Then
+			Local $l_b_WasFighting = Leveler_CountFightEnemies($LEVELER_AGGRO) > 0
+			Leveler_CombatTick()
+			If $l_b_WasFighting And Not Leveler_InDanger($LEVELER_AGGRO) Then
+				If Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then Leveler_LootNearby(0, 1800, 7000)
+			EndIf
+		EndIf
 
 		Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
 		Local $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
@@ -455,6 +597,14 @@ Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = Fals
 			$l_h_Best = TimerInit()
 			$l_b_Creep = False
 			$l_b_TriedOtherPlane = False
+		ElseIf $a_i_StallMs > 0 Then
+			; A fight holds the character in place. Count that as progress so the mesh is not started mid-pull.
+			If $a_b_Combat And Leveler_CountFightEnemies($LEVELER_AGGRO) > 0 Then
+				$l_h_Best = TimerInit()
+				$l_f_Best = $l_f_Dist
+			ElseIf TimerDiff($l_h_Best) > $a_i_StallMs Then
+				Return False
+			EndIf
 		EndIf
 		If TimerDiff($l_h_Stuck) > 2000 Then
 			If Sqrt(($l_f_MyX - $l_f_StuckX) ^ 2 + ($l_f_MyY - $l_f_StuckY) ^ 2) < 120 Then $l_b_Creep = True
@@ -922,10 +1072,17 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 	Local $l_f_FromX = Agent_GetAgentInfo(-2, "X")
 	Local $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
 	If (($l_b_EotnDest And Leveler_IsEotnMap()) Or ($l_b_LaDest And Leveler_IsLionsArchMap()) Or ($l_b_KamadanDest And Leveler_IsKamadanMap()) Or Map_GetMapID() = $a_i_MapID) And Leveler_IsOutpost() Then
-		If Not $a_b_Rezone Then Return True
+		If Not $a_b_Rezone Then
+			If Map_GetMapID() = $MAP_SEITUNG Then Return Leveler_LeaveSeitungSpawn()
+			Return True
+		EndIf
 		Out("[Move] Rezoning map " & $a_i_MapID & " to reset position")
-		If Map_RndTravel($a_i_MapID, True, True) Then Return True
+		If Map_RndTravel($a_i_MapID, True, True) Then
+			If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then Return Leveler_LeaveSeitungSpawn()
+			Return True
+		EndIf
 		Out("[Move] Rezone failed; walking from the current position")
+		If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then Return Leveler_LeaveSeitungSpawn()
 		Return True
 	EndIf
 	If Leveler_InFightInstance() Then
@@ -996,6 +1153,9 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 	If $l_b_EotnDest Then Return Leveler_IsEotnMap()
 	If $l_b_LaDest Then Return Leveler_IsLionsArchMap()
 	If $l_b_KamadanDest Then Return Leveler_IsKamadanMap()
+	If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then
+		If Not Leveler_LeaveSeitungSpawn() Then Return False
+	EndIf
 	Return Map_GetMapID() = $a_i_MapID
 EndFunc
 
@@ -1993,7 +2153,7 @@ Func Leveler_WaitOutOfCombat($a_i_Timeout = 120000)
 		If Not Leveler_InDanger($LEVELER_AGGRO) Then
 			If $l_h_Clear = 0 Then $l_h_Clear = TimerInit()
 			If TimerDiff($l_h_Clear) >= 2000 Then
-				If Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then Leveler_LootNearby(0, 1200, 2500)
+				If Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then Leveler_LootNearby(0, 1800, 7000)
 				Return True
 			EndIf
 		Else
@@ -2274,18 +2434,33 @@ EndFunc
 Func Leveler_LootNearby($a_i_Model = 0, $a_f_Range = 2000, $a_i_Timeout = 10000)
 	Local $l_h_Timer = TimerInit()
 	Local $l_i_Picked = 0
+	Local $l_i_Misses = 0
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_KilroyMode Or $g_b_FarmMode Then Leveler_HandleKilroyDeath()
 		If $g_b_KilroyRecovery Then ExitLoop
 		If Leveler_IsWiped() Then Return False
+		If Leveler_InventoryIsFull() Then
+			If Not $g_b_LootFullLogged Then
+				Out("[Move] Bags are full. Leaving loot on the ground until it can be sold.")
+				$g_b_LootFullLogged = True
+			EndIf
+			ExitLoop
+		EndIf
 		Local $l_i_Agent = Leveler_GetGroundItemByModel($a_i_Model, $a_f_Range)
 		If $l_i_Agent = 0 Then ExitLoop
 		If Agent_GetDistance($l_i_Agent) > $LEVELER_ARRIVE_RANGE Then
 			Map_Move(Agent_GetAgentInfo($l_i_Agent, "X"), Agent_GetAgentInfo($l_i_Agent, "Y"), 20)
 			Sleep(250)
 		EndIf
+		Local $l_i_ItemID = Agent_GetAgentInfo($l_i_Agent, "ItemID")
 		Item_PickUpItem($l_i_Agent)
-		Sleep(400)
+		Sleep(450)
+		If Agent_GetAgentPtr($l_i_Agent) <> 0 And Agent_GetAgentInfo($l_i_Agent, "ItemID") = $l_i_ItemID Then
+			$l_i_Misses += 1
+			If $l_i_Misses >= 4 Then ExitLoop
+			ContinueLoop
+		EndIf
+		$l_i_Misses = 0
 		$l_i_Picked += 1
 	WEnd
 	If $l_i_Picked > 0 Then
@@ -2315,7 +2490,20 @@ Func Leveler_IsMerchantSellDrop($a_p_Item)
 	Return True
 EndFunc
 
-; Nearest town NPC whose name is Merchant. Skips material traders.
+; True when this town NPC buys drops. Named merchants such as Aiko count. Traders do not.
+Func Leveler_IsTownMerchantName($a_s_Name)
+	If $a_s_Name = "" Then Return False
+	If StringInStr($a_s_Name, "Material") Then Return False
+	If StringInStr($a_s_Name, "Rare") Then Return False
+	If StringInStr($a_s_Name, "Dye") Then Return False
+	If StringInStr($a_s_Name, "Rune") Then Return False
+	If $a_s_Name = "Merchant" Then Return True
+	If StringInStr($a_s_Name, "Merchant") Then Return True
+	If $a_s_Name = "Aiko" Then Return True
+	Return False
+EndFunc
+
+; Nearest town merchant. Named merchants such as Aiko count. Material traders stay skipped.
 Func Leveler_FindTownMerchant()
 	Local $l_i_Best = 0
 	Local $l_f_Best = 999999
@@ -2323,24 +2511,43 @@ Func Leveler_FindTownMerchant()
 	Local $i
 	For $i = 1 To $l_i_Max - 1
 		If Not Leveler_IsTalkNpc($i) Then ContinueLoop
-		If Agent_GetAgentInfo($i, "Name") <> "Merchant" Then ContinueLoop
+		If Not Leveler_IsTownMerchantName(Agent_GetAgentInfo($i, "Name")) Then ContinueLoop
 		Local $l_f_Dist = Agent_GetDistance($i)
 		If $l_f_Dist < $l_f_Best Then
 			$l_f_Best = $l_f_Dist
 			$l_i_Best = $i
 		EndIf
 	Next
+	If $l_i_Best = 0 And Map_GetMapID() = $MAP_SEITUNG Then
+		$l_i_Best = Leveler_GetNearestNPCAt($SEITUNG_MERCHANT_X, $SEITUNG_MERCHANT_Y, 400)
+	EndIf
 	Return $l_i_Best
 EndFunc
 
+; Count merchant-sellable drops currently in bags 1-4.
+Func Leveler_CountMerchantSellDrops()
+	Local $l_i_Count = 0
+	Local $l_i_Bag, $l_i_Slot, $l_p_Item
+	For $l_i_Bag = 1 To 4
+		If Item_GetBagPtr($l_i_Bag) = 0 Then ContinueLoop
+		For $l_i_Slot = 1 To Item_GetBagInfo($l_i_Bag, "Slots")
+			$l_p_Item = Item_GetItemBySlot($l_i_Bag, $l_i_Slot)
+			If Leveler_IsMerchantSellDrop($l_p_Item) Then $l_i_Count += 1
+		Next
+	Next
+	Return $l_i_Count
+EndFunc
+
 ; Once per outpost visit, sell merchant-sellable drops. Materials and equipped gear stay.
+; Full bags sell again even if this visit already sold, so later loot can be picked up.
 Func Leveler_MaybeSellWhiteDrops()
 	If Not Leveler_WantsAutoSell() Then Return True
 	If Not Leveler_IsOutpost() Or Map_GetInstanceInfo("IsLoading") Then
 		$g_i_WhiteSellMap = -1
 		Return True
 	EndIf
-	If $g_i_WhiteSellMap = Map_GetMapID() Then Return True
+	If Map_GetMapID() = $MAP_SEITUNG Then Leveler_LeaveSeitungSpawn()
+	If $g_i_WhiteSellMap = Map_GetMapID() And Not Leveler_InventoryIsFull() Then Return True
 
 	Local $l_ai_Ids[32]
 	Local $l_i_Bag, $l_i_Slot, $l_p_Item, $l_i_Count = 0
@@ -2361,8 +2568,7 @@ Func Leveler_MaybeSellWhiteDrops()
 
 	Local $l_i_Merchant = Leveler_FindTownMerchant()
 	If $l_i_Merchant = 0 Then
-		Out("[Sell] No merchant in this outpost. Drops stay in the bags.")
-		$g_i_WhiteSellMap = Map_GetMapID()
+		Out("[Sell] No merchant in this outpost yet. Drops stay in the bags.")
 		Return True
 	EndIf
 
@@ -2376,7 +2582,13 @@ Func Leveler_MaybeSellWhiteDrops()
 	Agent_ChangeTarget($l_i_Merchant)
 	Sleep(150)
 	Agent_GoNPC($l_i_Merchant)
-	Sleep(400)
+	If Not Leveler_WaitForMerchantWindow(5000) Then
+		Agent_GoNPC($l_i_Merchant)
+		If Not Leveler_WaitForMerchantWindow(4000) Then
+			Out("[Sell] Merchant window did not open")
+			Return True
+		EndIf
+	EndIf
 
 	Local $l_i_Sold = 0
 	Local $i
@@ -2388,7 +2600,10 @@ Func Leveler_MaybeSellWhiteDrops()
 			Sleep(200)
 		EndIf
 	Next
-	$g_i_WhiteSellMap = Map_GetMapID()
+	If Leveler_CountMerchantSellDrops() = 0 Or Not Leveler_InventoryIsFull() Then
+		$g_i_WhiteSellMap = Map_GetMapID()
+	EndIf
+	If Not Leveler_InventoryIsFull() Then $g_b_LootFullLogged = False
 	Out("[Sell] Sold " & $l_i_Sold & " drop(s)")
 	Return True
 EndFunc
@@ -2685,14 +2900,6 @@ Func Leveler_UseScryingPool()
 	Return False
 EndFunc
 
-; True when Keiran's Bow is in inventory or a weapon set.
-Func Leveler_HasKeiranBow()
-	If Item_FindItemByModelID($MODEL_KEIRAN_BOW) <> 0 Then Return True
-	If Item_GetInventoryInfo("WeaponSet0WeaponModelID") = $MODEL_KEIRAN_BOW Then Return True
-	If Item_GetInventoryInfo("WeaponSet1WeaponModelID") = $MODEL_KEIRAN_BOW Then Return True
-	Return False
-EndFunc
-
 ; Character level from the player agent, then the world context.
 Func Leveler_PlayerLevel()
 	Local $l_i_Level = Agent_GetAgentInfo(-2, "Level")
@@ -2720,6 +2927,8 @@ EndFunc
 
 ; Outpost click-move. Pathfinder on Eye of the North stops short of the Hall portal.
 Func Leveler_OutpostMove($a_f_X, $a_f_Y, $a_i_ExitMap = 0, $a_i_Timeout = 45000)
+	$g_i_OutpostUnstickTries = 0
+	Leveler_OutpostStuckReset()
 	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
@@ -2732,6 +2941,10 @@ Func Leveler_OutpostMove($a_f_X, $a_f_Y, $a_i_ExitMap = 0, $a_i_Timeout = 45000)
 		If $a_i_ExitMap <> 0 And $l_i_Map = $a_i_ExitMap Then Return True
 		If $l_i_Map <> $l_i_StartMap Then Return True
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+		If Leveler_OutpostUnstickIfNeeded() Then
+			$l_h_Timer = TimerInit()
+			ContinueLoop
+		EndIf
 		Map_Move($a_f_X, $a_f_Y, 0)
 		Sleep(250)
 	WEnd
@@ -3183,7 +3396,7 @@ Func Leveler_MoveAndFight($a_f_X, $a_f_Y, $a_i_ArriveRange = 250, $a_i_TimeoutMS
 				Sleep(50)
 			WEnd
 			If $g_b_KilroyRecovery Then ContinueLoop
-			If Not Map_GetInstanceInfo("IsLoading") Then Leveler_LootNearby(0, 1200, 2500)
+			If Not Map_GetInstanceInfo("IsLoading") Then Leveler_LootNearby(0, 1800, 7000)
 			Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
 			$l_h_MoveRefresh = TimerInit()
 		ElseIf TimerDiff($l_h_MoveRefresh) > 2000 Then
