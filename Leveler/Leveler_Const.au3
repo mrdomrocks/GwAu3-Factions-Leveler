@@ -1268,8 +1268,9 @@ Global Const $g_af_BorealIceRoute[102][2] = [ _
 		[3005, -25574], [3080, -25761], [3325, -26241], [3730, -27291], [4130, -27580], [4684, -27869] _
 		]
 ; Eye of the North from the Hall portal, along the Ice Cliff exit.
-; The outpost floor is mesh layer 22. The recorded road stops short of the portal,
-; and a mesh query from the client plane can miss that layer.
+; The outpost floor is mesh layer 22. The client plane there is 18, so a mesh
+; query locked to the client plane misses the floor, and a move sent on layer 22
+; crashes the client. Walk this road, and move on the client plane.
 Global Const $g_af_EotnIceRoute[15][2] = [ _
 		[-4579, 5060], [-1814, 2917], [-964, 2270], [-770, 2038], [-620, 1778], _
 		[-370, 1692], [-120, 1576], [110, 1391], [380, 1201], [655, 1013], _

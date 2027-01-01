@@ -166,6 +166,8 @@ Func Leveler_FindPath($a_f_X, $a_f_Y, $a_v_Obstacles = 0, $a_f_Simplify = 1250)
 	Local $l_i_QueryError = @error
 	; The client plane is not always the mesh layer. Eye of the North's floor is layer 22,
 	; and a query locked to another plane finds no route even though the point is on the mesh.
+	; The returned waypoint layer is still the mesh layer. A move on that layer crashes the client
+	; when it is not the plane the character is standing on.
 	If UBound($l_a_Path) = 0 And $l_i_QueryError = 2 And $l_i_Layer >= 0 Then
 		Out("[Move] No mesh route on plane " & $l_i_Layer & "; retrying with the mesh layer")
 		$l_a_Path = Leveler_QueryPath($l_i_Map, $l_i_Type, $l_f_X, $l_f_Y, -1, $a_f_X, $a_f_Y, $l_p_Obs, $l_i_Count, $a_f_Simplify)
