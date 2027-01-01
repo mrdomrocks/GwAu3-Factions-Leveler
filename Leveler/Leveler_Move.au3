@@ -154,6 +154,70 @@ Func Leveler_ExplorableCoordWalk()
 	Return True
 EndFunc
 
+; Remember the instance a walk started in. A nested walk keeps the outer instance.
+Func Leveler_BeginWalkGuard()
+	If $g_i_LevelerWalkDepth = 0 Then
+		$g_b_LevelerWalkLeft = False
+		$g_i_LevelerWalkMap = Map_GetMapID()
+		$g_b_LevelerWalkFight = Leveler_InFightInstance()
+	EndIf
+	$g_i_LevelerWalkDepth += 1
+	Leveler_NoteWalkInstance()
+EndFunc
+
+Func Leveler_EndWalkGuard()
+	If $g_i_LevelerWalkDepth > 0 Then $g_i_LevelerWalkDepth -= 1
+EndFunc
+
+; Latch a load, a map change, or a fight-instance change. A later return to Gunnar's Hold
+; still counts as having left, so the old Kilroy path does not resume.
+Func Leveler_NoteWalkInstance()
+	If $g_i_LevelerWalkDepth <= 0 Then Return
+	If Map_GetInstanceInfo("IsLoading") Then
+		$g_b_LevelerWalkLeft = True
+		Return
+	EndIf
+	If Map_GetMapID() <> $g_i_LevelerWalkMap Then $g_b_LevelerWalkLeft = True
+	If Leveler_InFightInstance() <> $g_b_LevelerWalkFight Then $g_b_LevelerWalkLeft = True
+EndFunc
+
+; True when a Punch-Out or Kilroy walk should stop instead of continuing its coordinates.
+Func Leveler_FarmWalkBroken()
+	If Not $g_b_FarmMode And Not $g_b_KilroyMode Then Return False
+	Leveler_NoteWalkInstance()
+	If Map_GetInstanceInfo("IsLoading") Then Return True
+	If $g_b_LevelerWalkLeft Then Return True
+	If Leveler_IsPunchoutMap() Then Return False
+	If Map_GetMapID() <> $MAP_GUNNAR Then Return True
+	If Agent_GetAgentPtr(-2) <> 0 And Agent_GetAgentInfo(-2, "IsDead") Then Return True
+	Return False
+EndFunc
+
+; After a downed return, wait until Gunnar's Hold is loaded, the character is up, and XY has settled.
+; Then the farm starts a new walk to Kilroy from that spawn.
+Func Leveler_SettleGunnarFarm()
+	$g_b_KilroyRecovery = False
+	If Map_GetInstanceInfo("IsLoading") Or Map_GetMapID() <> $MAP_GUNNAR Then
+		If Not Leveler_WaitUntilMapReady() And Map_GetMapID() <> $MAP_GUNNAR Then
+			If Not Leveler_Travel($MAP_GUNNAR) Then Return False
+		EndIf
+	EndIf
+	If Map_GetMapID() <> $MAP_GUNNAR Then
+		If Not Leveler_Travel($MAP_GUNNAR) Then Return False
+	EndIf
+	If Not Leveler_WaitOutpostSettled($MAP_GUNNAR) Then Return False
+	Local $l_h_Alive = TimerInit()
+	While Agent_GetAgentPtr(-2) <> 0 And Agent_GetAgentInfo(-2, "IsDead") And TimerDiff($l_h_Alive) < 15000
+		If $g_b_LevelerPaused Then Return False
+		Sleep(250)
+	WEnd
+	If Agent_GetAgentPtr(-2) <> 0 And Agent_GetAgentInfo(-2, "IsDead") Then Return False
+	If Not Leveler_WaitStablePosition() Then Return False
+	$g_b_LevelerWalkLeft = False
+	$g_i_LevelerWalkDepth = 0
+	Return Map_GetMapID() = $MAP_GUNNAR And Leveler_IsOutpost()
+EndFunc
+
 ; $a_b_Combat True = fight while walking. False is ignored in explorables.
 ; Outposts never fight. Returns True if we arrived or the map changed.
 ; Explorables walk the destination coordinate first. The mesh is used when that walk stalls.
@@ -165,10 +229,27 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 		Leveler_OutpostStuckReset()
 	EndIf
 	If $g_b_LevelerPaused Then Return False
+	Leveler_BeginWalkGuard()
+	; Punch-Out farming stays in Gunnar's Hold. Norrhart is the Savage Nornbear fight.
+	If Leveler_FarmWalkBroken() Then
+		Out("[Farm] Kilroy walk left Gunnar's Hold or the character is down. Stopping the path.")
+		Leveler_EndWalkGuard()
+		Return False
+	EndIf
 	If $g_b_KilroyMode Or $g_b_FarmMode Or Leveler_IsPunchoutMap() Then Leveler_HandleKilroyDeath()
-	If Leveler_IsWiped() Then Return False
+	If Leveler_IsWiped() Then
+		Leveler_EndWalkGuard()
+		Return False
+	EndIf
 	; A path built from the previous map's XY aims at the wrong place on this one.
-	If Not Leveler_WaitForLivePosition() Then Return False
+	If Not Leveler_WaitForLivePosition() Then
+		Leveler_EndWalkGuard()
+		Return False
+	EndIf
+	If Leveler_FarmWalkBroken() Then
+		Leveler_EndWalkGuard()
+		Return False
+	EndIf
 
 	If Leveler_ShouldFightHere() Then
 		$a_b_Combat = True
@@ -178,13 +259,19 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 
 	; Punch-out arenas: AU3 Runner_MoveAndFight (walk, clear foes, resume). No Pathfinder/UAI.
 	If Leveler_IsPunchoutMap() And $a_b_Combat Then
-		Return Leveler_MoveAndFight($a_f_X, $a_f_Y)
+		Local $l_b_Punch = Leveler_MoveAndFight($a_f_X, $a_f_Y)
+		Leveler_EndWalkGuard()
+		Return $l_b_Punch
 	EndIf
 
 	; A shortest mesh walk on these roads leaves the pathing mesh. Follow the recorded road instead.
 	If Not $g_b_LevelerRoadWalk And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= 500 Then
 		Local $l_i_Road = Leveler_TryWalkRoad($a_f_X, $a_f_Y, $a_b_Combat)
-		If $l_i_Road <> 0 Then Return $l_i_Road > 0
+		If $l_i_Road <> 0 Then
+			Local $l_b_Road = $l_i_Road > 0 And Not Leveler_FarmWalkBroken()
+			Leveler_EndWalkGuard()
+			Return $l_b_Road
+		EndIf
 	EndIf
 
 	Local $l_i_StartMap = Map_GetMapID()
@@ -222,10 +309,24 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 		$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 90000, $a_b_Combat)
 	EndIf
 
-	If Map_GetMapID() <> $l_i_StartMap Then Return True
-	If Leveler_IsWiped() Then Return False
+	If Leveler_FarmWalkBroken() Then
+		Leveler_EndWalkGuard()
+		Return False
+	EndIf
+	If Map_GetMapID() <> $l_i_StartMap Then
+		Leveler_EndWalkGuard()
+		Return True
+	EndIf
+	If Leveler_IsWiped() Then
+		Leveler_EndWalkGuard()
+		Return False
+	EndIf
 	If $a_b_Combat And Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then Leveler_LootNearby(0, 1800, 7000)
-	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then
+		Leveler_EndWalkGuard()
+		Return True
+	EndIf
+	Leveler_EndWalkGuard()
 	Return $l_b_Ok
 EndFunc
 
@@ -385,7 +486,7 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 
 	While TimerDiff($l_h_Timer) < 180000
 		If $g_b_LevelerPaused Then Return False
-		If Leveler_IsWiped() Then Return False
+		If Leveler_IsWiped() Or Leveler_FarmWalkBroken() Then Return False
 		If Leveler_SkipCinematic() Then
 			Sleep(250)
 			ContinueLoop
@@ -586,7 +687,8 @@ Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = Fals
 	Local $l_b_TriedOtherPlane = False
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
-		If Leveler_IsWiped() Then Return False
+		If Leveler_IsWiped() Or Leveler_FarmWalkBroken() Then Return False
+		If Map_GetInstanceInfo("IsLoading") And ($g_b_FarmMode Or $g_b_KilroyMode) Then Return False
 		If Leveler_SkipCinematic() Then
 			$l_h_Best = TimerInit()
 			Sleep(250)
@@ -1102,6 +1204,17 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 		EndIf
 		Out("[Move] Rezoning map " & $a_i_MapID & " to reset position")
 		If Map_RndTravel($a_i_MapID, True, True) Then
+			; District travel keeps the same map id. The next walk must not use the position from before the swap.
+			; Gunnar's Hold paths built from that position pass through the Norrhart portal.
+			If Not Leveler_WaitUntilMapReady() Then Return False
+			If Not Leveler_WaitPositionLeft($l_f_FromX, $l_f_FromY) Then
+				Local $l_f_NowX = Agent_GetAgentInfo(-2, "X")
+				Local $l_f_NowY = Agent_GetAgentInfo(-2, "Y")
+				If Not Leveler_ClientIsReady() Or Leveler_PositionIsBlank($l_f_NowX, $l_f_NowY) Then Return False
+				If Abs($l_f_NowX - $l_f_FromX) <= 80 And Abs($l_f_NowY - $l_f_FromY) <= 80 Then Return False
+			EndIf
+			$g_b_LevelerHaveLivePos = False
+			Leveler_RememberLivePosition()
 			If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then Return Leveler_LeaveSeitungSpawn()
 			Return True
 		EndIf
@@ -1192,6 +1305,7 @@ EndFunc
 ; After a portal the map id or instance changes first, and the old XY must stay frozen until the new one arrives.
 ; Cho and Zen can keep the outpost map id, so the fight instance is part of that check.
 Func Leveler_RememberLivePosition()
+	Leveler_NoteWalkInstance()
 	If Not Leveler_ClientIsReady() Then Return
 	Local $l_i_Map = Map_GetMapID()
 	Local $l_b_Fight = Leveler_InFightInstance()
@@ -1233,6 +1347,38 @@ Func Leveler_WaitPositionLeft($a_f_X, $a_f_Y, $a_i_Timeout = 12000)
 		Sleep(100)
 	WEnd
 	Out("[Move] Position stayed at " & Round($a_f_X) & ", " & Round($a_f_Y) & " after the instance changed")
+	Return False
+EndFunc
+
+; Wait until XY is a real, steady position. Used after a death return, when the map id can
+; already be Gunnar's Hold while the previous path is still the one to stop.
+Func Leveler_WaitStablePosition($a_i_Timeout = 12000)
+	Local $l_h_Timer = TimerInit()
+	Local $l_b_Have = False
+	Local $l_f_StableX = 0
+	Local $l_f_StableY = 0
+	Local $l_h_Stable = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Then Return False
+		If Leveler_ClientIsReady() And Not Map_GetInstanceInfo("IsLoading") Then
+			Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+			Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+			If Not Leveler_PositionIsBlank($l_f_X, $l_f_Y) Then
+				If Not $l_b_Have Or Abs($l_f_X - $l_f_StableX) > 40 Or Abs($l_f_Y - $l_f_StableY) > 40 Then
+					$l_b_Have = True
+					$l_f_StableX = $l_f_X
+					$l_f_StableY = $l_f_Y
+					$l_h_Stable = TimerInit()
+				ElseIf TimerDiff($l_h_Stable) >= 1000 Then
+					$g_b_LevelerHaveLivePos = False
+					Leveler_RememberLivePosition()
+					Return $g_b_LevelerHaveLivePos
+				EndIf
+			EndIf
+		EndIf
+		Sleep(100)
+	WEnd
+	Out("[Move] Position did not settle after returning to the outpost")
 	Return False
 EndFunc
 
@@ -2021,7 +2167,8 @@ EndFunc
 ; True when the party is defeated.
 ; In a mission the player can be revived, so a death waits and is a wipe only after defeat.
 Func Leveler_IsWiped()
-	If Leveler_IsPunchoutMap() Or $g_b_FarmMode Then Return False
+	; Punch-Out knockdowns stand back up. A death in Norrhart during the farm is a wipe.
+	If Leveler_IsPunchoutMap() Then Return False
 	If Map_GetInstanceInfo("IsLoading") Then Return False
 	If Party_GetPartyContextInfo("IsDefeated") Then Return True
 	If Leveler_InMissionInstance() Then
@@ -2055,9 +2202,9 @@ Func Leveler_WaitMissionRevive()
 EndFunc
 
 ; Dead in an explorable while the party still fights. Missions wait in Leveler_IsWiped, and
-; the farm and punch-out maps have their own recovery.
+; punch-out maps stand back up with skill 8.
 Func Leveler_IsDownOnWalk()
-	If $g_b_KilroyMode Or $g_b_FarmMode Or Leveler_IsPunchoutMap() Then Return False
+	If Leveler_IsPunchoutMap() Then Return False
 	If Map_GetInstanceInfo("IsLoading") Or Not Leveler_InFightInstance() Then Return False
 	Return Agent_GetAgentInfo(-2, "IsDead") <> 0
 EndFunc
@@ -2101,6 +2248,7 @@ EndFunc
 ; One fight tick at the player's current position.
 ; Punch-out maps use brawling skills (old Kilroy_Fight); everywhere else uses UtilityAI.
 Func Leveler_CombatTick()
+	Leveler_NoteWalkInstance()
 	Leveler_ConsumableTick()
 	Leveler_SummonTick()
 	If Leveler_SkipCinematic() Then Return
@@ -2114,6 +2262,7 @@ Func Leveler_CombatTick()
 	If Not Leveler_ShouldFightHere() Then Return
 	If Not Leveler_PrepareCombatAI() Then Return
 	Leveler_UAI_Fight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $LEVELER_AGGRO, $LEVELER_FIGHT_RANGE_OUT)
+	Leveler_NoteWalkInstance()
 EndFunc
 
 ; Drop cached enemy names when the map changes. Agent ids are reused.
@@ -3324,7 +3473,11 @@ EndFunc
 ; Energy at 0: skill 8 until the bar is 100% of MaxEnergy. The maximum grows as foes die.
 Func Leveler_KilroyRecoverTick()
 	If Map_GetInstanceInfo("IsLoading") Then Return False
-	If Not $g_b_KilroyMode And Not $g_b_FarmMode And Not Leveler_IsPunchoutMap() Then Return False
+	; Stand Up belongs to the punch-out instance. A downed return to Gunnar's Hold must not keep skill 8 going while the Kilroy path resumes.
+	If Not Leveler_IsPunchoutMap() Then
+		$g_b_KilroyRecovery = False
+		Return False
+	EndIf
 
 	Local $l_f_Energy = Agent_GetAgentInfo(-2, "CurrentEnergy")
 	Local $l_f_MaxEnergy = Agent_GetAgentInfo(-2, "MaxEnergy")
@@ -3474,7 +3627,7 @@ EndFunc
 ; A mission death does not resign: the player can be revived. $a_b_LeaveMission resigns
 ; only when the mission itself has failed and the party has to leave.
 Func Leveler_RecoverWipe($a_b_LeaveMission = False)
-	If $g_b_FarmMode Or $g_b_KilroyMode Or Leveler_IsPunchoutMap() Then
+	If Leveler_IsPunchoutMap() Then
 		Out("[Recover] Downed in punch-out. Staying in the instance and using skill 8.")
 		Leveler_HandleKilroyDeath()
 		Return True
