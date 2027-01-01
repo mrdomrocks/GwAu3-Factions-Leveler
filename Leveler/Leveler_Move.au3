@@ -2786,14 +2786,6 @@ Func Leveler_UseScryingPool()
 	Return False
 EndFunc
 
-; True when Keiran's Bow is in inventory or a weapon set.
-Func Leveler_HasKeiranBow()
-	If Item_FindItemByModelID($MODEL_KEIRAN_BOW) <> 0 Then Return True
-	If Item_GetInventoryInfo("WeaponSet0WeaponModelID") = $MODEL_KEIRAN_BOW Then Return True
-	If Item_GetInventoryInfo("WeaponSet1WeaponModelID") = $MODEL_KEIRAN_BOW Then Return True
-	Return False
-EndFunc
-
 ; Character level from the player agent, then the world context.
 Func Leveler_PlayerLevel()
 	Local $l_i_Level = Agent_GetAgentInfo(-2, "Level")

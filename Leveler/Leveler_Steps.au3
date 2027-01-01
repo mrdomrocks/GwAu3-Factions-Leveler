@@ -3847,7 +3847,7 @@ Func Leveler_EnterHallOfMonuments()
 	Return False
 EndFunc
 
-; Unlock the Hall of Monuments pool and take Keiran's Bow.
+; Unlock the Hall of Monuments pool.
 Func Leveler_Step_UnlockEotnPool()
 	$g_s_CurrentHeader = "Unlock Eye of the North Pool"
 	Out("=== " & $g_s_CurrentHeader & " ===")
@@ -3889,14 +3889,9 @@ Func Leveler_Step_UnlockEotnPool()
 
 	Leveler_TalkHomHero($MODEL_GWEN, $GWEN_HOM_X, $GWEN_HOM_Y, $DIALOG_GWEN_TAPESTRY, "Gwen")
 	Leveler_TalkHomHero($MODEL_GWEN, $GWEN_HOM_X, $GWEN_HOM_Y, $DIALOG_VANGUARD_STEP, "Gwen")
-	If Not Leveler_HasKeiranBow() Then
-		Leveler_TalkHomHero($MODEL_GWEN, $GWEN_HOM_X, $GWEN_HOM_Y, $DIALOG_KEIRAN_BOW, "Gwen")
-	EndIf
 	Leveler_TalkHomHero($MODEL_OGDEN, $OGDEN_HOM_X, $OGDEN_HOM_Y, $DIALOG_OGDEN_ALLIES, "Ogden Stonehealer")
 	Leveler_TalkHomHero($MODEL_VEKK, $VEKK_HOM_X, $VEKK_HOM_Y, $DIALOG_VEKK_ASURA, "Vekk")
 
-	Local $l_i_Bow = Item_FindItemByModelID($MODEL_KEIRAN_BOW)
-	If $l_i_Bow <> 0 Then Item_EquipItem($l_i_Bow)
 	If Not Leveler_HomHeroesTalked() Then
 		Out("[Step] HoM hero quests are not all in the log yet. Retrying hero dialogs next pass.")
 		Return False
@@ -4519,8 +4514,6 @@ Func Leveler_RunPunchClownInstance()
 	If Leveler_HasQuest($QUEST_PUNCH_CLOWN) Then
 		Leveler_QuestLoop($QUEST_PUNCH_CLOWN, 17341.00, -4796.00, $DIALOG_PUNCH_COMPLETE, "complete")
 	EndIf
-	Sleep(800)
-	If Leveler_ClientIsReady() And Not Map_GetInstanceInfo("IsLoading") Then Leveler_EquipModel($MODEL_KEIRAN_BOW)
 	Return True
 EndFunc
 
