@@ -266,6 +266,13 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 		EndIf
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
 		Leveler_RememberLivePosition()
+		If Leveler_IsDownOnWalk() Then
+			If Not Leveler_WaitWalkRevive() Then Return False
+			$l_h_Timer = TimerInit()
+			$l_h_Best = TimerInit()
+			$l_h_Stuck = TimerInit()
+			ContinueLoop
+		EndIf
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
 
 		If $a_b_Combat Or $g_b_SpiritRiftWatch Then
@@ -851,6 +858,9 @@ EndFunc
 
 ; Pathfinder to a portal, then walk through it.
 Func Leveler_PathToExit($a_f_X, $a_f_Y, $a_i_MapID, $a_b_Combat = False)
+	; The walk up to the portal can already have gone through it.
+	If Map_GetInstanceInfo("IsLoading") And Not Leveler_WaitUntilMapReady() Then Return False
+	If Map_GetMapID() = $a_i_MapID Then Return Leveler_WaitUntilMapReady()
 	Out("[Path] Pathfinder to portal " & Round($a_f_X) & ", " & Round($a_f_Y) & " → map " & $a_i_MapID)
 	Leveler_RememberLivePosition()
 	If Not Leveler_WaitForLivePosition() Then Return False
@@ -1830,6 +1840,28 @@ Func Leveler_WaitMissionRevive()
 	WEnd
 	Out("[Step] Revived. Continuing the mission.")
 	Return True
+EndFunc
+
+; Dead in an explorable while the party still fights. Missions wait in Leveler_IsWiped, and
+; the farm and punch-out maps have their own recovery.
+Func Leveler_IsDownOnWalk()
+	If $g_b_KilroyMode Or $g_b_FarmMode Or Leveler_IsPunchoutMap() Then Return False
+	If Map_GetInstanceInfo("IsLoading") Or Not Leveler_InFightInstance() Then Return False
+	Return Agent_GetAgentInfo(-2, "IsDead") <> 0
+EndFunc
+
+; Stay put until the party revives the character. False if it wiped or nobody did in time.
+Func Leveler_WaitWalkRevive($a_i_Timeout = 120000)
+	Out("[Move] Dead at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ". Waiting for the party to revive")
+	Local $l_i_StartMap = Map_GetMapID()
+	Local $l_h_Timer = TimerInit()
+	While TimerDiff($l_h_Timer) < $a_i_Timeout
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $l_i_StartMap Or Not Leveler_IsDownOnWalk() Then Return True
+		Sleep(250)
+	WEnd
+	Out("[Move] Nobody revived the character")
+	Return False
 EndFunc
 
 ; Dynamic obstacles for Pathfinder_MoveTo. Living enemies in detection range.
