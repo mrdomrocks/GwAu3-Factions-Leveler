@@ -4,6 +4,7 @@
 ; Fire Imp comes from the Igneous Summoning Stone. That stone is only usable below level 20.
 ; /bonus is posted in chat in town. A newer account receives the stone. An older account receives the bonus weapons
 ; listed at https://wiki.guildwars.com/wiki/Bonus_item, and the stone only when that account unlocked it.
+; Weapons added by that /bonus are destroyed. The Igneous Summoning Stone stays.
 
 Global Const $LEVELER_SUMMON_COUNT = 22
 Global Const $LEVELER_FIRE_IMP_INDEX = 1
@@ -69,7 +70,7 @@ Global $g_h_SummonBonus = 0
 Global $g_b_SummonBonusPosted = False
 Global $g_i_SummonBonusTries = 0
 Global $g_b_SummonBonusSettled = False
-Global $g_i_SummonWeaponsBefore = 0
+Global $g_s_SummonBagIdsBefore = "|"
 Global $g_i_SummonMap = 0
 Global $g_s_SummonNoted = "|"
 Global $g_b_SummonBusy = False
@@ -116,7 +117,7 @@ Func Leveler_SummonSave()
 	$g_b_SummonBonusPosted = False
 	$g_i_SummonBonusTries = 0
 	$g_b_SummonBonusSettled = False
-	$g_i_SummonWeaponsBefore = 0
+	$g_s_SummonBagIdsBefore = "|"
 	If $g_i_SummonPick = 0 Then
 		Out("Consumable summon is off.")
 	Else
@@ -241,47 +242,73 @@ Func Leveler_SummonIsBonusWeapon($a_p_Item)
 	Return False
 EndFunc
 
-Func Leveler_SummonBonusWeaponCount()
-	Local $l_i_Count = 0
+Func Leveler_SummonBagIdSnapshot()
+	Local $l_s_Ids = "|"
 	Local $l_ai_Bags[4] = [$GC_I_INVENTORY_BACKPACK, $GC_I_INVENTORY_BELT_POUCH, $GC_I_INVENTORY_BAG1, $GC_I_INVENTORY_BAG2]
 	Local $b, $i
 	For $b = 0 To 3
 		Local $l_ap_Items = Item_GetBagItemArray($l_ai_Bags[$b])
 		If Not IsArray($l_ap_Items) Then ContinueLoop
 		For $i = 1 To $l_ap_Items[0]
-			If Leveler_SummonIsBonusWeapon($l_ap_Items[$i]) Then $l_i_Count += 1
+			$l_s_Ids &= Item_GetItemInfoByPtr($l_ap_Items[$i], "ItemID") & "|"
 		Next
 	Next
-	Return $l_i_Count
+	Return $l_s_Ids
+EndFunc
+
+; Destroy bonus weapons that were not in the bags before /bonus. The Igneous Summoning Stone is left in place.
+; Weapons already in the bags stay, because starter weapons are also customized and cannot be sold.
+Func Leveler_SummonDestroyNewBonusWeapons()
+	Local $l_ai_Destroy[1] = [0]
+	Local $l_ai_Bags[4] = [$GC_I_INVENTORY_BACKPACK, $GC_I_INVENTORY_BELT_POUCH, $GC_I_INVENTORY_BAG1, $GC_I_INVENTORY_BAG2]
+	Local $b, $i
+	For $b = 0 To 3
+		Local $l_ap_Items = Item_GetBagItemArray($l_ai_Bags[$b])
+		If Not IsArray($l_ap_Items) Then ContinueLoop
+		For $i = 1 To $l_ap_Items[0]
+			Local $l_p_Item = $l_ap_Items[$i]
+			If Item_GetItemInfoByPtr($l_p_Item, "ModelID") = $GC_I_MODELID_IGNEOUS_SUMMONING_STONE Then ContinueLoop
+			If Item_GetItemInfoByPtr($l_p_Item, "Equipped") <> 0 Then ContinueLoop
+			If Not Leveler_SummonIsBonusWeapon($l_p_Item) Then ContinueLoop
+			Local $l_i_Item = Item_GetItemInfoByPtr($l_p_Item, "ItemID")
+			If $l_i_Item = 0 Then ContinueLoop
+			If StringInStr($g_s_SummonBagIdsBefore, "|" & $l_i_Item & "|") Then ContinueLoop
+			$l_ai_Destroy[0] += 1
+			ReDim $l_ai_Destroy[$l_ai_Destroy[0] + 1]
+			$l_ai_Destroy[$l_ai_Destroy[0]] = $l_i_Item
+		Next
+	Next
+	For $i = 1 To $l_ai_Destroy[0]
+		Item_DestroyItem($l_ai_Destroy[$i])
+		Sleep(200)
+	Next
+	Return $l_ai_Destroy[0]
 EndFunc
 
 ; In town, post /bonus when Fire Imp is selected and the Igneous Summoning Stone is missing.
 ; New accounts receive the stone. Older accounts receive bonus weapons, and the stone only if it was unlocked.
+; Bonus weapons added by that command are destroyed. The stone stays.
 Func Leveler_SummonEnsureFireImpStone()
 	If $g_i_SummonPick <> $LEVELER_FIRE_IMP_INDEX Then Return
 	Local $l_i_Level = Leveler_PlayerLevel()
 	If $l_i_Level < 1 Or $l_i_Level >= 20 Then Return
-	If Leveler_SummonHasFireImpStone() Then
-		If $g_b_SummonBonusPosted And Not $g_b_SummonBonusSettled Then
-			$g_b_SummonBonusSettled = True
-			Out("[Summon] /bonus added the Igneous Summoning Stone.")
-		EndIf
-		Return
-	EndIf
+	If Leveler_SummonHasFireImpStone() And Not $g_b_SummonBonusPosted Then Return
 	If $g_b_SummonBonusSettled Then Return
 	If Not Leveler_IsOutpost() Then Return
 	If $g_b_SummonBonusPosted And TimerDiff($g_h_SummonBonus) < $LEVELER_SUMMON_BONUS_MS Then Return
 
 	If $g_b_SummonBonusPosted Then
-		Local $l_i_Weapons = Leveler_SummonBonusWeaponCount()
-		If $l_i_Weapons > $g_i_SummonWeaponsBefore Then
+		Local $l_b_Stone = Leveler_SummonHasFireImpStone()
+		Local $l_i_Destroyed = Leveler_SummonDestroyNewBonusWeapons()
+		If $l_b_Stone Then
 			$g_b_SummonBonusSettled = True
-			Out("[Summon] /bonus added bonus weapons. This account did not receive the Igneous Summoning Stone.")
+			Out("[Summon] /bonus added the Igneous Summoning Stone.")
+			If $l_i_Destroyed > 0 Then Out("[Summon] Destroyed " & $l_i_Destroyed & " bonus weapon(s). The Igneous Summoning Stone stays.")
 			Return
 		EndIf
-		If $l_i_Weapons > 0 And $g_i_SummonBonusTries >= 3 Then
+		If $l_i_Destroyed > 0 Then
 			$g_b_SummonBonusSettled = True
-			Out("[Summon] Bonus weapons are in the bags. The Igneous Summoning Stone was not added.")
+			Out("[Summon] Destroyed " & $l_i_Destroyed & " bonus weapon(s) from /bonus. This account did not receive the Igneous Summoning Stone.")
 			Return
 		EndIf
 		If $g_i_SummonBonusTries >= 3 Then
@@ -291,7 +318,7 @@ Func Leveler_SummonEnsureFireImpStone()
 		EndIf
 	EndIf
 
-	$g_i_SummonWeaponsBefore = Leveler_SummonBonusWeaponCount()
+	If Not $g_b_SummonBonusPosted Then $g_s_SummonBagIdsBefore = Leveler_SummonBagIdSnapshot()
 	$g_i_SummonBonusTries += 1
 	$g_b_SummonBonusPosted = True
 	$g_h_SummonBonus = TimerInit()
