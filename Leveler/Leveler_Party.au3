@@ -413,7 +413,8 @@ Func Leveler_PrepareHeroTeam($a_ai_Hench = 0, $a_b_Olias = False, $a_b_EquipPlay
 	Local $l_b_Builds = $l_b_Heroes And Leveler_HeroTeamBuildsEquipped($a_b_Olias)
 	Local $l_b_Hench = True
 	If $l_i_WantHench > 0 Then $l_b_Hench = Leveler_HenchmanCount() >= $l_i_WantHench
-	Local $l_b_Player = True 	If $a_b_EquipPlayer Then $l_b_Player = Leveler_PlayerBuildReady()
+	Local $l_b_Player = True
+	If $a_b_EquipPlayer Then $l_b_Player = Leveler_PlayerBuildReady()
 
 	If $l_b_Heroes And $l_b_Builds And $l_b_Hench And $l_b_Player Then
 		Leveler_LogHeroTeamCheck($a_b_Olias, $l_i_WantHench)
