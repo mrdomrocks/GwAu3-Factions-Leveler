@@ -57,53 +57,47 @@ For $i = 1 To $CmdLine[0]
 Next
 
 #Region GUI
-$g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 640, 480, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
+$g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 640, 520, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
 GUISetBkColor(0xEAEAEA, $g_h_MainGui)
-GUICtrlCreateGroup("Factions Leveler", 8, 8, 624, 464)
+GUICtrlCreateTab(8, 8, 624, 504)
+GUICtrlCreateTabItem("Leveler")
 
 Global $g_h_NameCombo
 If $GC_B_LOAD_LOGGED_CHARS Then
-	$g_h_NameCombo = GUICtrlCreateCombo("", 24, 32, 180, 25, BitOR($CBS_DROPDOWN, $CBS_AUTOHSCROLL))
+	$g_h_NameCombo = GUICtrlCreateCombo("", 24, 40, 180, 25, BitOR($CBS_DROPDOWN, $CBS_AUTOHSCROLL))
 	Leveler_FillNameCombo()
 Else
-	$g_h_NameCombo = GUICtrlCreateInput($g_s_MainCharName, 24, 32, 180, 25)
+	$g_h_NameCombo = GUICtrlCreateInput($g_s_MainCharName, 24, 40, 180, 25)
 EndIf
 
-$g_h_OnTopCheckbox = GUICtrlCreateCheckbox("On Top", 220, 31, 60, 24)
+$g_h_OnTopCheckbox = GUICtrlCreateCheckbox("On Top", 220, 39, 60, 24)
 GUICtrlSetState($g_h_OnTopCheckbox, $GUI_CHECKED)
 GUICtrlSetOnEvent($g_h_OnTopCheckbox, "GuiButtonHandler")
 
-$g_h_DebugCheckbox = GUICtrlCreateCheckbox("Debug", 286, 31, 56, 24)
+$g_h_DebugCheckbox = GUICtrlCreateCheckbox("Debug", 286, 39, 56, 24)
 GUICtrlSetOnEvent($g_h_DebugCheckbox, "GuiButtonHandler")
 
-$g_h_InfKitCheckbox = GUICtrlCreateCheckbox("Inf Ident/Salvage Pick Up", 348, 31, 260, 24)
+$g_h_InfKitCheckbox = GUICtrlCreateCheckbox("Inf Ident/Salvage Pick Up", 348, 39, 260, 24)
 GUICtrlSetOnEvent($g_h_InfKitCheckbox, "GuiButtonHandler")
 
-$g_h_AutoSellCheckbox = GUICtrlCreateCheckbox("Auto Sell", 24, 104, 90, 22)
+$g_h_AutoSellCheckbox = GUICtrlCreateCheckbox("Auto Sell", 24, 112, 200, 22)
 GUICtrlSetOnEvent($g_h_AutoSellCheckbox, "GuiButtonHandler")
 
-GUICtrlCreateLabel("Summon:", 118, 107, 52, 18)
-$g_h_SummonCombo = GUICtrlCreateCombo("", 170, 102, 190, 25, BitOR($CBS_DROPDOWNLIST, $WS_VSCROLL))
-GUICtrlSetData($g_h_SummonCombo, Leveler_SummonChoices(), Leveler_SummonSavedName())
-GUICtrlSetOnEvent($g_h_SummonCombo, "GuiButtonHandler")
-GUICtrlSetTip($g_h_SummonCombo, "Summoning stone to use in explorables and missions. Fire Imp needs the Igneous Summoning Stone and a character below level 20.")
-Leveler_SummonRead()
-
-$g_h_StartButton = GUICtrlCreateButton("Start", 24, 72, 80, 25)
+$g_h_StartButton = GUICtrlCreateButton("Start", 24, 76, 80, 25)
 GUICtrlSetOnEvent($g_h_StartButton, "GuiButtonHandler")
 
-$g_h_PauseButton = GUICtrlCreateButton("Pause", 112, 72, 80, 25)
+$g_h_PauseButton = GUICtrlCreateButton("Pause", 112, 76, 80, 25)
 GUICtrlSetOnEvent($g_h_PauseButton, "GuiButtonHandler")
 GUICtrlSetState($g_h_PauseButton, $GUI_DISABLE)
 ; Keep Enter from activating Pause once Start is disabled.
 Global $g_h_DummyDefault = GUICtrlCreateButton("", -200, -200, 1, 1)
 GUICtrlSetState($g_h_DummyDefault, BitOR($GUI_HIDE, $GUI_DEFBUTTON))
 
-$g_h_RefreshButton = GUICtrlCreateButton("Refresh", 200, 72, 80, 25)
+$g_h_RefreshButton = GUICtrlCreateButton("Refresh", 200, 76, 80, 25)
 GUICtrlSetOnEvent($g_h_RefreshButton, "GuiButtonHandler")
 
-GUICtrlCreateLabel("Progress:", 300, 76, 80, 20)
-$g_h_StepList = GUICtrlCreateListView("Step", 384, 72, 230, 388, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOCOLUMNHEADER, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
+GUICtrlCreateLabel("Progress:", 300, 80, 80, 20)
+$g_h_StepList = GUICtrlCreateListView("Step", 384, 40, 230, 456, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOCOLUMNHEADER, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
 _GUICtrlListView_SetExtendedListViewStyle($g_h_StepList, $LVS_EX_FULLROWSELECT)
 _GUICtrlListView_SetColumnWidth($g_h_StepList, 0, 206)
 For $i = 0 To $LEVELER_STEP_COUNT - 1
@@ -117,11 +111,13 @@ GUIRegisterMsg($WM_NOTIFY, "Leveler_WM_NOTIFY")
 Global Const $LEVELER_TAG_NMLVCUSTOMDRAW = $tagNMHDR & ";dword dwDrawStage;handle hdc;int Left;int Top;int Right;int Bottom;dword_ptr dwItemSpec;uint uItemState;lparam lItemlParam;dword clrText;dword clrTextBk;int iSubItem"
 
 ; Same plain Edit pane as the Zaishen Runner log. The API must not write into it directly.
-$g_h_LogEdit = GUICtrlCreateEdit("", 16, 154, 356, 306, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
+$g_h_LogEdit = GUICtrlCreateEdit("", 16, 144, 356, 352, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
 $g_h_EditText = 0
 $g_s_Log_Callback = "Leveler_LogCallback"
 
-GUICtrlCreateGroup("", -99, -99, 1, 1)
+GUICtrlCreateTabItem("Consumables")
+Leveler_SummonCreateGui()
+GUICtrlCreateTabItem("")
 GUISetOnEvent($GUI_EVENT_CLOSE, "_Exit")
 GUISetState(@SW_SHOW)
 #EndRegion GUI
@@ -652,7 +648,7 @@ Func GuiButtonHandler()
 				Out("Auto Sell is off.")
 			EndIf
 
-		Case $g_h_SummonCombo
+		Case $g_h_FireImpCheckbox
 			Leveler_SummonSave()
 
 		Case $GUI_EVENT_CLOSE
