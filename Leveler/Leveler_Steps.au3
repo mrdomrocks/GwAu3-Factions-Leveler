@@ -3410,12 +3410,20 @@ Func Leveler_MastersBurdenSpeakGreico()
 			Sleep(400)
 			ContinueLoop
 		EndIf
-		Local $l_i_Greico = Leveler_GetAgentByName("Greico")
+		; Names can decode a moment after the walk. Greico is also skipped by town-NPC lookup.
+		Local $l_i_Greico = 0
+		Local $l_i_Find
+		For $l_i_Find = 1 To 8
+			$l_i_Greico = Leveler_GetGreico()
+			If $l_i_Greico <> 0 Then ExitLoop
+			Sleep(250)
+		Next
 		If $l_i_Greico = 0 Then
 			Out("[Step] Headmaster Greico is not at " & $GREICO_DOCKS_X & ", " & $GREICO_DOCKS_Y)
 			Sleep(500)
 			ContinueLoop
 		EndIf
+		Out("[Step] Headmaster Greico allegiance " & Agent_GetAgentInfo($l_i_Greico, "Allegiance") & " at " & Round(Agent_GetAgentInfo($l_i_Greico, "X")) & ", " & Round(Agent_GetAgentInfo($l_i_Greico, "Y")))
 		If Not Leveler_TalkAgentQuest($l_i_Greico, $QUEST_MASTERS_BURDEN, $DIALOG_BURDEN_STEP2, "step") Then
 			Sleep(500)
 			ContinueLoop

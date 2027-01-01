@@ -1479,6 +1479,33 @@ EndFunc
 #Region Agents
 ; Name / model lookup and talk helpers.
 
+; Headmaster Greico on Kaineng Docks is a quest ally. Town-NPC lookup skips him.
+Func Leveler_GetGreico()
+	Local $l_i_Named = Leveler_GetQuestNpcByName("Greico")
+	If $l_i_Named <> 0 Then Return $l_i_Named
+
+	Local $l_i_Marked = 0
+	Local $l_f_Marked = 400
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $l_i_Me = Agent_GetMyID()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If $i = $l_i_Me Or Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "IsNPC") Then ContinueLoop
+		If Leveler_IsPartyAgent($i) Then ContinueLoop
+		Local $l_i_Allegiance = Agent_GetAgentInfo($i, "Allegiance")
+		If $l_i_Allegiance <> $GC_I_ALLEGIANCE_NPC And $l_i_Allegiance <> $GC_I_ALLEGIANCE_ALLY Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "HasQuest") Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($GREICO_DOCKS_X, $GREICO_DOCKS_Y, $i)
+		If $l_f_Dist < $l_f_Marked Then
+			$l_f_Marked = $l_f_Dist
+			$l_i_Marked = $i
+		EndIf
+	Next
+	Return $l_i_Marked
+EndFunc
+
 ; Quest allies are not always town-NPC allegiance. "Su" must match exactly.
 Func Leveler_GetQuestNpcByName($a_s_Name, $a_b_Exact = False)
 	Local $l_i_Max = Agent_GetMaxAgents()

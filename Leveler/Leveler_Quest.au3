@@ -129,7 +129,7 @@ Func Leveler_QuestTalk($a_f_X, $a_f_Y, $a_i_QuestID, $a_s_Mode, $a_i_Dialog, $a_
 	; A Master's Burden talks to First Mate Xiang in Seitung and Headmaster Greico on the docks.
 	If $l_i_Npc = 0 And $a_i_QuestID = $QUEST_MASTERS_BURDEN Then
 		If Map_GetMapID() = $MAP_SEITUNG Then $l_i_Npc = Leveler_GetAgentByName("Xiang")
-		If Map_GetMapID() = $MAP_KAINENG_DOCKS Then $l_i_Npc = Leveler_GetAgentByName("Greico")
+		If Map_GetMapID() = $MAP_KAINENG_DOCKS Then $l_i_Npc = Leveler_GetGreico()
 	EndIf
 	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_ResolveTalkNpc($a_f_X, $a_f_Y, $a_i_NpcModel)
 	If $l_i_Npc = 0 Then
