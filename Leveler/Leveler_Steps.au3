@@ -1417,6 +1417,12 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
 		Leveler_RememberLivePosition()
+		If Leveler_IsDownOnWalk() Then
+			If Not Leveler_WaitWalkRevive() Then Return False
+			$l_h_Leg = TimerInit()
+			$l_h_Stuck = TimerInit()
+			ContinueLoop
+		EndIf
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
 		If Leveler_SkipCinematic() Then
 			Sleep(200)
@@ -1692,9 +1698,12 @@ EndFunc
 ; Follow a fixed route toward a destination. Used where one straight walk leaves the road.
 Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = False, $a_s_Label = "")
 	Local $l_b_PrevRoad = $g_b_LevelerRoadWalk
+	Local $l_i_StartMap = Map_GetMapID()
 	$g_b_LevelerRoadWalk = True
 	Local $l_b_Ok = Leveler_WalkRouteBody($a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat, $a_s_Label)
 	$g_b_LevelerRoadWalk = $l_b_PrevRoad
+	; A road that ends at a portal can zone during the last stretch. That is an arrival.
+	If Not $l_b_Ok And Not $g_b_LevelerPaused And Map_GetMapID() <> $l_i_StartMap Then Return True
 	Return $l_b_Ok
 EndFunc
 
@@ -1709,7 +1718,13 @@ Func Leveler_WalkRouteBody(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat,
 	Local $l_i_Index = Leveler_NearestRoutePoint($a_af_Route)
 	Local $l_i_Fails = 0
 
-	; Step onto the route before following it.
+	; Step onto the route before following it. Far from it, a straight hop runs into the first wall.
+	If Agent_GetDistanceToXY($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1]) > 800 Then
+		Leveler_MoveTo($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1], $a_b_Combat)
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
+		$l_i_Index = Leveler_NearestRoutePoint($a_af_Route)
+	EndIf
 	If Agent_GetDistanceToXY($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1]) > 250 Then
 		If Not Leveler_WalkRouteHop($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1], $a_b_Combat) Then
 			If Not Leveler_MoveTo($a_af_Route[$l_i_Index][0], $a_af_Route[$l_i_Index][1], $a_b_Combat) Then
@@ -1731,6 +1746,7 @@ Func Leveler_WalkRouteBody(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat,
 			If Not Leveler_WalkRouteHop($l_f_PX, $l_f_PY, $a_b_Combat) Then
 				If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 				If Map_GetMapID() <> $l_i_StartMap Then Return True
+				If Leveler_IsDownOnWalk() Then Return False
 				$l_i_Fails += 1
 				Out("[Path] Route hop " & Round($l_f_PX) & ", " & Round($l_f_PY) & " missed, try " & $l_i_Fails)
 				If $l_i_Fails > 3 Then
@@ -1744,6 +1760,8 @@ Func Leveler_WalkRouteBody(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat,
 				Else
 					$l_i_Step = 1
 				EndIf
+				; Something stands on this point. Aim past it.
+				If $l_i_Fails > 1 And $l_i_Index <> $l_i_To Then $l_i_Index += $l_i_Step
 				ContinueLoop
 			EndIf
 		EndIf
@@ -1752,6 +1770,7 @@ Func Leveler_WalkRouteBody(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat,
 		$l_i_Index += $l_i_Step
 	WEnd
 
+	If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
 	Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
 EndFunc
@@ -2671,11 +2690,22 @@ Func Leveler_PrimaryQuestHandedIn($a_i_QuestID)
 	Return False
 EndFunc
 
+; False when walking by the road is a detour: both ends are nearest the same road point, or
+; joining the road from here, or leaving it at the far end, is longer than going straight.
+Func Leveler_RoadHelps(Const ByRef $a_af_Route, $a_f_X, $a_f_Y)
+	Local $l_i_Here = Leveler_NearestRoutePoint($a_af_Route)
+	If $l_i_Here = Leveler_NearestRouteIndexXY($a_af_Route, $a_f_X, $a_f_Y) Then Return False
+	Local $l_f_Direct = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
+	If Agent_GetDistanceToXY($a_af_Route[$l_i_Here][0], $a_af_Route[$l_i_Here][1]) >= $l_f_Direct Then Return False
+	Return Leveler_RouteDistanceToXY($a_af_Route, $a_f_X, $a_f_Y) < $l_f_Direct
+EndFunc
+
 ; Quest markers on Jaya Bluffs and Haiju Lagoon sit off the shortest mesh walk.
 ; Follow the road toward the marker. Other maps keep the mesh walk.
 Func Leveler_WalkQuestMarker($a_f_X, $a_f_Y)
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map = $MAP_JAYA Then
+		If Not Leveler_RoadHelps($g_af_JayaSizhouRoute, $a_f_X, $a_f_Y) Then Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
 		If Leveler_WalkRouteTo($g_af_JayaSizhouRoute, $a_f_X, $a_f_Y, True, "Sizhou Hall road") Then Return True
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $MAP_JAYA Then Return True
@@ -2691,14 +2721,18 @@ Func Leveler_WalkQuestMarker($a_f_X, $a_f_Y)
 	Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
 EndFunc
 
-; Accept, walk the compass marker, and fight until the reward is ready.
+; Walk the compass marker and fight until the reward is ready.
+; The quest moves its marker at each stage, so the limit is per marker, with a cap on the whole quest.
 Func Leveler_FinishMarkedQuest($a_i_QuestID, $a_s_Name)
 	If Leveler_QuestReadyForReward($a_i_QuestID) Then Return True
 	If Not Leveler_HasQuest($a_i_QuestID) Then Return False
 	Out("[Step] " & $a_s_Name & ": following the quest marker")
+	Local $l_h_Total = TimerInit()
 	Local $l_h_Timer = TimerInit()
 	Local $l_i_Misses = 0
-	While TimerDiff($l_h_Timer) < 360000
+	Local $l_f_LastX = 0
+	Local $l_f_LastY = 0
+	While TimerDiff($l_h_Timer) < 600000 And TimerDiff($l_h_Total) < 2400000
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Leveler_QuestReadyForReward($a_i_QuestID) Then Return True
 		If Not Leveler_HasQuest($a_i_QuestID) Then Return Leveler_QuestFinished($a_i_QuestID)
@@ -2716,9 +2750,22 @@ Func Leveler_FinishMarkedQuest($a_i_QuestID, $a_s_Name)
 			ContinueLoop
 		EndIf
 		$l_i_Misses = 0
+		If Abs($l_f_X - $l_f_LastX) > 250 Or Abs($l_f_Y - $l_f_LastY) > 250 Then
+			Out("[Step] " & $a_s_Name & " marker is at " & Round($l_f_X) & ", " & Round($l_f_Y))
+			$l_f_LastX = $l_f_X
+			$l_f_LastY = $l_f_Y
+			$l_h_Timer = TimerInit()
+		EndIf
 		If Agent_GetDistanceToXY($l_f_X, $l_f_Y) > 250 Then
 			If Not Leveler_WalkQuestMarker($l_f_X, $l_f_Y) Then
 				If Leveler_IsWiped() Or $g_b_LevelerPaused Then Return False
+				If Leveler_IsDownOnWalk() Then
+					; The quest stays in the log, so the step walks back in from town.
+					Out("[Step] " & $a_s_Name & ": returning to Seitung Harbor to revive")
+					Leveler_Travel($MAP_SEITUNG)
+					Return False
+				EndIf
+				Sleep(500)
 			EndIf
 		EndIf
 		Local $l_h_Fight = TimerInit()
