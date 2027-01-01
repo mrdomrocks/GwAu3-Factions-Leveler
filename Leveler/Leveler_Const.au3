@@ -668,6 +668,15 @@ Global Const $TSUKARO_LINNOK_Y = 10125.00
 Global Const $DIALOG_BURDEN_ACCEPT = 0x815D01
 Global Const $DIALOG_BURDEN_STEP2 = 0x815D04
 Global Const $DIALOG_BURDEN_COMPLETE = 0x815D07
+; First Mate Xiang: book passage, then confirm. 0x84 alone leaves the party in Seitung Harbor.
+Global Const $DIALOG_XIANG_PASSAGE = 0x84
+Global Const $DIALOG_XIANG_CONFIRM = 0x85
+Global Const $XIANG_SEITUNG_X = 16927
+Global Const $XIANG_SEITUNG_Y = 9004
+Global Const $GREICO_DOCKS_X = 9955
+Global Const $GREICO_DOCKS_Y = 20033
+Global Const $DOCKS_MARKET_X = 12003
+Global Const $DOCKS_MARKET_Y = 18529
 Global Const $DIALOG_CURE_ACCEPT = 0x815001
 Global Const $DIALOG_CURE_STEP = 0x815004
 Global Const $DIALOG_CURE_COMPLETE = 0x815007

@@ -3282,28 +3282,161 @@ EndFunc
 Func Leveler_Step_ToMarketplace()
 	$g_s_CurrentHeader = "To Marketplace"
 	Out("=== " & $g_s_CurrentHeader & " ===")
-	If Map_GetMapID() = $MAP_MARKETPLACE And Map_GetInstanceInfo("IsOutpost") Then
+	If Map_GetMapID() = $MAP_MARKETPLACE And Map_GetInstanceInfo("IsOutpost") And Not Leveler_MastersBurdenGreicoPending() Then
 		Out("[Step] Already at The Marketplace")
 		Return True
 	EndIf
 
-	If Map_GetMapID() <> $MAP_KAINENG_DOCKS Then
-		If Not Leveler_Travel($MAP_SEITUNG) Then Return False
-		If Not Leveler_HasQuest($QUEST_MASTERS_BURDEN) Then
-			If Not Leveler_QuestLoop($QUEST_MASTERS_BURDEN, 16927, 9004, $DIALOG_BURDEN_ACCEPT, "accept") Then Return False
-		EndIf
-		If Not Leveler_QuestLoop($QUEST_MASTERS_BURDEN, 16927, 9004, $DIALOG_GENERIC_TALK, "step") Then
-			If Map_GetMapID() <> $MAP_KAINENG_DOCKS Then Map_WaitMapLoading($MAP_KAINENG_DOCKS)
-		EndIf
-		If Map_GetMapID() <> $MAP_KAINENG_DOCKS Then
-			If Not Map_WaitMapLoading($MAP_KAINENG_DOCKS) Then Return False
-		EndIf
-	EndIf
-
-	If Not Leveler_QuestLoop($QUEST_MASTERS_BURDEN, 9955, 20033, $DIALOG_BURDEN_STEP2, "step") Then Return False
-	If Not Leveler_MoveAndExit(12003, 18529, $MAP_MARKETPLACE, False) Then Return False
+	If Not Leveler_MastersBurdenReachDocks() Then Return False
+	If Not Leveler_MastersBurdenSpeakGreico() Then Return False
+	If Not Leveler_MoveAndExit($DOCKS_MARKET_X, $DOCKS_MARKET_Y, $MAP_MARKETPLACE, False) Then Return False
 	Out("[Step] Arrived at The Marketplace")
 	Return True
+EndFunc
+
+; Get onto Kaineng Docks. Seitung needs the ferry. The Marketplace needs the docks portal.
+Func Leveler_MastersBurdenReachDocks()
+	If Map_GetMapID() = $MAP_KAINENG_DOCKS Then Return Leveler_WaitUntilMapReady()
+	If Map_GetMapID() = $MAP_MARKETPLACE Then Return Leveler_MastersBurdenEnterDocks()
+	Return Leveler_MastersBurdenSail()
+EndFunc
+
+; Walk from The Marketplace back onto Kaineng Docks.
+Func Leveler_MastersBurdenEnterDocks()
+	If Map_GetMapID() = $MAP_KAINENG_DOCKS Then Return Leveler_WaitUntilMapReady()
+	If Map_GetMapID() <> $MAP_MARKETPLACE Then
+		If Not Leveler_Travel($MAP_MARKETPLACE) Then Return False
+	EndIf
+	If Not Leveler_MoveTo(12250, 18236, False) Then Return False
+	If Not Leveler_MoveTo(10343, 20329, False) Then Return False
+	If Not Leveler_WaitForMap($MAP_KAINENG_DOCKS, 45000) Then Return False
+	Return Leveler_WaitUntilMapReady()
+EndFunc
+
+; Accept A Master's Burden if needed, then book passage with First Mate Xiang.
+; The quest marker leaves Xiang as soon as the quest is accepted, so a missing marker is not a sail.
+; Accepting only puts the quest in the log. Passage is 0x84, then "I am sure" 0x85.
+Func Leveler_MastersBurdenSail()
+	If Map_GetMapID() = $MAP_KAINENG_DOCKS Then Return Leveler_WaitUntilMapReady()
+	If Map_GetInstanceInfo("IsLoading") Then
+		If Not Leveler_WaitForMap($MAP_KAINENG_DOCKS, 45000) Then Return False
+		Return Leveler_WaitUntilMapReady()
+	EndIf
+	If Map_GetMapID() <> $MAP_SEITUNG Or Not Leveler_IsOutpost() Then
+		If Not Leveler_Travel($MAP_SEITUNG) Then Return False
+	EndIf
+	If Not Leveler_HasQuest($QUEST_MASTERS_BURDEN) Then
+		If Not Leveler_QuestLoop($QUEST_MASTERS_BURDEN, $XIANG_SEITUNG_X, $XIANG_SEITUNG_Y, $DIALOG_BURDEN_ACCEPT, "accept") Then Return False
+	EndIf
+	If Map_GetMapID() = $MAP_KAINENG_DOCKS Or Map_GetInstanceInfo("IsLoading") Then
+		If Not Leveler_WaitForMap($MAP_KAINENG_DOCKS, 45000) Then Return False
+		Return Leveler_WaitUntilMapReady()
+	EndIf
+
+	Local $l_i_Attempt
+	For $l_i_Attempt = 1 To 6
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() = $MAP_KAINENG_DOCKS Then ExitLoop
+		If Map_GetInstanceInfo("IsLoading") Then
+			If Not Leveler_WaitForMap($MAP_KAINENG_DOCKS, 45000) Then Return False
+			ExitLoop
+		EndIf
+		If Map_GetMapID() <> $MAP_SEITUNG Then
+			Out("[Step] Left Seitung Harbor for map " & Map_GetMapID() & " before Kaineng Docks")
+			Return False
+		EndIf
+		If Not Leveler_MoveTo($XIANG_SEITUNG_X, $XIANG_SEITUNG_Y, False) Then
+			Sleep(400)
+			ContinueLoop
+		EndIf
+		Local $l_i_Xiang = Leveler_GetAgentByName("Xiang")
+		If $l_i_Xiang = 0 Then
+			Out("[Quest] First Mate Xiang is not in Seitung Harbor")
+			Sleep(500)
+			ContinueLoop
+		EndIf
+		Out("[Quest] Booking passage with First Mate Xiang")
+		Agent_ChangeTarget($l_i_Xiang)
+		Sleep(150)
+		Agent_GoNPC($l_i_Xiang)
+		Local $l_h_Reach = TimerInit()
+		While TimerDiff($l_h_Reach) < 5000
+			If Agent_GetDistance($l_i_Xiang) < $LEVELER_ARRIVE_RANGE Then ExitLoop
+			Sleep(100)
+		WEnd
+		If Agent_GetDistance($l_i_Xiang) >= $LEVELER_ARRIVE_RANGE Then
+			Out("[Quest] Could not reach First Mate Xiang")
+			Sleep(400)
+			ContinueLoop
+		EndIf
+		Sleep(700)
+		Game_Dialog($DIALOG_XIANG_PASSAGE)
+		Sleep(600)
+		If Map_GetMapID() = $MAP_SEITUNG And Not Map_GetInstanceInfo("IsLoading") Then Game_Dialog($DIALOG_XIANG_CONFIRM)
+		If Leveler_WaitForMap($MAP_KAINENG_DOCKS, 45000) Then ExitLoop
+		Out("[Quest] First Mate Xiang did not sail to Kaineng Docks")
+	Next
+
+	If Map_GetMapID() <> $MAP_KAINENG_DOCKS Then
+		Out("[Step] Still on map " & Map_GetMapID() & " after booking passage to Kaineng Docks")
+		Return False
+	EndIf
+	Return Leveler_WaitUntilMapReady()
+EndFunc
+
+; Speak with Headmaster Greico on Kaineng Docks. Walk past him only after that dialog.
+Func Leveler_MastersBurdenSpeakGreico()
+	If Leveler_QuestReadyForReward($QUEST_MASTERS_BURDEN) Then Return True
+	If Not Leveler_MastersBurdenGreicoPending() Then
+		Out("[Step] Headmaster Greico has already been spoken to")
+		Return True
+	EndIf
+	If Map_GetMapID() <> $MAP_KAINENG_DOCKS Then
+		Out("[Step] Headmaster Greico is on Kaineng Docks, not map " & Map_GetMapID())
+		Return False
+	EndIf
+	If Not Leveler_WaitUntilMapReady() Then Return False
+
+	Local $l_i_Attempt
+	For $l_i_Attempt = 1 To 8
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $MAP_KAINENG_DOCKS Then Return False
+		If Not Leveler_WaitUntilMapReady() Then Return False
+		If Not Leveler_MastersBurdenGreicoPending() Then
+			Out("[Step] Spoke with Headmaster Greico")
+			Return True
+		EndIf
+		If Not Leveler_MoveTo($GREICO_DOCKS_X, $GREICO_DOCKS_Y, False) Then
+			Sleep(400)
+			ContinueLoop
+		EndIf
+		; Names can decode a moment after the walk. Greico is also skipped by town-NPC lookup.
+		Local $l_i_Greico = 0
+		Local $l_i_Find
+		For $l_i_Find = 1 To 8
+			$l_i_Greico = Leveler_GetGreico()
+			If $l_i_Greico <> 0 Then ExitLoop
+			Sleep(250)
+		Next
+		If $l_i_Greico = 0 Then
+			Out("[Step] Headmaster Greico is not at " & $GREICO_DOCKS_X & ", " & $GREICO_DOCKS_Y)
+			Sleep(500)
+			ContinueLoop
+		EndIf
+		Out("[Step] Headmaster Greico allegiance " & Agent_GetAgentInfo($l_i_Greico, "Allegiance") & " at " & Round(Agent_GetAgentInfo($l_i_Greico, "X")) & ", " & Round(Agent_GetAgentInfo($l_i_Greico, "Y")))
+		If Not Leveler_TalkAgentQuest($l_i_Greico, $QUEST_MASTERS_BURDEN, $DIALOG_BURDEN_STEP2, "step") Then
+			Sleep(500)
+			ContinueLoop
+		EndIf
+		If Leveler_HasQuest($QUEST_MASTERS_BURDEN) Then Quest_RequestInfos($QUEST_MASTERS_BURDEN)
+		Sleep(500)
+		If Not Leveler_MastersBurdenGreicoPending() Then
+			Out("[Step] Spoke with Headmaster Greico")
+			Return True
+		EndIf
+	Next
+	Out("[Step] Headmaster Greico has not updated A Master's Burden")
+	Return False
 EndFunc
 
 ; Walk Bukdek / Wajjun to Kaineng Center.
@@ -3537,7 +3670,15 @@ Func Leveler_Step_AMastersBurden()
 	; To Marketplace accepts #349 in Seitung. Recover here if that was skipped.
 	If Not Leveler_HasQuest($QUEST_MASTERS_BURDEN) Then
 		If Not Leveler_Travel($MAP_SEITUNG) Then Return False
-		If Not Leveler_QuestLoop($QUEST_MASTERS_BURDEN, 16927, 9004, $DIALOG_BURDEN_ACCEPT, "accept") Then Return False
+		If Not Leveler_QuestLoop($QUEST_MASTERS_BURDEN, $XIANG_SEITUNG_X, $XIANG_SEITUNG_Y, $DIALOG_BURDEN_ACCEPT, "accept") Then Return False
+	EndIf
+	; Speak with Greico before the Wajjun walk. A missing quest marker is not that talk.
+	If Leveler_MastersBurdenGreicoPending() Then
+		If Not Leveler_MastersBurdenReachDocks() Then Return False
+		If Not Leveler_MastersBurdenSpeakGreico() Then Return False
+		If Map_GetMapID() = $MAP_KAINENG_DOCKS Then
+			If Not Leveler_MoveAndExit($DOCKS_MARKET_X, $DOCKS_MARKET_Y, $MAP_MARKETPLACE, False) Then Return False
+		EndIf
 	EndIf
 
 	; Reward-ready: hand in at Kaineng Docks.

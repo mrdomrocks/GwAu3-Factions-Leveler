@@ -126,6 +126,11 @@ Func Leveler_QuestTalk($a_f_X, $a_f_Y, $a_i_QuestID, $a_s_Mode, $a_i_Dialog, $a_
 	If $l_i_Npc = 0 And ($a_i_QuestID = $QUEST_ROAD_LESS Or $a_i_QuestID = $QUEST_LOOKING_TROUBLE) And Map_GetMapID() = $MAP_SEITUNG Then
 		$l_i_Npc = Leveler_GetQuestNpcByName("Pe Wan")
 	EndIf
+	; A Master's Burden talks to First Mate Xiang in Seitung and Headmaster Greico on the docks.
+	If $l_i_Npc = 0 And $a_i_QuestID = $QUEST_MASTERS_BURDEN Then
+		If Map_GetMapID() = $MAP_SEITUNG Then $l_i_Npc = Leveler_GetAgentByName("Xiang")
+		If Map_GetMapID() = $MAP_KAINENG_DOCKS Then $l_i_Npc = Leveler_GetGreico()
+	EndIf
 	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_ResolveTalkNpc($a_f_X, $a_f_Y, $a_i_NpcModel)
 	If $l_i_Npc = 0 Then
 		Out("[Quest] No NPC near " & Round($a_f_X) & ", " & Round($a_f_Y))
@@ -152,7 +157,7 @@ Func Leveler_QuestTalk($a_f_X, $a_f_Y, $a_i_QuestID, $a_s_Mode, $a_i_Dialog, $a_
 	Leveler_ConfirmQuestAccept($a_i_QuestID, $a_s_Mode, $a_i_Dialog)
 	Sleep(500)
 	If $a_i_Multi <> 0 Then
-		Ui_Dialog($a_i_Multi)
+		Game_Dialog($a_i_Multi)
 		Sleep(400)
 	EndIf
 	Return True
@@ -308,6 +313,14 @@ Func Leveler_QuestActionSucceeded($a_i_QuestID, $a_s_Mode, $a_i_NpcModel, $a_i_S
 		Case "step", "skip"
 			If Map_GetMapID() <> $a_i_StartMap Then Return True
 			If $a_s_Mode = "step" And $a_i_QuestID <> 0 And Quest_GetQuestInfo($a_i_QuestID, "IsCompleted") Then Return True
+			; A Master's Burden leaves Xiang as soon as it is accepted. His missing marker is not the ferry,
+			; and Greico's missing marker on another map is not the docks talk.
+			If $a_i_QuestID = $QUEST_MASTERS_BURDEN Then
+				If Not Leveler_QuestInLog($QUEST_MASTERS_BURDEN) Then Return False
+				Return Not Leveler_MastersBurdenGreicoPending()
+			EndIf
+			; A missing NPC after a map load is not a finished step.
+			If Not Leveler_StepNpcPresent($a_i_NpcModel) Then Return False
 			Return Not Leveler_NpcHasQuestMarker($a_i_NpcModel)
 		Case Else
 			Return Leveler_HasQuest($a_i_QuestID)
@@ -508,6 +521,15 @@ Func Leveler_StepHasActiveQuest($a_i_Step)
 	Return False
 EndFunc
 
+; True when the step NPC is loaded. Model 0 uses the nearest talk NPC.
+Func Leveler_StepNpcPresent($a_i_NpcModel)
+	Local $l_i_Npc = 0
+	If $a_i_NpcModel <> 0 Then $l_i_Npc = Leveler_GetAgentByModel($a_i_NpcModel)
+	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_GetNearestNPC(400)
+	If $l_i_Npc = 0 Then Return False
+	Return Leveler_IsTalkNpc($l_i_Npc)
+EndFunc
+
 ; True when the nearest talk NPC still shows a quest marker.
 Func Leveler_NpcHasQuestMarker($a_i_NpcModel)
 	Local $l_i_Npc = 0
@@ -578,6 +600,35 @@ Func Leveler_FinishIfCompleteUnavailable($a_i_QuestID, $a_i_NpcModel = 0)
 	If Leveler_QuestNeedsHandIn($a_i_QuestID) Then Return False
 	Leveler_MarkQuestDone($a_i_QuestID, True)
 	Out("[Quest] #" & $a_i_QuestID & " complete dialog is not available. Treating as already handed in.")
+	Return True
+EndFunc
+
+; A Master's Burden objective text. Decode can come back empty on the first read.
+Func Leveler_MastersBurdenObjectiveText()
+	If Not Leveler_QuestInLog($QUEST_MASTERS_BURDEN) Then Return ""
+	Quest_RequestInfos($QUEST_MASTERS_BURDEN)
+	Local $l_s_Text = ""
+	Local $i
+	For $i = 1 To 6
+		$l_s_Text = Quest_GetQuestInfo($QUEST_MASTERS_BURDEN, "Objectives")
+		If $l_s_Text <> "" And $l_s_Text <> "0" Then Return $l_s_Text
+		Sleep(200)
+	Next
+	Return ""
+EndFunc
+
+; True while A Master's Burden still says to speak with Headmaster Greico on the docks.
+; The finished Speak line can stay, so Find Master Togo or Jia means that talk is done.
+; An empty read stays pending. The reward step also names Greico, and that is not this talk.
+Func Leveler_MastersBurdenGreicoPending()
+	If Leveler_QuestReadyForReward($QUEST_MASTERS_BURDEN) Then Return False
+	If Not Leveler_QuestInLog($QUEST_MASTERS_BURDEN) Then Return False
+	Local $l_s_Text = Leveler_MastersBurdenObjectiveText()
+	If $l_s_Text = "" Then Return True
+	If StringInStr($l_s_Text, "Find Master Togo") Then Return False
+	If StringInStr($l_s_Text, "Yijo") Then Return False
+	If StringInStr($l_s_Text, "See Headmaster Greico") Then Return False
+	If StringInStr($l_s_Text, "Headmaster Greico") Then Return True
 	Return True
 EndFunc
 
