@@ -194,6 +194,7 @@ EndFunc
 ; True when the downloaded scripts already match the files this launch is running.
 Func Leveler_UpdateSameTree($a_s_Root)
 	If Not Leveler_UpdateSameFile($a_s_Root & "\Factions_Character_Leveler.au3", @ScriptDir & "\Factions_Character_Leveler.au3") Then Return False
+	If Not Leveler_UpdateSameFile($a_s_Root & "\maps-rename.txt", @ScriptDir & "\maps-rename.txt") Then Return False
 	If Not Leveler_UpdateSameDir($a_s_Root & "\Leveler", @ScriptDir & "\Leveler") Then Return False
 	Return Leveler_UpdateSameDir(@ScriptDir & "\Leveler", $a_s_Root & "\Leveler")
 EndFunc
@@ -235,6 +236,9 @@ Func Leveler_UpdateApply($a_s_Root)
 	If Not Leveler_UpdateCopy($a_s_Root & "\Factions_Character_Leveler.au3", @ScriptDir & "\Factions_Character_Leveler.au3") Then Return False
 	If FileExists($a_s_Root & "\README.md") Then
 		If Not Leveler_UpdateCopy($a_s_Root & "\README.md", @ScriptDir & "\README.md") Then Return False
+	EndIf
+	If FileExists($a_s_Root & "\maps-rename.txt") Then
+		If Not Leveler_UpdateCopy($a_s_Root & "\maps-rename.txt", @ScriptDir & "\maps-rename.txt") Then Return False
 	EndIf
 	DirCreate(@ScriptDir & "\Leveler")
 	Local $l_h_Find = FileFindFirstFile($a_s_Root & "\Leveler\*.au3")
