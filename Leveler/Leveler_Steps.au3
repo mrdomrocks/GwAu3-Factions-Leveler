@@ -4299,16 +4299,31 @@ Func Leveler_LeaveSeitungSpawn()
 EndFunc
 
 ; Walk Seitung Harbor to Zunraa's shrine.
+; The bell coordinate sits on a separate pathing layer, so the last stretch stops on the harbor mesh beside it.
 Func Leveler_SeitungZunraaPath()
-	Local $l_af_Path[5][2] = [ _
+	Local $l_af_Path[9][2] = [ _
 			[16602.23, 11612.10], _
 			[16886.80, 9577.24], _
 			[16940.28, 9860.90], _
 			[19243.22, 9093.26], _
-			[19840.55, 7956.64] _
+			[19840.55, 7956.64], _
+			[19746.00, 7824.00], _
+			[19646.00, 7651.00], _
+			[19696.00, 7565.00], _
+			[19721.00, 7464.00] _
 			]
-	If Not Leveler_FollowCoords($l_af_Path, False) Then Return False
-	If Not Leveler_InteractGadgetAt(19642.00, 7386.00, False) Then Return False
+	Local $i
+	For $i = 0 To UBound($l_af_Path) - 1
+		If Not Leveler_MoveTo($l_af_Path[$i][0], $l_af_Path[$i][1], False) Then Return False
+	Next
+	Local $l_i_Shrine = Leveler_GetNearestGadgetAt(19642.00, 7386.00, 400, $ZEN_SHRINE_GADGET)
+	If $l_i_Shrine = 0 Then
+		Out("[Move] Shrine of Zunraa is not beside 19642, 7386")
+		Return False
+	EndIf
+	Out("[Move] Ringing the Seitung Harbor Shrine of Zunraa")
+	Agent_GoSignpost($l_i_Shrine)
+	Sleep(800)
 	Return Leveler_WaitMs(5000)
 EndFunc
 
