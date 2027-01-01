@@ -1407,13 +1407,19 @@ EndFunc
 ; Walk one route hop and stop close to it. A 200-unit arrival leaves the next hop starting off the road.
 Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 	Local $l_i_StartMap = Map_GetMapID()
+	Local $l_i_Timeout = 20000
+	If Leveler_IsOutpost() Then
+		$l_i_Timeout = 90000
+		$g_i_OutpostUnstickTries = 0
+		Leveler_OutpostStuckReset()
+	EndIf
 	Local $l_h_Leg = TimerInit()
 	Local $l_h_Stuck = TimerInit()
 	Local $l_f_StuckX = Agent_GetAgentInfo(-2, "X")
 	Local $l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
 	Local $l_b_Retried = False
 
-	While TimerDiff($l_h_Leg) < 20000
+	While TimerDiff($l_h_Leg) < $l_i_Timeout
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
 		Leveler_RememberLivePosition()
@@ -1428,6 +1434,7 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 			Sleep(200)
 			ContinueLoop
 		EndIf
+		If Leveler_OutpostUnstickIfNeeded() Then Return Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
 		If ($a_b_Combat Or Leveler_ShouldFightHere()) And Leveler_InDanger($LEVELER_AGGRO) Then
 			Leveler_CombatTick()
 			$l_h_Stuck = TimerInit()
@@ -1439,10 +1446,13 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 			Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
 			Local $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
 			If Sqrt(($l_f_MyX - $l_f_StuckX) ^ 2 + ($l_f_MyY - $l_f_StuckY) ^ 2) < 50 Then
-				If $l_b_Retried Then Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120
-				$l_b_Retried = True
-				Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
-				If Map_GetMapID() <> $l_i_StartMap Then Return True
+				; Keep the hop walking until the 20-second outpost stall changes district.
+				If Not Leveler_IsOutpost() Then
+					If $l_b_Retried Then Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120
+					$l_b_Retried = True
+					Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
+					If Map_GetMapID() <> $l_i_StartMap Then Return True
+				EndIf
 			EndIf
 			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
 			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
@@ -1459,6 +1469,7 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 	While TimerDiff($l_h_Close) < 4000 And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= 90
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
+		If Leveler_OutpostUnstickIfNeeded() Then Return Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
 		Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
 		Sleep(50)
 	WEnd
@@ -2468,10 +2479,17 @@ EndFunc
 
 ; Walk a short straight stretch on the current plane. True on arrival.
 Func Leveler_StraightTo($a_f_X, $a_f_Y, $a_f_Range = 100, $a_i_Timeout = 6000)
+	If Leveler_IsOutpost() Then
+		If $a_i_Timeout < 25000 Then $a_i_Timeout = 25000
+		$g_i_OutpostUnstickTries = 0
+		Leveler_OutpostStuckReset()
+	EndIf
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_LevelerPaused Then Return False
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $a_f_Range Then Return True
+		; A district change respawns the character, so this short hop is left for the caller to retry.
+		If Leveler_OutpostUnstickIfNeeded() Then Return False
 		Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
 		Sleep(200)
 	WEnd
@@ -4820,6 +4838,10 @@ EndFunc
 
 ; HelpTools MoveTo: Map_Move with a random offset, then wait until close or blocked.
 Func Leveler_HelpToolsMoveTo($a_f_X, $a_f_Y, $a_i_Random = 50)
+	If Leveler_IsOutpost() Then
+		$g_i_OutpostUnstickTries = 0
+		Leveler_OutpostStuckReset()
+	EndIf
 	Local $l_i_Blocked = 0
 	Local $l_i_MapLoading = Map_GetInstanceInfo("Type")
 	Local $l_i_MapLoadingOld
@@ -4832,6 +4854,13 @@ Func Leveler_HelpToolsMoveTo($a_f_X, $a_f_Y, $a_i_Random = 50)
 		$l_i_MapLoadingOld = $l_i_MapLoading
 		$l_i_MapLoading = Map_GetInstanceInfo("Type")
 		If $l_i_MapLoading <> $l_i_MapLoadingOld Then ExitLoop
+		If Leveler_OutpostUnstickIfNeeded() Then
+			$l_i_Blocked = 0
+			$l_f_DestX = $a_f_X + Random(-$a_i_Random, $a_i_Random)
+			$l_f_DestY = $a_f_Y + Random(-$a_i_Random, $a_i_Random)
+			Map_Move($l_f_DestX, $l_f_DestY, 0)
+			ContinueLoop
+		EndIf
 		If Agent_GetAgentInfo(-2, "MoveX") = 0 And Agent_GetAgentInfo(-2, "MoveY") = 0 Then
 			$l_i_Blocked += 1
 			$l_f_DestX = $a_f_X + Random(-$a_i_Random, $a_i_Random)

@@ -832,6 +832,10 @@ Global Const $LEVELER_AGGRO = 1320
 Global Const $LEVELER_FIGHT_RANGE_OUT = 3500
 Global Const $LEVELER_AREA_RANGE = 322
 Global Const $LEVELER_SPIRIT_RANGE = 2500
+; Outpost walk: if the character is trying to move and stays still this long, change district.
+Global Const $LEVELER_OUTPOST_STUCK_MS = 20000
+Global Const $LEVELER_OUTPOST_STUCK_MOVE = 80
+Global Const $LEVELER_OUTPOST_UNSTICK_MAX = 3
 
 #EndRegion Movement
 
@@ -1389,4 +1393,10 @@ Global $g_i_LevelerLiveMap = 0
 Global $g_b_LevelerLiveFight = False
 Global $g_f_LevelerLiveX = 0
 Global $g_f_LevelerLiveY = 0
+; Outpost stall timer. Zero until a walk starts commanding movement.
+Global $g_h_OutpostStuck = 0
+Global $g_f_OutpostStuckX = 0
+Global $g_f_OutpostStuckY = 0
+Global $g_i_OutpostUnstickTries = 0
+Global $g_b_OutpostUnsticking = False
 #EndRegion Runtime State

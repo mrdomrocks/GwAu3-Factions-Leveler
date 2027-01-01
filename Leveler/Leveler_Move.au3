@@ -83,11 +83,73 @@ Func Leveler_ShouldFightHere()
 	Return Leveler_InFightInstance()
 EndFunc
 
+; Clear the outpost stall timer so the next walk starts a fresh 20-second wait.
+Func Leveler_OutpostStuckReset()
+	$g_h_OutpostStuck = 0
+	$g_f_OutpostStuckX = 0
+	$g_f_OutpostStuckY = 0
+EndFunc
+
+; True when this outpost walk has been still for 20 seconds and the district was changed.
+; Callers then rebuild the walk from the new spawn.
+Func Leveler_OutpostUnstickIfNeeded()
+	If $g_b_OutpostUnsticking Then Return False
+	If Map_GetInstanceInfo("IsLoading") Then
+		Leveler_OutpostStuckReset()
+		Return False
+	EndIf
+	If Not Leveler_IsOutpost() Then
+		Leveler_OutpostStuckReset()
+		Return False
+	EndIf
+	If $g_b_LevelerPaused Then
+		Leveler_OutpostStuckReset()
+		Return False
+	EndIf
+
+	Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+	If $g_h_OutpostStuck = 0 Then
+		$g_h_OutpostStuck = TimerInit()
+		$g_f_OutpostStuckX = $l_f_X
+		$g_f_OutpostStuckY = $l_f_Y
+		Return False
+	EndIf
+
+	Local $l_f_Moved = Sqrt(($l_f_X - $g_f_OutpostStuckX) ^ 2 + ($l_f_Y - $g_f_OutpostStuckY) ^ 2)
+	If $l_f_Moved >= $LEVELER_OUTPOST_STUCK_MOVE Then
+		$g_h_OutpostStuck = TimerInit()
+		$g_f_OutpostStuckX = $l_f_X
+		$g_f_OutpostStuckY = $l_f_Y
+		$g_i_OutpostUnstickTries = 0
+		Return False
+	EndIf
+
+	If TimerDiff($g_h_OutpostStuck) < $LEVELER_OUTPOST_STUCK_MS Then Return False
+	If $g_i_OutpostUnstickTries >= $LEVELER_OUTPOST_UNSTICK_MAX Then Return False
+
+	$g_i_OutpostUnstickTries += 1
+	$g_b_OutpostUnsticking = True
+	Out("[Move] Stuck while moving in the outpost. Changing district to reload position.")
+	Agent_CancelAction()
+	Local $l_i_Map = Map_GetMapID()
+	Leveler_Travel($l_i_Map, True)
+	If Map_GetMapID() = $l_i_Map Then Leveler_WaitUntilMapReady()
+	Leveler_WaitForLivePosition()
+	$g_b_OutpostUnsticking = False
+	Leveler_OutpostStuckReset()
+	Return Leveler_IsOutpost() And Map_GetMapID() = $l_i_Map
+EndFunc
+
 ; $a_b_Combat True = fight while walking. False is ignored in explorables.
 ; Outposts never fight. Returns True if we arrived or the map changed.
 ; A loaded mesh is walked once, in order, on each waypoint's layer.
 ; Pathfinder_MoveTo is not used: it rebuilds the path every second and ends on layer 0, which walks back and forth on a bridge.
 Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
+	If Leveler_IsOutpost() Then
+		$g_i_OutpostUnstickTries = 0
+		Leveler_OutpostStuckReset()
+	EndIf
 	If $g_b_LevelerPaused Then Return False
 	If $g_b_KilroyMode Or $g_b_FarmMode Or Leveler_IsPunchoutMap() Then Leveler_HandleKilroyDeath()
 	If Leveler_IsWiped() Then Return False
@@ -193,6 +255,15 @@ Func Leveler_RunTo($a_f_X, $a_f_Y, $a_i_Timeout = 180000)
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
 		Leveler_RememberLivePosition()
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+		If Leveler_OutpostUnstickIfNeeded() Then
+			$l_a_Path = Leveler_BuildRunPath($a_f_X, $a_f_Y, $l_b_Avoid)
+			$l_i_Index = 0
+			$l_h_Timer = TimerInit()
+			$l_h_Stuck = TimerInit()
+			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+			ContinueLoop
+		EndIf
 
 		If IsArray($l_a_Path) Then
 			While $l_i_Index < UBound($l_a_Path)
@@ -274,6 +345,24 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 			ContinueLoop
 		EndIf
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+		If Leveler_OutpostUnstickIfNeeded() Then
+			If Not Leveler_WaitForLivePosition() Then Return False
+			$l_a_Path = Leveler_BuildMeshPath($a_f_X, $a_f_Y, $a_v_Obstacles)
+			If UBound($l_a_Path) = 0 Then Return False
+			Out("[Move] Mesh route to " & Round($a_f_X) & ", " & Round($a_f_Y) & " (" & UBound($l_a_Path) & " waypoints)")
+			$l_i_Index = 0
+			$l_i_Layer = $l_a_Path[0][2]
+			$l_h_Timer = TimerInit()
+			$l_h_Stuck = TimerInit()
+			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+			$l_f_Best = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
+			$l_h_Best = TimerInit()
+			$l_b_Creep = False
+			$l_b_Rebuilt = False
+			$l_i_Forced = 0
+			ContinueLoop
+		EndIf
 
 		If $a_b_Combat Or $g_b_SpiritRiftWatch Then
 			Local $l_b_Fighting = $a_b_Combat And Leveler_ShouldFightHere() And Leveler_CountFightEnemies($LEVELER_AGGRO) > 0
@@ -423,6 +512,7 @@ EndFunc
 ; becomes short steps. One attempt uses the other plane; flipping every tick is the back-and-forth.
 Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = False)
 	If Not Leveler_WaitForLivePosition() Then Return False
+	If Leveler_IsOutpost() And $a_i_Timeout < 45000 Then $a_i_Timeout = 45000
 	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_h_Timer = TimerInit()
 	Local $l_h_Stuck = TimerInit()
@@ -442,6 +532,17 @@ Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = Fals
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
 		Leveler_RememberLivePosition()
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+		If Leveler_OutpostUnstickIfNeeded() Then
+			$l_h_Timer = TimerInit()
+			$l_h_Stuck = TimerInit()
+			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
+			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
+			$l_f_Best = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
+			$l_h_Best = TimerInit()
+			$l_b_Creep = False
+			$l_b_TriedOtherPlane = False
+			ContinueLoop
+		EndIf
 		Leveler_ConsumableTick()
 		Leveler_SummonTick()
 		If $a_b_Combat Then Leveler_CombatTick()
@@ -2720,6 +2821,8 @@ EndFunc
 
 ; Outpost click-move. Pathfinder on Eye of the North stops short of the Hall portal.
 Func Leveler_OutpostMove($a_f_X, $a_f_Y, $a_i_ExitMap = 0, $a_i_Timeout = 45000)
+	$g_i_OutpostUnstickTries = 0
+	Leveler_OutpostStuckReset()
 	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_h_Timer = TimerInit()
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
@@ -2732,6 +2835,10 @@ Func Leveler_OutpostMove($a_f_X, $a_f_Y, $a_i_ExitMap = 0, $a_i_Timeout = 45000)
 		If $a_i_ExitMap <> 0 And $l_i_Map = $a_i_ExitMap Then Return True
 		If $l_i_Map <> $l_i_StartMap Then Return True
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+		If Leveler_OutpostUnstickIfNeeded() Then
+			$l_h_Timer = TimerInit()
+			ContinueLoop
+		EndIf
 		Map_Move($a_f_X, $a_f_Y, 0)
 		Sleep(250)
 	WEnd
