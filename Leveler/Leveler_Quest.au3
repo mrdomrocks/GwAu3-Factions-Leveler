@@ -122,6 +122,10 @@ Func Leveler_QuestTalk($a_f_X, $a_f_Y, $a_i_QuestID, $a_s_Mode, $a_i_Dialog, $a_
 	Local $l_i_Npc = 0
 	; Forming A Party is handed in to Ludo. Togo is not the reward NPC for #440.
 	If $a_i_QuestID = $QUEST_FORMING_A_PARTY Then $l_i_Npc = Leveler_GetAgentByName("Ludo")
+	; Road Less Traveled and Looking For Trouble both talk to Brother Pe Wan in Seitung Harbor.
+	If $l_i_Npc = 0 And ($a_i_QuestID = $QUEST_ROAD_LESS Or $a_i_QuestID = $QUEST_LOOKING_TROUBLE) And Map_GetMapID() = $MAP_SEITUNG Then
+		$l_i_Npc = Leveler_GetQuestNpcByName("Pe Wan")
+	EndIf
 	If $l_i_Npc = 0 Then $l_i_Npc = Leveler_ResolveTalkNpc($a_f_X, $a_f_Y, $a_i_NpcModel)
 	If $l_i_Npc = 0 Then
 		Out("[Quest] No NPC near " & Round($a_f_X) & ", " & Round($a_f_Y))
@@ -145,6 +149,7 @@ Func Leveler_QuestTalk($a_f_X, $a_f_Y, $a_i_QuestID, $a_s_Mode, $a_i_Dialog, $a_
 
 	Sleep(700)
 	Leveler_SendQuestAction($a_i_QuestID, $a_s_Mode, $a_i_Dialog)
+	Leveler_ConfirmQuestAccept($a_i_QuestID, $a_s_Mode, $a_i_Dialog)
 	Sleep(500)
 	If $a_i_Multi <> 0 Then
 		Ui_Dialog($a_i_Multi)
@@ -180,11 +185,13 @@ Func Leveler_TalkAgentQuest($a_i_Npc, $a_i_QuestID, $a_i_Dialog, $a_s_Mode)
 
 	Sleep(700)
 	Leveler_SendQuestAction($a_i_QuestID, $a_s_Mode, $a_i_Dialog)
+	Leveler_ConfirmQuestAccept($a_i_QuestID, $a_s_Mode, $a_i_Dialog)
 	Sleep(500)
 	Return True
 EndFunc
 
 ; Always send the numeric dialog ID. Do not rely on Ui_AcceptQuest string hex.
+; Game_Dialog sends immediately. Ui_Dialog only queues, and the NPC window can close first.
 Func Leveler_SendQuestAction($a_i_QuestID, $a_s_Mode, $a_i_Dialog)
 	; Complete IDs are the reward button. The Python leveler sends it once.
 	; Extra copies go out after the window closes and the client errors 007.
@@ -192,18 +199,34 @@ Func Leveler_SendQuestAction($a_i_QuestID, $a_s_Mode, $a_i_Dialog)
 		If $a_i_Dialog <> 0 Then
 			Game_Dialog($a_i_Dialog)
 		ElseIf $a_i_QuestID <> 0 Then
-			Ui_RewardQuest($a_i_QuestID)
+			Game_Dialog(Leveler_QuestDialogId($a_i_QuestID, "07"))
 		EndIf
 		Return
 	EndIf
-	If $a_i_Dialog <> 0 Then Ui_Dialog($a_i_Dialog)
-	Switch $a_s_Mode
-		Case "accept"
-			If $a_i_QuestID <> 0 And $a_i_Dialog = 0 Then Ui_AcceptQuest($a_i_QuestID)
-		Case "step"
-			If $a_i_QuestID <> 0 And $a_i_Dialog = 0 Then Ui_UpdateQuest($a_i_QuestID)
-		Case Else
-	EndSwitch
+	If $a_i_Dialog <> 0 Then
+		Game_Dialog($a_i_Dialog)
+	ElseIf $a_s_Mode = "accept" And $a_i_QuestID <> 0 Then
+		Game_Dialog(Leveler_QuestDialogId($a_i_QuestID, "01"))
+	ElseIf $a_s_Mode = "step" And $a_i_QuestID <> 0 Then
+		Game_Dialog(Leveler_QuestDialogId($a_i_QuestID, "04"))
+	EndIf
+EndFunc
+
+; 0x8 + quest id + action. Same packet Ui_AcceptQuest builds, as a number Game_Dialog can send.
+Func Leveler_QuestDialogId($a_i_QuestID, $a_s_Action)
+	Return Number("0x8" & Hex($a_i_QuestID, 3) & $a_s_Action)
+EndFunc
+
+; Brother Pe Wan opens with flavor text. The first accept selects the quest; send it again if the log is still empty.
+Func Leveler_ConfirmQuestAccept($a_i_QuestID, $a_s_Mode, $a_i_Dialog)
+	If $a_s_Mode <> "accept" Or $a_i_QuestID = 0 Then Return
+	Local $l_h_Wait = TimerInit()
+	While TimerDiff($l_h_Wait) < 1500
+		If Leveler_HasQuest($a_i_QuestID) Or Leveler_QuestFinished($a_i_QuestID) Then Return
+		Sleep(150)
+	WEnd
+	If Leveler_HasQuest($a_i_QuestID) Or Leveler_QuestFinished($a_i_QuestID) Then Return
+	Leveler_SendQuestAction($a_i_QuestID, $a_s_Mode, $a_i_Dialog)
 EndFunc
 
 #EndRegion Quest Dialogs

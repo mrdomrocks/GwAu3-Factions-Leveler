@@ -2388,7 +2388,8 @@ Func Leveler_Step_TheRoadLessTraveled()
 	Leveler_SetPacifist()
 	Leveler_MoveTo(16852, 12812, False)
 	If Leveler_HasQuest($QUEST_ROAD_LESS) Or Leveler_QuestReadyForReward($QUEST_ROAD_LESS) Then
-		If Not Leveler_QuestLoop($QUEST_ROAD_LESS, 16435, 12047, $DIALOG_ROAD_COMPLETE, "complete") Then Return False
+		Out("[Step] Handing in The Road Less Traveled to Brother Pe Wan")
+		If Not Leveler_QuestFromNamedNpc($QUEST_ROAD_LESS, "Pe Wan", $DIALOG_ROAD_COMPLETE, "complete") Then Return False
 	EndIf
 	If Leveler_QuestNeedsHandIn($QUEST_ROAD_LESS) Or Leveler_HasQuest($QUEST_JOURNEY_MASTER) Then
 		Out("[Step] The Road Less Traveled is not handed in yet")
@@ -2770,9 +2771,19 @@ Func Leveler_AdvanceZenGateQuests()
 	If Leveler_PrimaryQuestHandedIn($QUEST_TO_ZEN) Or Map_IsMapUnlocked($MAP_ZEN_OP) Then Return True
 
 	If Map_GetMapID() = $MAP_SEITUNG And Not Leveler_PrimaryQuestHandedIn($QUEST_LOOKING_TROUBLE) Then
+		; Looking For Trouble is offered only after Brother Pe Wan takes The Road Less Traveled.
+		If Leveler_HasQuest($QUEST_ROAD_LESS) Or Leveler_QuestReadyForReward($QUEST_ROAD_LESS) Then
+			Out("[Step] Handing in The Road Less Traveled to Brother Pe Wan")
+			If Not Leveler_QuestFromNamedNpc($QUEST_ROAD_LESS, "Pe Wan", $DIALOG_ROAD_COMPLETE, "complete") Then Return False
+		EndIf
 		If Not Leveler_HasQuest($QUEST_LOOKING_TROUBLE) And Not Leveler_QuestReadyForReward($QUEST_LOOKING_TROUBLE) Then
 			Out("[Step] Taking Looking For Trouble from Brother Pe Wan")
-			If Not Leveler_QuestFromNamedNpc($QUEST_LOOKING_TROUBLE, "Pe Wan", $DIALOG_LOOKING_ACCEPT, "accept") Then Return False
+			If Not Leveler_QuestFromNamedNpc($QUEST_LOOKING_TROUBLE, "Pe Wan", $DIALOG_LOOKING_ACCEPT, "accept") Then
+				If Leveler_HasQuest($QUEST_ROAD_LESS) Or Leveler_QuestReadyForReward($QUEST_ROAD_LESS) Then
+					Out("[Step] Brother Pe Wan still has The Road Less Traveled. Looking For Trouble is not offered yet.")
+				EndIf
+				Return False
+			EndIf
 		EndIf
 		If Not Leveler_HasQuest($QUEST_LOOKING_TROUBLE) And Not Leveler_QuestReadyForReward($QUEST_LOOKING_TROUBLE) And Not Leveler_PrimaryQuestHandedIn($QUEST_LOOKING_TROUBLE) Then
 			Out("[Step] Looking For Trouble is not in the log. Brother Hanjui will not open the gate.")
