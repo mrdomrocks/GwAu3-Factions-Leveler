@@ -287,7 +287,7 @@ Func Leveler_RunTo($a_f_X, $a_f_Y, $a_i_Timeout = 180000)
 		If IsArray($l_a_Path) And $l_i_Index < UBound($l_a_Path) Then
 			$l_f_GoX = $l_a_Path[$l_i_Index][0]
 			$l_f_GoY = $l_a_Path[$l_i_Index][1]
-			$l_i_GoLayer = $l_a_Path[$l_i_Index][2]
+			$l_i_GoLayer = Leveler_MeshMovePlane($l_a_Path, $l_a_Path[$l_i_Index][2])
 		EndIf
 		Map_MoveLayer($l_f_GoX, $l_f_GoY, $l_i_GoLayer)
 
@@ -338,6 +338,24 @@ Func Leveler_TryMeshWalk($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat, $a_i_Start
 	Return $l_b_Ok
 EndFunc
 
+; True when a pathfinder layer on this route is the plane the character is standing on.
+; Bridges use that numbering. Eye of the North reports client plane 18 while the floor mesh is layer 22.
+Func Leveler_MeshUsesClientPlane(Const ByRef $a_a_Path)
+	If Not IsArray($a_a_Path) Or UBound($a_a_Path) = 0 Then Return False
+	Local $l_i_Plane = Int(Agent_GetAgentInfo(-2, "Plane"))
+	Local $i
+	For $i = 0 To UBound($a_a_Path) - 1
+		If Int($a_a_Path[$i][2]) = $l_i_Plane Then Return True
+	Next
+	Return False
+EndFunc
+
+; Plane for Map_MoveLayer. A mesh layer that is not a client plane crashes the client.
+Func Leveler_MeshMovePlane(Const ByRef $a_a_Path, $a_i_MeshLayer)
+	If Leveler_MeshUsesClientPlane($a_a_Path) Then Return $a_i_MeshLayer
+	Return Agent_GetAgentInfo(-2, "Plane")
+EndFunc
+
 ; One mesh route, walked in order. Do not rebuild it every second: the new first point is
 ; often the ramp behind the character, and that is the bridge back-and-forth.
 Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
@@ -349,9 +367,12 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 		Return False
 	EndIf
 	Out("[Move] Mesh route to " & Round($a_f_X) & ", " & Round($a_f_Y) & " (" & UBound($l_a_Path) & " waypoints)")
+	If Not Leveler_MeshUsesClientPlane($l_a_Path) Then
+		Out("[Move] Mesh layer " & Int($l_a_Path[0][2]) & " is not client plane " & Int(Agent_GetAgentInfo(-2, "Plane")) & "; walking on the client plane")
+	EndIf
 
 	Local $l_i_Index = 0
-	Local $l_i_Layer = $l_a_Path[0][2]
+	Local $l_i_Layer = Leveler_MeshMovePlane($l_a_Path, $l_a_Path[0][2])
 	Local $l_h_Timer = TimerInit()
 	Local $l_h_Stuck = TimerInit()
 	Local $l_f_StuckX = Agent_GetAgentInfo(-2, "X")
@@ -384,8 +405,11 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 			$l_a_Path = Leveler_BuildMeshPath($a_f_X, $a_f_Y, $a_v_Obstacles)
 			If UBound($l_a_Path) = 0 Then Return False
 			Out("[Move] Mesh route to " & Round($a_f_X) & ", " & Round($a_f_Y) & " (" & UBound($l_a_Path) & " waypoints)")
+			If Not Leveler_MeshUsesClientPlane($l_a_Path) Then
+				Out("[Move] Mesh layer " & Int($l_a_Path[0][2]) & " is not client plane " & Int(Agent_GetAgentInfo(-2, "Plane")) & "; walking on the client plane")
+			EndIf
 			$l_i_Index = 0
-			$l_i_Layer = $l_a_Path[0][2]
+			$l_i_Layer = Leveler_MeshMovePlane($l_a_Path, $l_a_Path[0][2])
 			$l_h_Timer = TimerInit()
 			$l_h_Stuck = TimerInit()
 			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
@@ -432,7 +456,7 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 		If $l_i_Index < UBound($l_a_Path) Then
 			$l_f_GoX = $l_a_Path[$l_i_Index][0]
 			$l_f_GoY = $l_a_Path[$l_i_Index][1]
-			$l_i_Layer = $l_a_Path[$l_i_Index][2]
+			$l_i_Layer = Leveler_MeshMovePlane($l_a_Path, $l_a_Path[$l_i_Index][2])
 		EndIf
 		; A long click toward the next mesh point cuts the corner. Step along that line instead.
 		Local $l_f_Hop = Sqrt(($l_f_GoX - $l_f_MyX) ^ 2 + ($l_f_GoY - $l_f_MyY) ^ 2)
@@ -1828,7 +1852,7 @@ Func Leveler_MeshStepTowardAgent($a_i_Agent, $a_i_Ms = 2500)
 		If Agent_GetDistance($a_i_Agent) < $LEVELER_ARRIVE_RANGE Then Return
 		$l_i_Index = Leveler_MeshIndex($l_a_Path, $l_i_Index)
 		If $l_i_Index < UBound($l_a_Path) Then
-			Map_MoveLayer($l_a_Path[$l_i_Index][0], $l_a_Path[$l_i_Index][1], $l_a_Path[$l_i_Index][2])
+			Map_MoveLayer($l_a_Path[$l_i_Index][0], $l_a_Path[$l_i_Index][1], Leveler_MeshMovePlane($l_a_Path, $l_a_Path[$l_i_Index][2]))
 		Else
 			Leveler_StepTowardAgent($a_i_Agent)
 		EndIf
