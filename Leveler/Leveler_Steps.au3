@@ -2236,6 +2236,22 @@ Func Leveler_JayaToHaiju()
 	If Not Leveler_WaitForLivePosition() Then Return False
 	Leveler_PrepareCombatAI()
 	$g_b_LevelerPathCombat = True
+	; Looking For Trouble ends at Sizhou Hall. The nearest Haiju-road point is then the
+	; Seitung entrance, and a shortest mesh walk back cuts the passes.
+	Local $l_i_HaijuNear = Leveler_NearestRoutePoint($g_af_JayaRoute)
+	Local $l_f_HaijuDist = Agent_GetDistanceToXY($g_af_JayaRoute[$l_i_HaijuNear][0], $g_af_JayaRoute[$l_i_HaijuNear][1])
+	If $l_f_HaijuDist > 1500 Then
+		Local $l_i_SizhouNear = Leveler_NearestRoutePoint($g_af_JayaSizhouRoute)
+		Local $l_f_SizhouDist = Agent_GetDistanceToXY($g_af_JayaSizhouRoute[$l_i_SizhouNear][0], $g_af_JayaSizhouRoute[$l_i_SizhouNear][1])
+		If $l_f_SizhouDist + 400 < $l_f_HaijuDist Then
+			Out("[Path] Walking the Jaya Bluffs road back from Sizhou Hall")
+			If Not Leveler_WalkRouteTo($g_af_JayaSizhouRoute, $g_af_JayaRoute[0][0], $g_af_JayaRoute[0][1], True, "Jaya Bluffs road") Then
+				If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+				If Map_GetMapID() <> $MAP_JAYA Then Return Map_GetMapID() = $MAP_HAIJU
+				If Agent_GetDistanceToXY($g_af_JayaRoute[0][0], $g_af_JayaRoute[0][1]) > 1500 Then Return False
+			EndIf
+		EndIf
+	EndIf
 	Local $l_i_Count = UBound($g_af_JayaRoute)
 	Local $l_i_Index = Leveler_NearestRoutePoint($g_af_JayaRoute)
 	Local $l_i_Fails = 0
@@ -2364,6 +2380,26 @@ Func Leveler_PrimaryQuestHandedIn($a_i_QuestID)
 	Return False
 EndFunc
 
+; Quest markers on Jaya Bluffs and Haiju Lagoon sit off the shortest mesh walk.
+; Follow the road toward the marker. Other maps keep the mesh walk.
+Func Leveler_WalkQuestMarker($a_f_X, $a_f_Y)
+	Local $l_i_Map = Map_GetMapID()
+	If $l_i_Map = $MAP_JAYA Then
+		If Leveler_WalkRouteTo($g_af_JayaSizhouRoute, $a_f_X, $a_f_Y, True, "Sizhou Hall road") Then Return True
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $MAP_JAYA Then Return True
+		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 1200 Then Return False
+		Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
+	ElseIf $l_i_Map = $MAP_HAIJU Then
+		If Leveler_WalkRouteTo($g_af_HaijuRoute, $a_f_X, $a_f_Y, True, "Haiju Lagoon road") Then Return True
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $MAP_HAIJU Then Return True
+		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 1200 Then Return False
+		Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
+	EndIf
+	Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
+EndFunc
+
 ; Accept, walk the compass marker, and fight until the reward is ready.
 Func Leveler_FinishMarkedQuest($a_i_QuestID, $a_s_Name)
 	If Leveler_QuestReadyForReward($a_i_QuestID) Then Return True
@@ -2390,7 +2426,7 @@ Func Leveler_FinishMarkedQuest($a_i_QuestID, $a_s_Name)
 		EndIf
 		$l_i_Misses = 0
 		If Agent_GetDistanceToXY($l_f_X, $l_f_Y) > 250 Then
-			If Not Leveler_MoveTo($l_f_X, $l_f_Y, True) Then
+			If Not Leveler_WalkQuestMarker($l_f_X, $l_f_Y) Then
 				If Leveler_IsWiped() Or $g_b_LevelerPaused Then Return False
 			EndIf
 		EndIf
@@ -2419,13 +2455,19 @@ Func Leveler_QuestFromNamedNpc($a_i_QuestID, $a_s_Name, $a_i_Dialog, $a_s_Mode)
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		Local $l_i_Npc = Leveler_FindNamedNpc($a_s_Name)
 		If $l_i_Npc <> 0 Then
-			Return Leveler_QuestLoop($a_i_QuestID, Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), $a_i_Dialog, $a_s_Mode)
+			Local $l_f_NpcX = Agent_GetAgentInfo($l_i_Npc, "X")
+			Local $l_f_NpcY = Agent_GetAgentInfo($l_i_Npc, "Y")
+			; A loaded NPC can still be across a pass. Walk the road before the talk.
+			If (Map_GetMapID() = $MAP_JAYA Or Map_GetMapID() = $MAP_HAIJU) And Agent_GetDistanceToXY($l_f_NpcX, $l_f_NpcY) > 500 Then
+				Leveler_WalkQuestMarker($l_f_NpcX, $l_f_NpcY)
+			EndIf
+			Return Leveler_QuestLoop($a_i_QuestID, $l_f_NpcX, $l_f_NpcY, $a_i_Dialog, $a_s_Mode)
 		EndIf
 		If Leveler_HasQuest($a_i_QuestID) Then
 			Local $l_f_X = 0
 			Local $l_f_Y = 0
 			Leveler_FillQuestMarker($a_i_QuestID, $l_f_X, $l_f_Y)
-			If $l_f_X <> 0 Or $l_f_Y <> 0 Then Leveler_MoveTo($l_f_X, $l_f_Y, True)
+			If $l_f_X <> 0 Or $l_f_Y <> 0 Then Leveler_WalkQuestMarker($l_f_X, $l_f_Y)
 		EndIf
 		Sleep(400)
 	Next
@@ -2506,7 +2548,7 @@ EndFunc
 Func Leveler_EnterZenByHanjui()
 	If Map_GetMapID() = $MAP_ZEN_OP Then Return True
 	If Map_GetMapID() <> $MAP_HAIJU Then Return False
-	If Not Leveler_MoveTo($HANJUI_GATE_X, $HANJUI_GATE_Y, True) Then
+	If Not Leveler_WalkRouteTo($g_af_HaijuRoute, $HANJUI_GATE_X, $HANJUI_GATE_Y, True, "Zen Daijun gate") Then
 		If Map_GetMapID() = $MAP_ZEN_OP Then Return True
 		Out("[Step] Could not reach Brother Hanjui at the Zen Daijun gate")
 		Return False
@@ -2537,7 +2579,7 @@ Func Leveler_EnterZenByHanjui()
 		If $l_i_Hanjui = 0 Then $l_i_Hanjui = Leveler_GetNearestNPCAt($HANJUI_GATE_X, $HANJUI_GATE_Y, 600)
 		If $l_i_Hanjui = 0 Then
 			Out("[Step] Brother Hanjui is not at the gate, attempt " & $l_i_Attempt)
-			Leveler_MoveTo($HANJUI_GATE_X, $HANJUI_GATE_Y, True)
+			Leveler_WalkRouteTo($g_af_HaijuRoute, $HANJUI_GATE_X, $HANJUI_GATE_Y, True, "Zen Daijun gate")
 			Sleep(400)
 			ContinueLoop
 		EndIf
