@@ -1276,8 +1276,11 @@ Global Const $g_af_EotnIceRoute[15][2] = [ _
 		[-370, 1692], [-120, 1576], [110, 1391], [380, 1201], [655, 1013], _
 		[787, 1053], [880, 855], [1080, 681], [1380, 508], [1522, 464] _
 		]
-Global Const $g_af_GunnarKilroyRoute[5][2] = [ _
-		[15204, -6425], [15417, -6540], [16530, -5908], [16980, -5417], [17341, -4796] _
+; Gunnar's Hold, from inside the Norrhart entrance to Kilroy Stonekin.
+; 15204, -6425 and 15417, -6540 sit on the Norrhart portal. Walking there leaves the hold,
+; and Tracking the Nornbear then meets the Savage Nornbear outside. 15886, -6688 stays inside.
+Global Const $g_af_GunnarKilroyRoute[4][2] = [ _
+		[15886, -6688], [16530, -5908], [16980, -5417], [17341, -4796] _
 		]
 Global Const $g_af_LionsArchFigoRoute[12][2] = [ _
 		[253, 12387], [174, 12160], [568, 11442], [718, 11125], [768, 10750], [1413, 9256], _

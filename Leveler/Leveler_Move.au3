@@ -165,6 +165,11 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 		Leveler_OutpostStuckReset()
 	EndIf
 	If $g_b_LevelerPaused Then Return False
+	; Punch-Out farming stays in Gunnar's Hold. Norrhart is the Savage Nornbear fight.
+	If ($g_b_FarmMode Or $g_b_KilroyMode) And Map_GetMapID() = $MAP_NORRHART Then
+		Out("[Farm] Left Gunnar's Hold for Norrhart Domains. Stopping the walk.")
+		Return False
+	EndIf
 	If $g_b_KilroyMode Or $g_b_FarmMode Or Leveler_IsPunchoutMap() Then Leveler_HandleKilroyDeath()
 	If Leveler_IsWiped() Then Return False
 	; A path built from the previous map's XY aims at the wrong place on this one.
@@ -1102,6 +1107,17 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 		EndIf
 		Out("[Move] Rezoning map " & $a_i_MapID & " to reset position")
 		If Map_RndTravel($a_i_MapID, True, True) Then
+			; District travel keeps the same map id. The next walk must not use the position from before the swap.
+			; Gunnar's Hold paths built from that position pass through the Norrhart portal.
+			If Not Leveler_WaitUntilMapReady() Then Return False
+			If Not Leveler_WaitPositionLeft($l_f_FromX, $l_f_FromY) Then
+				Local $l_f_NowX = Agent_GetAgentInfo(-2, "X")
+				Local $l_f_NowY = Agent_GetAgentInfo(-2, "Y")
+				If Not Leveler_ClientIsReady() Or Leveler_PositionIsBlank($l_f_NowX, $l_f_NowY) Then Return False
+				If Abs($l_f_NowX - $l_f_FromX) <= 80 And Abs($l_f_NowY - $l_f_FromY) <= 80 Then Return False
+			EndIf
+			$g_b_LevelerHaveLivePos = False
+			Leveler_RememberLivePosition()
 			If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then Return Leveler_LeaveSeitungSpawn()
 			Return True
 		EndIf
@@ -2021,7 +2037,8 @@ EndFunc
 ; True when the party is defeated.
 ; In a mission the player can be revived, so a death waits and is a wipe only after defeat.
 Func Leveler_IsWiped()
-	If Leveler_IsPunchoutMap() Or $g_b_FarmMode Then Return False
+	; Punch-Out knockdowns stand back up. A death in Norrhart during the farm is a wipe.
+	If Leveler_IsPunchoutMap() Then Return False
 	If Map_GetInstanceInfo("IsLoading") Then Return False
 	If Party_GetPartyContextInfo("IsDefeated") Then Return True
 	If Leveler_InMissionInstance() Then
@@ -2055,9 +2072,9 @@ Func Leveler_WaitMissionRevive()
 EndFunc
 
 ; Dead in an explorable while the party still fights. Missions wait in Leveler_IsWiped, and
-; the farm and punch-out maps have their own recovery.
+; punch-out maps stand back up with skill 8.
 Func Leveler_IsDownOnWalk()
-	If $g_b_KilroyMode Or $g_b_FarmMode Or Leveler_IsPunchoutMap() Then Return False
+	If Leveler_IsPunchoutMap() Then Return False
 	If Map_GetInstanceInfo("IsLoading") Or Not Leveler_InFightInstance() Then Return False
 	Return Agent_GetAgentInfo(-2, "IsDead") <> 0
 EndFunc
@@ -3474,7 +3491,7 @@ EndFunc
 ; A mission death does not resign: the player can be revived. $a_b_LeaveMission resigns
 ; only when the mission itself has failed and the party has to leave.
 Func Leveler_RecoverWipe($a_b_LeaveMission = False)
-	If $g_b_FarmMode Or $g_b_KilroyMode Or Leveler_IsPunchoutMap() Then
+	If Leveler_IsPunchoutMap() Then
 		Out("[Recover] Downed in punch-out. Staying in the instance and using skill 8.")
 		Leveler_HandleKilroyDeath()
 		Return True

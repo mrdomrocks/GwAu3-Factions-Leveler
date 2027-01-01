@@ -1718,6 +1718,8 @@ Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = 
 	$g_b_LevelerRoadWalk = True
 	Local $l_b_Ok = Leveler_WalkRouteBody($a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat, $a_s_Label)
 	$g_b_LevelerRoadWalk = $l_b_PrevRoad
+	; The Gunnar's Hold road stays inside the outpost. Leaving it is not an arrival at Kilroy.
+	If $l_i_StartMap = $MAP_GUNNAR And Map_GetMapID() <> $MAP_GUNNAR Then Return False
 	; A road that ends at a portal can zone during the last stretch. That is an arrival.
 	If Not $l_b_Ok And Not $g_b_LevelerPaused And Map_GetMapID() <> $l_i_StartMap Then Return True
 	Return $l_b_Ok
@@ -4113,6 +4115,14 @@ Func Leveler_Step_FarmUntil20()
 	$g_b_KilroyMode = True
 	Out("=== " & $g_s_CurrentHeader & " (level " & $l_i_Level & ") via Punch-Out Extravaganza ===")
 
+	If Map_GetMapID() = $MAP_NORRHART Then
+		Out("[Farm] In Norrhart Domains during Punch-Out. Returning to Gunnar's Hold.")
+		If Not Leveler_Travel($MAP_GUNNAR) Then
+			$g_b_KilroyMode = False
+			Return False
+		EndIf
+	EndIf
+
 	If Map_GetMapID() <> $MAP_FRONIS Then
 		If Not Leveler_HandleFronisOutpost() Then
 			$g_b_KilroyMode = False
@@ -4212,6 +4222,9 @@ EndFunc
 
 ; Punch-Out Extravaganza: intro 0x835803, accept 0x835801, enter 0x85, while Kilroy's dialog is open.
 Func Leveler_HandleFronisOutpost()
+	If Map_GetMapID() = $MAP_NORRHART Then
+		Out("[Farm] In Norrhart Domains. Returning to Gunnar's Hold before Kilroy.")
+	EndIf
 	If Map_GetMapID() <> $MAP_GUNNAR Then
 		If Not Leveler_Travel($MAP_GUNNAR) Then Return False
 	EndIf
@@ -4709,7 +4722,15 @@ Func Leveler_Step_UnlockKilroy()
 
 	$g_b_KilroyMode = True
 
-	If Map_GetMapID() = $MAP_KILROY Or (Map_GetInstanceInfo("IsLoading") And Map_GetMapID() <> $MAP_GUNNAR And Map_GetMapID() <> $MAP_FRONIS) Then
+	If Map_GetMapID() = $MAP_NORRHART Then
+		Out("[Step] In Norrhart Domains while unlocking Kilroy. Returning to Gunnar's Hold.")
+		If Not Leveler_Travel($MAP_GUNNAR) Then
+			$g_b_KilroyMode = False
+			Return False
+		EndIf
+	EndIf
+
+	If Map_GetMapID() = $MAP_KILROY Or (Map_GetInstanceInfo("IsLoading") And Map_GetMapID() <> $MAP_GUNNAR And Map_GetMapID() <> $MAP_FRONIS And Map_GetMapID() <> $MAP_NORRHART) Then
 		Out("[Step] Already in Punch the Clown. Finishing the fight.")
 		If Not Leveler_RunPunchClownInstance() Then
 			$g_b_KilroyMode = False
