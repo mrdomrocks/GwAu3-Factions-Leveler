@@ -189,10 +189,13 @@ Func Leveler_UAI_Fight($a_f_x, $a_f_y, $a_f_AggroRange = 1320, $a_f_MaxDistanceT
 	Local $l_i_MapLoadingOld = Map_GetInstanceInfo("Type")
 
 	Do
+		Leveler_NoteWalkInstance()
+		If Leveler_FarmWalkBroken() Then ExitLoop
 		If Leveler_SkipCinematic() Then ExitLoop
 		If Agent_GetDistanceToXY($a_f_x, $a_f_y) > $a_f_AggroRange Then ExitLoop
 		Leveler_UAI_UseSkills($a_f_x, $a_f_y, $a_f_AggroRange, $a_f_MaxDistanceToXY)
 	Until Leveler_CountFightEnemies($a_f_AggroRange) = 0 Or Agent_GetAgentInfo(-2, "IsDead") Or Party_IsWiped() Or Map_GetMapID() <> $l_i_MyOldMap Or Map_GetInstanceInfo("Type") <> $l_i_MapLoadingOld
+	Leveler_NoteWalkInstance()
 
 	Return True
 EndFunc

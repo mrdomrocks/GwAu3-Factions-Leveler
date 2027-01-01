@@ -1347,6 +1347,11 @@ Global $g_b_LevelerPaused = False
 Global $g_b_SpiritRiftWatch = False
 ; Level-20 Punch-Out Extravaganza farm loop.
 Global $g_b_FarmMode = False
+; A Kilroy walk left Gunnar's Hold, loaded, or came back while the old path was still running.
+Global $g_b_LevelerWalkLeft = False
+Global $g_i_LevelerWalkMap = 0
+Global $g_b_LevelerWalkFight = False
+Global $g_i_LevelerWalkDepth = 0
 ; Kilroy punch-out / Fronis fight loop.
 Global $g_b_KilroyMode = False
 ; Set after the one Punch the Clown dialog. Stops that dialog from being sent again.

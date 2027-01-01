@@ -1425,8 +1425,11 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 	Local $l_b_Retried = False
 
 	While TimerDiff($l_h_Leg) < $l_i_Timeout
-		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
-		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Or Leveler_FarmWalkBroken() Then Return False
+		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then
+			If Leveler_FarmWalkBroken() Or (($g_b_FarmMode Or $g_b_KilroyMode) And $l_i_StartMap = $MAP_GUNNAR) Then Return False
+			Return True
+		EndIf
 		Leveler_RememberLivePosition()
 		If Leveler_IsDownOnWalk() Then
 			If Not Leveler_WaitWalkRevive() Then Return False
@@ -1442,6 +1445,7 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 		If Leveler_OutpostUnstickIfNeeded() Then Return Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
 		If ($a_b_Combat Or Leveler_ShouldFightHere()) And Leveler_InDanger($LEVELER_AGGRO) Then
 			Leveler_CombatTick()
+			If Leveler_FarmWalkBroken() Then Return False
 			$l_h_Stuck = TimerInit()
 			$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
 			$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
@@ -1467,12 +1471,13 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 		Sleep(50)
 	WEnd
 
+	If Leveler_FarmWalkBroken() Then Return False
 	If Map_GetMapID() <> $l_i_StartMap Then Return True
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
 	If Not Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat) Then Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120
 	Local $l_h_Close = TimerInit()
 	While TimerDiff($l_h_Close) < 4000 And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= 90
-		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Or Leveler_FarmWalkBroken() Then Return False
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
 		If Leveler_OutpostUnstickIfNeeded() Then Return Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
 		Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
@@ -1718,8 +1723,9 @@ Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = 
 	$g_b_LevelerRoadWalk = True
 	Local $l_b_Ok = Leveler_WalkRouteBody($a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat, $a_s_Label)
 	$g_b_LevelerRoadWalk = $l_b_PrevRoad
-	; The Gunnar's Hold road stays inside the outpost. Leaving it is not an arrival at Kilroy.
+	; The Gunnar's Hold road stays inside the outpost. Leaving it, or coming back downed, stops the old path.
 	If $l_i_StartMap = $MAP_GUNNAR And Map_GetMapID() <> $MAP_GUNNAR Then Return False
+	If $l_i_StartMap = $MAP_GUNNAR And $g_b_LevelerWalkLeft And ($g_b_FarmMode Or $g_b_KilroyMode) Then Return False
 	; A road that ends at a portal can zone during the last stretch. That is an arrival.
 	If Not $l_b_Ok And Not $g_b_LevelerPaused And Map_GetMapID() <> $l_i_StartMap Then Return True
 	Return $l_b_Ok
@@ -1789,6 +1795,7 @@ Func Leveler_WalkRouteBody(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat,
 	If $l_i_To < $l_i_Index Then $l_i_Step = -1
 	While True
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Leveler_FarmWalkBroken() Then Return False
 		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
 		Local $l_f_PX = $a_af_Route[$l_i_Index][0]
 		Local $l_f_PY = $a_af_Route[$l_i_Index][1]
@@ -4171,12 +4178,16 @@ EndFunc
 ; Walk to Kilroy Stonekin and open his dialog. Returns the agent id, or 0.
 Func Leveler_OpenKilroy()
 	If Map_GetInstanceInfo("IsLoading") Then Return 0
+	If Map_GetMapID() <> $MAP_GUNNAR Or $g_b_LevelerWalkLeft Or (Agent_GetAgentPtr(-2) <> 0 And Agent_GetAgentInfo(-2, "IsDead")) Then
+		Out("[Farm] Kilroy walk needs a settled Gunnar's Hold position before it continues.")
+		If Not Leveler_SettleGunnarFarm() Then Return 0
+	EndIf
 	If Map_GetMapID() <> $MAP_GUNNAR Then
 		Out("[Farm] Kilroy Stonekin is in Gunnar's Hold, but the current map is " & Map_GetMapID())
 		Return 0
 	EndIf
 	Leveler_MoveTo($KILROY_NPC_X, $KILROY_NPC_Y, False)
-	If Map_GetMapID() <> $MAP_GUNNAR Then
+	If Map_GetMapID() <> $MAP_GUNNAR Or $g_b_LevelerWalkLeft Then
 		Out("[Farm] Walk to Kilroy Stonekin left Gunnar's Hold for map " & Map_GetMapID())
 		Return 0
 	EndIf
@@ -4228,15 +4239,16 @@ Func Leveler_HandleFronisOutpost()
 	If Map_GetMapID() <> $MAP_GUNNAR Then
 		If Not Leveler_Travel($MAP_GUNNAR) Then Return False
 	EndIf
+	If Not Leveler_SettleGunnarFarm() Then Return False
 	Ui_SetDifficulty(False)
 	Party_LeaveGroup(True)
 	Sleep(400)
 	Leveler_MoveTo($KILROY_NPC_X, $KILROY_NPC_Y, False)
-	If Map_GetMapID() <> $MAP_GUNNAR Then
-		Out("[Farm] Walk to Kilroy Stonekin left Gunnar's Hold for map " & Map_GetMapID() & ". Traveling back.")
-		If Not Leveler_Travel($MAP_GUNNAR) Then Return False
+	If Map_GetMapID() <> $MAP_GUNNAR Or $g_b_LevelerWalkLeft Or (Agent_GetAgentPtr(-2) <> 0 And Agent_GetAgentInfo(-2, "IsDead")) Then
+		Out("[Farm] Walk to Kilroy Stonekin left Gunnar's Hold or the character came back down. Waiting, then walking again.")
+		If Not Leveler_SettleGunnarFarm() Then Return False
 		Leveler_MoveTo($KILROY_NPC_X, $KILROY_NPC_Y, False)
-		If Map_GetMapID() <> $MAP_GUNNAR Then
+		If Map_GetMapID() <> $MAP_GUNNAR Or $g_b_LevelerWalkLeft Then
 			Out("[Farm] Walk to Kilroy Stonekin left Gunnar's Hold again for map " & Map_GetMapID())
 			Return False
 		EndIf
@@ -4251,9 +4263,9 @@ Func Leveler_HandleFronisOutpost()
 			If Not Leveler_WaitOutpostSettled($MAP_GUNNAR) Then Return False
 		EndIf
 		If Not Leveler_Travel($MAP_GUNNAR, True) Then Return False
-		If Not Leveler_WaitOutpostSettled($MAP_GUNNAR) Then Return False
+		If Not Leveler_SettleGunnarFarm() Then Return False
 		Leveler_MoveTo($KILROY_NPC_X, $KILROY_NPC_Y, False)
-		If Map_GetMapID() <> $MAP_GUNNAR Then
+		If Map_GetMapID() <> $MAP_GUNNAR Or $g_b_LevelerWalkLeft Then
 			Out("[Farm] Walk to Kilroy Stonekin left Gunnar's Hold for map " & Map_GetMapID())
 			Return False
 		EndIf
