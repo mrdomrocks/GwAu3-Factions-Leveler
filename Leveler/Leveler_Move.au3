@@ -429,6 +429,7 @@ Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = Fals
 		If Map_GetMapID() <> $l_i_StartMap Then Return True
 		Leveler_RememberLivePosition()
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+		Leveler_SummonTick()
 		If $a_b_Combat Then Leveler_CombatTick()
 
 		Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
@@ -1850,6 +1851,7 @@ EndFunc
 ; One fight tick at the player's current position.
 ; Punch-out maps use brawling skills (old Kilroy_Fight); everywhere else uses UtilityAI.
 Func Leveler_CombatTick()
+	Leveler_SummonTick()
 	If Leveler_SkipCinematic() Then Return
 	If $g_b_KilroyMode Or $g_b_FarmMode Or Leveler_IsPunchoutMap() Then
 		If Leveler_HandleKilroyDeath() Then Return
@@ -2708,6 +2710,7 @@ Func Leveler_WaitMs($a_i_Ms)
 			ContinueLoop
 		EndIf
 		If $g_b_KilroyMode Then Leveler_HandleKilroyDeath()
+		Leveler_SummonTick()
 		If Leveler_ShouldFightHere() Then Leveler_CombatTick()
 		Sleep(50)
 	WEnd
