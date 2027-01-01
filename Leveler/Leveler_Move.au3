@@ -323,8 +323,12 @@ Func Leveler_TryMeshWalk($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat, $a_i_Start
 		EndIf
 	EndIf
 	If Not $l_b_Ok And Map_GetMapID() = $a_i_StartMap And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
+		; Outposts use the client's own pathing. A failed mesh query still leaves a walkable floor.
+		If Leveler_IsOutpost() Then
+			Out("[Move] Mesh walk did not arrive in the outpost; walking directly to " & Round($a_f_X) & ", " & Round($a_f_Y))
+			$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 45000, $a_b_Combat)
 		; A long straight creep leaves the road. Only the last stretch is walked directly.
-		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 700 Then
+		ElseIf Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 700 Then
 			Out("[Move] Mesh walk did not arrive; creeping the last stretch")
 			$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 20000, $a_b_Combat)
 		Else
@@ -872,14 +876,10 @@ Func Leveler_ExitEotnToIceCliff()
 	Out("[Step] Leaving Eye of the North for Ice Cliff Chasms")
 	Local $l_ai_Hench[3] = [4, 5, 6]
 	Leveler_PrepareHeroTeam($l_ai_Hench)
-	Local $l_af_Exit[5][2] = [ _
-			[-1814.0, 2917.0], _
-			[-964.0, 2270.0], _
-			[-115.0, 1677.0], _
-			[718.0, 1060.0], _
-			[1522.0, 464.0] _
-			]
-	Leveler_FollowCoords($l_af_Exit, False)
+	; Walk the recorded exit. The last hops cross the Ice Cliff portal at 787, 1053.
+	If Not Leveler_WalkRouteTo($g_af_EotnIceRoute, 1522, 464, False, "Eye of the North road") Then
+		If Map_GetMapID() <> $MAP_ICE_CLIFF Then Return False
+	EndIf
 	If Not Leveler_WaitForMap($MAP_ICE_CLIFF, 30000) Then Return False
 	Return Map_GetMapID() = $MAP_ICE_CLIFF
 EndFunc

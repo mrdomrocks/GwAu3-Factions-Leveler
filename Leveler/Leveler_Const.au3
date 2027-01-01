@@ -1267,8 +1267,13 @@ Global Const $g_af_BorealIceRoute[102][2] = [ _
 		[3480, -23679], [3380, -23885], [3210, -24151], [3109, -24432], [3080, -25299], [3030, -25502], _
 		[3005, -25574], [3080, -25761], [3325, -26241], [3730, -27291], [4130, -27580], [4684, -27869] _
 		]
-Global Const $g_af_EotnIceRoute[3][2] = [ _
-		[-4579, 5060], [-1814, 2917], [-964, 2270] _
+; Eye of the North from the Hall portal, along the Ice Cliff exit.
+; The outpost floor is mesh layer 22. The recorded road stops short of the portal,
+; and a mesh query from the client plane can miss that layer.
+Global Const $g_af_EotnIceRoute[15][2] = [ _
+		[-4579, 5060], [-1814, 2917], [-964, 2270], [-770, 2038], [-620, 1778], _
+		[-370, 1692], [-120, 1576], [110, 1391], [380, 1201], [655, 1013], _
+		[787, 1053], [880, 855], [1080, 681], [1380, 508], [1522, 464] _
 		]
 Global Const $g_af_GunnarKilroyRoute[5][2] = [ _
 		[15204, -6425], [15417, -6540], [16530, -5908], [16980, -5417], [17341, -4796] _

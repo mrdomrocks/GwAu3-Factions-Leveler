@@ -162,15 +162,29 @@ Func Leveler_FindPath($a_f_X, $a_f_Y, $a_v_Obstacles = 0, $a_f_Simplify = 1250)
 	EndIf
 
 	Local $l_f_X = Agent_GetAgentInfo(-2, "X"), $l_f_Y = Agent_GetAgentInfo(-2, "Y"), $l_i_Layer = Agent_GetAgentInfo(-2, "Plane")
+	Local $l_a_Path = Leveler_QueryPath($l_i_Map, $l_i_Type, $l_f_X, $l_f_Y, $l_i_Layer, $a_f_X, $a_f_Y, $l_p_Obs, $l_i_Count, $a_f_Simplify)
+	Local $l_i_QueryError = @error
+	; The client plane is not always the mesh layer. Eye of the North's floor is layer 22,
+	; and a query locked to another plane finds no route even though the point is on the mesh.
+	If UBound($l_a_Path) = 0 And $l_i_QueryError = 2 And $l_i_Layer >= 0 Then
+		Out("[Move] No mesh route on plane " & $l_i_Layer & "; retrying with the mesh layer")
+		$l_a_Path = Leveler_QueryPath($l_i_Map, $l_i_Type, $l_f_X, $l_f_Y, -1, $a_f_X, $a_f_Y, $l_p_Obs, $l_i_Count, $a_f_Simplify)
+	EndIf
+	Return $l_a_Path
+EndFunc
+
+; One FindPathWithObstacles call. Start layer -1 lets the mesh pick the trapezoid under the point.
+Func Leveler_QueryPath($a_i_Map, $a_i_Type, $a_f_StartX, $a_f_StartY, $a_i_Layer, $a_f_X, $a_f_Y, $a_p_Obs, $a_i_Count, $a_f_Simplify)
+	Local $l_a_None[0][4]
 	Local $l_av
 	If $g_b_LevelerPathfinderInstance Then
-		$l_av = DllCall($g_hPathfinderDLL, "ptr:cdecl", "FindPathWithObstacles", "int", $l_i_Map, "int", $l_i_Type, _
-				"float", $l_f_X, "float", $l_f_Y, "int", $l_i_Layer, "float", $a_f_X, "float", $a_f_Y, "int", -1, _
-				"ptr", $l_p_Obs, "int", $l_i_Count, "float", $a_f_Simplify, "float", 0.0)
+		$l_av = DllCall($g_hPathfinderDLL, "ptr:cdecl", "FindPathWithObstacles", "int", $a_i_Map, "int", $a_i_Type, _
+				"float", $a_f_StartX, "float", $a_f_StartY, "int", $a_i_Layer, "float", $a_f_X, "float", $a_f_Y, "int", -1, _
+				"ptr", $a_p_Obs, "int", $a_i_Count, "float", $a_f_Simplify, "float", 0.0)
 	Else
-		$l_av = DllCall($g_hPathfinderDLL, "ptr:cdecl", "FindPathWithObstacles", "int", $l_i_Map, _
-				"float", $l_f_X, "float", $l_f_Y, "int", $l_i_Layer, "float", $a_f_X, "float", $a_f_Y, "int", -1, _
-				"ptr", $l_p_Obs, "int", $l_i_Count, "float", $a_f_Simplify, "float", 0.0)
+		$l_av = DllCall($g_hPathfinderDLL, "ptr:cdecl", "FindPathWithObstacles", "int", $a_i_Map, _
+				"float", $a_f_StartX, "float", $a_f_StartY, "int", $a_i_Layer, "float", $a_f_X, "float", $a_f_Y, "int", -1, _
+				"ptr", $a_p_Obs, "int", $a_i_Count, "float", $a_f_Simplify, "float", 0.0)
 	EndIf
 	If @error Or Not IsArray($l_av) Or $l_av[0] = 0 Then Return SetError(1, 0, $l_a_None)
 
@@ -178,7 +192,7 @@ Func Leveler_FindPath($a_f_X, $a_f_Y, $a_v_Obstacles = 0, $a_f_Simplify = 1250)
 	Local $l_t_Result = DllStructCreate($tagPathResult, $l_p_Result)
 	Local $l_i_Code = DllStructGetData($l_t_Result, "error_code")
 	If $l_i_Code <> 0 Then
-		If $l_i_Code = 1 Then Leveler_NotePathMeshMissing($l_i_Map, $l_i_Type, DllStructGetData($l_t_Result, "error_message"))
+		If $l_i_Code = 1 Then Leveler_NotePathMeshMissing($a_i_Map, $a_i_Type, DllStructGetData($l_t_Result, "error_message"))
 		Pathfinder_FreePathResult($l_p_Result)
 		Return SetError(2, $l_i_Code, $l_a_None)
 	EndIf
