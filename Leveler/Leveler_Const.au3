@@ -263,6 +263,12 @@ Global Const $SEITUNG_CRAFTER_APPROACH_X = 19823.66
 Global Const $SEITUNG_CRAFTER_APPROACH_Y = 9547.78
 Global Const $SEITUNG_CRAFTER_FRONT_X = 20250.00
 Global Const $SEITUNG_CRAFTER_FRONT_Y = 9500.00
+; Seitung Harbor arrival and the merchant. Walking to the Xunlai chest leaves Mei Ling at spawn.
+Global Const $SEITUNG_SPAWN_X = 16375.00
+Global Const $SEITUNG_SPAWN_Y = 13366.00
+Global Const $SEITUNG_MERCHANT_X = 17290.00
+Global Const $SEITUNG_MERCHANT_Y = 12426.00
+Global Const $SEITUNG_SPAWN_RANGE = 1800
 ; Warning the Tengu.
 Global Const $TENGU_ANG_X = 15846
 Global Const $TENGU_ANG_Y = 19013
@@ -1361,6 +1367,10 @@ Global $g_h_InfKitCheckbox = 0
 Global $g_h_AutoSellCheckbox = 0
 ; Outpost map where drops were already offered to the merchant this visit.
 Global $g_i_WhiteSellMap = -1
+; True while Seitung Harbor is walking off the spawn so Travel does not start that walk again.
+Global $g_b_SeitungLeavingSpawn = False
+; True after a full-bag loot skip has already been logged.
+Global $g_b_LootFullLogged = False
 Global $g_b_InfKitsClaimed = False
 Global $g_i_InfKitTravelFails = 0
 Global $g_b_InfKitsNoSpace = False

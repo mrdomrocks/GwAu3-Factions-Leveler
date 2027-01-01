@@ -33,10 +33,15 @@ Func Leveler_ExecuteStep($a_i_Step)
 	EndIf
 	Leveler_RecordCurrentStep($a_i_Step)
 	If Not Leveler_MaybeClaimInfiniteKits() Then Return False
+	If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then Leveler_LeaveSeitungSpawn()
 	Leveler_MaybeSellWhiteDrops()
 	; Forming A Party runs before Mesmer skills exist. Do not spend points into a build on that step.
 	If Leveler_IsOutpost() And $a_i_Step <> $LEVELER_STEP_PARTY Then Leveler_SpendAttributePoints()
 	If Not Leveler_EnsureStepOutpost($a_i_Step) Then Return False
+	If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then
+		Leveler_LeaveSeitungSpawn()
+		Leveler_MaybeSellWhiteDrops()
+	EndIf
 	If Leveler_IsWiped() Then
 		Out("[Step] Wipe detected before '" & $g_as_StepNames[$a_i_Step] & "'. Recovering.")
 		Leveler_RecoverWipe()
@@ -2416,6 +2421,7 @@ Func Leveler_Step_TheRoadLessTraveled()
 		If Not Leveler_Travel($MAP_SEITUNG) Then Return False
 	EndIf
 	Leveler_SetPacifist()
+	If Not Leveler_LeaveSeitungSpawn() Then Return False
 	Leveler_MoveTo(16852, 12812, False)
 	If Leveler_HasQuest($QUEST_ROAD_LESS) Or Leveler_QuestReadyForReward($QUEST_ROAD_LESS) Then
 		Out("[Step] Handing in The Road Less Traveled to Brother Pe Wan")
@@ -2466,6 +2472,7 @@ Func Leveler_Step_CraftSeitungArmor()
 
 	If Not Leveler_Travel($MAP_SEITUNG) Then Return False
 	Leveler_SetPacifist()
+	If Not Leveler_LeaveSeitungSpawn() Then Return False
 	If Not Leveler_OpenSeitungCrafter($l_ai_Pieces[0][0]) Then Return False
 	Local $l_b_Crafted = Leveler_CraftSeitungArmor()
 	Leveler_LeaveSeitungCrafter()
@@ -2613,7 +2620,7 @@ Func Leveler_JayaToHaiju()
 			; A fight that did nothing falls through and keeps walking.
 			If TimerDiff($l_h_Fight) >= 300 Then
 				$l_i_Fights += 1
-				Leveler_LootNearby(0, 800, 2000)
+				Leveler_LootNearby(0, 1800, 7000)
 				If Map_GetMapID() <> $MAP_JAYA Then ExitLoop
 				; Rejoin the route where the fight left the character.
 				$l_i_Index = Leveler_NearestRoutePoint($g_af_JayaRoute)
@@ -3019,6 +3026,7 @@ Func Leveler_Step_ToZenDaijun()
 	$l_i_Map = Map_GetMapID()
 	If $l_i_Map <> $MAP_JAYA And $l_i_Map <> $MAP_HAIJU And $l_i_Map <> $MAP_ZEN_OP Then
 		If Not Leveler_Travel($MAP_SEITUNG) Then Return False
+		If Not Leveler_LeaveSeitungSpawn() Then Return False
 		If Not Leveler_AdvanceZenGateQuests() Then Return False
 		If Agent_GetDistanceToXY($SEITUNG_CRAFTER_X, $SEITUNG_CRAFTER_Y) < 600 Then Leveler_LeaveSeitungCrafter()
 		Leveler_PrepareForBattle()
@@ -4163,6 +4171,95 @@ EndFunc
 
 #Region Post 20
 ; Gunnar's Hold, Kilroy, the level 20 farm, An Unwelcome Guest, and the later unlocks.
+
+; True when bags 1-4 have no empty slot.
+Func Leveler_InventoryIsFull()
+	Local $l_i_Bag = 0
+	Local $l_i_Slot = 0
+	Return Not Leveler_FindEmptyInventorySlot($l_i_Bag, $l_i_Slot)
+EndFunc
+
+; Xunlai chest gadget in the current outpost.
+Func Leveler_FindXunlaiChest()
+	Local $l_i_Best = 0
+	Local $l_f_Best = 20000
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "IsGadgetType") Then ContinueLoop
+		Local $l_s_Name = Agent_GetAgentInfo($i, "Name")
+		If Not StringInStr($l_s_Name, "Xunlai") Then ContinueLoop
+		If Not StringInStr($l_s_Name, "Chest") Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistance($i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+; Step away from Mei Ling when she is standing on the spawn.
+Func Leveler_StepOffMeiLing()
+	Local $l_i_Mei = Leveler_GetAgentByName("Mei Ling")
+	If $l_i_Mei = 0 Then Return True
+	If Agent_GetDistance($l_i_Mei) >= 280 Then Return True
+	Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+	Local $l_f_Dx = $l_f_MyX - Agent_GetAgentInfo($l_i_Mei, "X")
+	Local $l_f_Dy = $l_f_MyY - Agent_GetAgentInfo($l_i_Mei, "Y")
+	Local $l_f_Len = Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy)
+	If $l_f_Len < 20 Then
+		$l_f_Dx = $SEITUNG_MERCHANT_X - $l_f_MyX
+		$l_f_Dy = $SEITUNG_MERCHANT_Y - $l_f_MyY
+		$l_f_Len = Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy)
+	EndIf
+	If $l_f_Len < 1 Then Return True
+	Out("[Move] Mei Ling is blocking the Seitung spawn. Stepping clear.")
+	Agent_CancelAction()
+	Return Leveler_StraightTo($l_f_MyX + ($l_f_Dx / $l_f_Len) * 450, $l_f_MyY + ($l_f_Dy / $l_f_Len) * 450, 140, 8000)
+EndFunc
+
+; Walk Seitung Harbor to the Xunlai chest so the character is clear of Mei Ling.
+Func Leveler_LeaveSeitungSpawn()
+	If $g_b_SeitungLeavingSpawn Then Return True
+	If $g_b_LevelerPaused Then Return False
+	If Map_GetMapID() <> $MAP_SEITUNG Or Not Leveler_IsOutpost() Then Return True
+	If Not Leveler_WaitForLivePosition() Then Return False
+
+	Local $l_i_Chest = Leveler_FindXunlaiChest()
+	If $l_i_Chest <> 0 And Agent_GetDistance($l_i_Chest) < 350 Then Return True
+
+	Local $l_b_NearSpawn = Agent_GetDistanceToXY($SEITUNG_SPAWN_X, $SEITUNG_SPAWN_Y) < $SEITUNG_SPAWN_RANGE
+	Local $l_i_Mei = Leveler_GetAgentByName("Mei Ling")
+	Local $l_b_NearMei = $l_i_Mei <> 0 And Agent_GetDistance($l_i_Mei) < 500
+	If Not $l_b_NearSpawn And Not $l_b_NearMei And Not Leveler_InventoryIsFull() Then Return True
+
+	$g_b_SeitungLeavingSpawn = True
+	Leveler_SetPacifist()
+	Leveler_StepOffMeiLing()
+
+	$l_i_Chest = Leveler_FindXunlaiChest()
+	If $l_i_Chest = 0 Then
+		Out("[Move] Walking toward the Seitung Harbor merchant so the Xunlai chest comes into range")
+		If Not Leveler_MoveTo($SEITUNG_MERCHANT_X, $SEITUNG_MERCHANT_Y, False) Then
+			$g_b_SeitungLeavingSpawn = False
+			Return False
+		EndIf
+		$l_i_Chest = Leveler_FindXunlaiChest()
+	EndIf
+	If $l_i_Chest = 0 Then
+		Out("[Move] Xunlai chest not found in Seitung Harbor")
+		$g_b_SeitungLeavingSpawn = False
+		Return Agent_GetDistanceToXY($SEITUNG_MERCHANT_X, $SEITUNG_MERCHANT_Y) < 400
+	EndIf
+
+	Out("[Move] Walking to the Seitung Harbor Xunlai chest")
+	Local $l_b_Ok = Leveler_MoveTo(Agent_GetAgentInfo($l_i_Chest, "X"), Agent_GetAgentInfo($l_i_Chest, "Y"), False)
+	$g_b_SeitungLeavingSpawn = False
+	Return $l_b_Ok
+EndFunc
 
 ; Walk Seitung Harbor to Zunraa's shrine.
 Func Leveler_SeitungZunraaPath()

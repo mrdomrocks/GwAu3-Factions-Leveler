@@ -224,7 +224,7 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 
 	If Map_GetMapID() <> $l_i_StartMap Then Return True
 	If Leveler_IsWiped() Then Return False
-	If $a_b_Combat And Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then Leveler_LootNearby(0, 1200, 2500)
+	If $a_b_Combat And Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then Leveler_LootNearby(0, 1800, 7000)
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
 	Return $l_b_Ok
 EndFunc
@@ -404,6 +404,9 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 				$l_f_StuckX = Agent_GetAgentInfo(-2, "X")
 				$l_f_StuckY = Agent_GetAgentInfo(-2, "Y")
 				$l_b_Creep = False
+				If Not Leveler_InDanger($LEVELER_AGGRO) And Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then
+					Leveler_LootNearby(0, 1800, 7000)
+				EndIf
 			EndIf
 		EndIf
 
@@ -577,7 +580,13 @@ Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = Fals
 		EndIf
 		Leveler_ConsumableTick()
 		Leveler_SummonTick()
-		If $a_b_Combat Then Leveler_CombatTick()
+		If $a_b_Combat Then
+			Local $l_b_WasFighting = Leveler_CountFightEnemies($LEVELER_AGGRO) > 0
+			Leveler_CombatTick()
+			If $l_b_WasFighting And Not Leveler_InDanger($LEVELER_AGGRO) Then
+				If Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then Leveler_LootNearby(0, 1800, 7000)
+			EndIf
+		EndIf
 
 		Local $l_f_MyX = Agent_GetAgentInfo(-2, "X")
 		Local $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
@@ -1063,10 +1072,17 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 	Local $l_f_FromX = Agent_GetAgentInfo(-2, "X")
 	Local $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
 	If (($l_b_EotnDest And Leveler_IsEotnMap()) Or ($l_b_LaDest And Leveler_IsLionsArchMap()) Or ($l_b_KamadanDest And Leveler_IsKamadanMap()) Or Map_GetMapID() = $a_i_MapID) And Leveler_IsOutpost() Then
-		If Not $a_b_Rezone Then Return True
+		If Not $a_b_Rezone Then
+			If Map_GetMapID() = $MAP_SEITUNG Then Return Leveler_LeaveSeitungSpawn()
+			Return True
+		EndIf
 		Out("[Move] Rezoning map " & $a_i_MapID & " to reset position")
-		If Map_RndTravel($a_i_MapID, True, True) Then Return True
+		If Map_RndTravel($a_i_MapID, True, True) Then
+			If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then Return Leveler_LeaveSeitungSpawn()
+			Return True
+		EndIf
 		Out("[Move] Rezone failed; walking from the current position")
+		If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then Return Leveler_LeaveSeitungSpawn()
 		Return True
 	EndIf
 	If Leveler_InFightInstance() Then
@@ -1137,6 +1153,9 @@ Func Leveler_Travel($a_i_MapID, $a_b_Rezone = False)
 	If $l_b_EotnDest Then Return Leveler_IsEotnMap()
 	If $l_b_LaDest Then Return Leveler_IsLionsArchMap()
 	If $l_b_KamadanDest Then Return Leveler_IsKamadanMap()
+	If Map_GetMapID() = $MAP_SEITUNG And Leveler_IsOutpost() Then
+		If Not Leveler_LeaveSeitungSpawn() Then Return False
+	EndIf
 	Return Map_GetMapID() = $a_i_MapID
 EndFunc
 
@@ -2134,7 +2153,7 @@ Func Leveler_WaitOutOfCombat($a_i_Timeout = 120000)
 		If Not Leveler_InDanger($LEVELER_AGGRO) Then
 			If $l_h_Clear = 0 Then $l_h_Clear = TimerInit()
 			If TimerDiff($l_h_Clear) >= 2000 Then
-				If Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then Leveler_LootNearby(0, 1200, 2500)
+				If Not Map_GetInstanceInfo("IsLoading") And Not $g_b_KilroyRecovery Then Leveler_LootNearby(0, 1800, 7000)
 				Return True
 			EndIf
 		Else
@@ -2415,18 +2434,33 @@ EndFunc
 Func Leveler_LootNearby($a_i_Model = 0, $a_f_Range = 2000, $a_i_Timeout = 10000)
 	Local $l_h_Timer = TimerInit()
 	Local $l_i_Picked = 0
+	Local $l_i_Misses = 0
 	While TimerDiff($l_h_Timer) < $a_i_Timeout
 		If $g_b_KilroyMode Or $g_b_FarmMode Then Leveler_HandleKilroyDeath()
 		If $g_b_KilroyRecovery Then ExitLoop
 		If Leveler_IsWiped() Then Return False
+		If Leveler_InventoryIsFull() Then
+			If Not $g_b_LootFullLogged Then
+				Out("[Move] Bags are full. Leaving loot on the ground until it can be sold.")
+				$g_b_LootFullLogged = True
+			EndIf
+			ExitLoop
+		EndIf
 		Local $l_i_Agent = Leveler_GetGroundItemByModel($a_i_Model, $a_f_Range)
 		If $l_i_Agent = 0 Then ExitLoop
 		If Agent_GetDistance($l_i_Agent) > $LEVELER_ARRIVE_RANGE Then
 			Map_Move(Agent_GetAgentInfo($l_i_Agent, "X"), Agent_GetAgentInfo($l_i_Agent, "Y"), 20)
 			Sleep(250)
 		EndIf
+		Local $l_i_ItemID = Agent_GetAgentInfo($l_i_Agent, "ItemID")
 		Item_PickUpItem($l_i_Agent)
-		Sleep(400)
+		Sleep(450)
+		If Agent_GetAgentPtr($l_i_Agent) <> 0 And Agent_GetAgentInfo($l_i_Agent, "ItemID") = $l_i_ItemID Then
+			$l_i_Misses += 1
+			If $l_i_Misses >= 4 Then ExitLoop
+			ContinueLoop
+		EndIf
+		$l_i_Misses = 0
 		$l_i_Picked += 1
 	WEnd
 	If $l_i_Picked > 0 Then
@@ -2456,7 +2490,20 @@ Func Leveler_IsMerchantSellDrop($a_p_Item)
 	Return True
 EndFunc
 
-; Nearest town NPC whose name is Merchant. Skips material traders.
+; True when this town NPC buys drops. Named merchants such as Aiko count. Traders do not.
+Func Leveler_IsTownMerchantName($a_s_Name)
+	If $a_s_Name = "" Then Return False
+	If StringInStr($a_s_Name, "Material") Then Return False
+	If StringInStr($a_s_Name, "Rare") Then Return False
+	If StringInStr($a_s_Name, "Dye") Then Return False
+	If StringInStr($a_s_Name, "Rune") Then Return False
+	If $a_s_Name = "Merchant" Then Return True
+	If StringInStr($a_s_Name, "Merchant") Then Return True
+	If $a_s_Name = "Aiko" Then Return True
+	Return False
+EndFunc
+
+; Nearest town merchant. Named merchants such as Aiko count. Material traders stay skipped.
 Func Leveler_FindTownMerchant()
 	Local $l_i_Best = 0
 	Local $l_f_Best = 999999
@@ -2464,24 +2511,43 @@ Func Leveler_FindTownMerchant()
 	Local $i
 	For $i = 1 To $l_i_Max - 1
 		If Not Leveler_IsTalkNpc($i) Then ContinueLoop
-		If Agent_GetAgentInfo($i, "Name") <> "Merchant" Then ContinueLoop
+		If Not Leveler_IsTownMerchantName(Agent_GetAgentInfo($i, "Name")) Then ContinueLoop
 		Local $l_f_Dist = Agent_GetDistance($i)
 		If $l_f_Dist < $l_f_Best Then
 			$l_f_Best = $l_f_Dist
 			$l_i_Best = $i
 		EndIf
 	Next
+	If $l_i_Best = 0 And Map_GetMapID() = $MAP_SEITUNG Then
+		$l_i_Best = Leveler_GetNearestNPCAt($SEITUNG_MERCHANT_X, $SEITUNG_MERCHANT_Y, 400)
+	EndIf
 	Return $l_i_Best
 EndFunc
 
+; Count merchant-sellable drops currently in bags 1-4.
+Func Leveler_CountMerchantSellDrops()
+	Local $l_i_Count = 0
+	Local $l_i_Bag, $l_i_Slot, $l_p_Item
+	For $l_i_Bag = 1 To 4
+		If Item_GetBagPtr($l_i_Bag) = 0 Then ContinueLoop
+		For $l_i_Slot = 1 To Item_GetBagInfo($l_i_Bag, "Slots")
+			$l_p_Item = Item_GetItemBySlot($l_i_Bag, $l_i_Slot)
+			If Leveler_IsMerchantSellDrop($l_p_Item) Then $l_i_Count += 1
+		Next
+	Next
+	Return $l_i_Count
+EndFunc
+
 ; Once per outpost visit, sell merchant-sellable drops. Materials and equipped gear stay.
+; Full bags sell again even if this visit already sold, so later loot can be picked up.
 Func Leveler_MaybeSellWhiteDrops()
 	If Not Leveler_WantsAutoSell() Then Return True
 	If Not Leveler_IsOutpost() Or Map_GetInstanceInfo("IsLoading") Then
 		$g_i_WhiteSellMap = -1
 		Return True
 	EndIf
-	If $g_i_WhiteSellMap = Map_GetMapID() Then Return True
+	If Map_GetMapID() = $MAP_SEITUNG Then Leveler_LeaveSeitungSpawn()
+	If $g_i_WhiteSellMap = Map_GetMapID() And Not Leveler_InventoryIsFull() Then Return True
 
 	Local $l_ai_Ids[32]
 	Local $l_i_Bag, $l_i_Slot, $l_p_Item, $l_i_Count = 0
@@ -2502,8 +2568,7 @@ Func Leveler_MaybeSellWhiteDrops()
 
 	Local $l_i_Merchant = Leveler_FindTownMerchant()
 	If $l_i_Merchant = 0 Then
-		Out("[Sell] No merchant in this outpost. Drops stay in the bags.")
-		$g_i_WhiteSellMap = Map_GetMapID()
+		Out("[Sell] No merchant in this outpost yet. Drops stay in the bags.")
 		Return True
 	EndIf
 
@@ -2517,7 +2582,13 @@ Func Leveler_MaybeSellWhiteDrops()
 	Agent_ChangeTarget($l_i_Merchant)
 	Sleep(150)
 	Agent_GoNPC($l_i_Merchant)
-	Sleep(400)
+	If Not Leveler_WaitForMerchantWindow(5000) Then
+		Agent_GoNPC($l_i_Merchant)
+		If Not Leveler_WaitForMerchantWindow(4000) Then
+			Out("[Sell] Merchant window did not open")
+			Return True
+		EndIf
+	EndIf
 
 	Local $l_i_Sold = 0
 	Local $i
@@ -2529,7 +2600,10 @@ Func Leveler_MaybeSellWhiteDrops()
 			Sleep(200)
 		EndIf
 	Next
-	$g_i_WhiteSellMap = Map_GetMapID()
+	If Leveler_CountMerchantSellDrops() = 0 Or Not Leveler_InventoryIsFull() Then
+		$g_i_WhiteSellMap = Map_GetMapID()
+	EndIf
+	If Not Leveler_InventoryIsFull() Then $g_b_LootFullLogged = False
 	Out("[Sell] Sold " & $l_i_Sold & " drop(s)")
 	Return True
 EndFunc
@@ -3322,7 +3396,7 @@ Func Leveler_MoveAndFight($a_f_X, $a_f_Y, $a_i_ArriveRange = 250, $a_i_TimeoutMS
 				Sleep(50)
 			WEnd
 			If $g_b_KilroyRecovery Then ContinueLoop
-			If Not Map_GetInstanceInfo("IsLoading") Then Leveler_LootNearby(0, 1200, 2500)
+			If Not Map_GetInstanceInfo("IsLoading") Then Leveler_LootNearby(0, 1800, 7000)
 			Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
 			$l_h_MoveRefresh = TimerInit()
 		ElseIf TimerDiff($l_h_MoveRefresh) > 2000 Then
