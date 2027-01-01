@@ -1,69 +1,19 @@
 #include-once
 
-; Consumable summons selector. One stone is used in an explorable or mission while that summon is not already out.
+; Consumables tab. Fire Imp is the only summon offered. It is used in an explorable or mission while it is not already out.
 ; Fire Imp comes from the Igneous Summoning Stone. That stone is only usable below level 20.
 ; /bonus is posted in chat in town. A newer account receives the stone. An older account receives the bonus weapons
 ; listed at https://wiki.guildwars.com/wiki/Bonus_item, and the stone only when that account unlocked it.
 ; Weapons added by that /bonus are destroyed. The Igneous Summoning Stone stays.
 
-Global Const $LEVELER_SUMMON_COUNT = 22
-Global Const $LEVELER_FIRE_IMP_INDEX = 1
 Global Const $LEVELER_FIRE_IMP_MODEL = 513
 Global Const $LEVELER_SUMMON_POLL_MS = 4000
 Global Const $LEVELER_SUMMON_RETRY_MS = 20000
 Global Const $LEVELER_SUMMON_BONUS_MS = 8000
 Global Const $LEVELER_SUMMON_SETTINGS = @ScriptDir & "\Settings.ini"
 
-; Display name, item model. Index 0 is None.
-Global Const $g_as_SummonName[$LEVELER_SUMMON_COUNT] = [ _
-		"None", _
-		"Fire Imp", _
-		"Merchant", _
-		"Tengu", _
-		"Imperial Guard", _
-		"Golem", _
-		"Devourer", _
-		"Gaki", _
-		"Juggernaut", _
-		"Kveldulf", _
-		"Oni", _
-		"Ooze", _
-		"Raptor", _
-		"Siege Turtle", _
-		"Grentch", _
-		"Snowman", _
-		"Mysterious", _
-		"Zaishen", _
-		"Dream Rider", _
-		"Celestial", _
-		"Shining Blade", _
-		"Legionnaire"]
-Global Const $g_ai_SummonModel[$LEVELER_SUMMON_COUNT] = [ _
-		0, _
-		$GC_I_MODELID_IGNEOUS_SUMMONING_STONE, _
-		$GC_I_MODELID_MERCANTILE_SUMMONING_STONE, _
-		$GC_I_MODELID_TENGU_SUPPORT_FLARE, _
-		$GC_I_MODELID_IMPERIAL_GUARD_REINFORCEMENT_ORDER, _
-		$GC_I_MODELID_AUTOMATON_SUMMONING_STONE, _
-		$GC_I_MODELID_CHITINOUS_SUMMONING_STONE, _
-		$GC_I_MODELID_MYSTICAL_SUMMONING_STONE, _
-		$GC_I_MODELID_AMBER_SUMMONING_STONE, _
-		$GC_I_MODELID_ARTIC_SUMMONING_STONE, _
-		$GC_I_MODELID_DEMONIC_SUMMONING_STONE, _
-		$GC_I_MODELID_GELATINOUS_SUMMONING_STONE, _
-		$GC_I_MODELID_FOSSILIZED_SUMMONING_STONE, _
-		$GC_I_MODELID_JADEITE_SUMMONING_STONE, _
-		$GC_I_MODELID_MISCHIEVOUS_SUMMONING_STONE, _
-		$GC_I_MODELID_FROSTY_SUMMONING_STONE, _
-		$GC_I_MODELID_MYSTERIOUS_SUMMONING_STONE, _
-		$GC_I_MODELID_ZAISHEN_SUMMONING_STONE, _
-		$GC_I_MODELID_GHASTLY_SUMMONING_STONE, _
-		$GC_I_MODELID_CELESTIAL_SUMMONING_STONE, _
-		$GC_I_MODELID_SHINING_BLADE_WAR_HORN, _
-		$GC_I_MODELID_LEGIONNAIRE_SUMMONING_STONE]
-
-Global $g_h_SummonCombo = 0
-Global $g_i_SummonPick = 0
+Global $g_h_FireImpCheckbox = 0
+Global $g_b_FireImpOn = False
 Global $g_h_SummonPoll = 0
 Global $g_h_SummonRetry = 0
 Global $g_h_SummonBonus = 0
@@ -77,40 +27,31 @@ Global $g_b_SummonBusy = False
 Global $g_ai_SummonOurs[0]
 Global $g_i_SummonOursMap = 0
 
-Func Leveler_SummonChoices()
-	Local $l_s = $g_as_SummonName[0]
-	Local $i
-	For $i = 1 To $LEVELER_SUMMON_COUNT - 1
-		$l_s &= "|" & $g_as_SummonName[$i]
-	Next
-	Return $l_s
-EndFunc
-
-Func Leveler_SummonSavedName()
-	Local $l_s = IniRead($LEVELER_SUMMON_SETTINGS, "Run", "Summon", "None")
-	Local $i
-	For $i = 0 To $LEVELER_SUMMON_COUNT - 1
-		If $g_as_SummonName[$i] = $l_s Then Return $l_s
-	Next
-	Return "None"
+Func Leveler_SummonCreateGui()
+	GUICtrlCreateLabel("Tick Fire Imp to use that summon in explorables and missions while no Fire Imp of yours is out.", 24, 48, 580, 36)
+	$g_h_FireImpCheckbox = GUICtrlCreateCheckbox("Fire Imp", 24, 96, 160, 22)
+	GUICtrlSetOnEvent($g_h_FireImpCheckbox, "GuiButtonHandler")
+	GUICtrlSetTip($g_h_FireImpCheckbox, "Uses the Igneous Summoning Stone. The stone works only below level 20.")
+	If IniRead($LEVELER_SUMMON_SETTINGS, "Run", "Summon", "None") = "Fire Imp" Then
+		GUICtrlSetState($g_h_FireImpCheckbox, $GUI_CHECKED)
+	EndIf
+	GUICtrlCreateLabel("Fire Imp uses the Igneous Summoning Stone. That stone only works below level 20. " & _
+			"If it is missing, /bonus is posted in chat while in town. A newer account receives the stone. " & _
+			"An older account receives bonus weapons, and the stone only when that account unlocked it. " & _
+			"Bonus weapons added by that /bonus are destroyed, and the Igneous Summoning Stone stays.", 24, 128, 580, 72)
+	Leveler_SummonRead()
 EndFunc
 
 Func Leveler_SummonRead()
-	If $g_h_SummonCombo = 0 Then Return
-	Local $l_s = GUICtrlRead($g_h_SummonCombo)
-	Local $i
-	$g_i_SummonPick = 0
-	For $i = 0 To $LEVELER_SUMMON_COUNT - 1
-		If $g_as_SummonName[$i] = $l_s Then
-			$g_i_SummonPick = $i
-			ExitLoop
-		EndIf
-	Next
+	If $g_h_FireImpCheckbox = 0 Then Return
+	$g_b_FireImpOn = GetChecked($g_h_FireImpCheckbox)
 EndFunc
 
 Func Leveler_SummonSave()
 	Leveler_SummonRead()
-	IniWrite($LEVELER_SUMMON_SETTINGS, "Run", "Summon", $g_as_SummonName[$g_i_SummonPick])
+	Local $l_s_Saved = "None"
+	If $g_b_FireImpOn Then $l_s_Saved = "Fire Imp"
+	IniWrite($LEVELER_SUMMON_SETTINGS, "Run", "Summon", $l_s_Saved)
 	$g_h_SummonPoll = 0
 	$g_h_SummonRetry = 0
 	$g_h_SummonBonus = 0
@@ -118,10 +59,10 @@ Func Leveler_SummonSave()
 	$g_i_SummonBonusTries = 0
 	$g_b_SummonBonusSettled = False
 	$g_s_SummonBagIdsBefore = "|"
-	If $g_i_SummonPick = 0 Then
-		Out("Consumable summon is off.")
+	If $g_b_FireImpOn Then
+		Out("Fire Imp is on.")
 	Else
-		Out("Consumable summon: " & $g_as_SummonName[$g_i_SummonPick] & ".")
+		Out("Fire Imp is off.")
 	EndIf
 EndFunc
 
@@ -289,7 +230,7 @@ EndFunc
 ; New accounts receive the stone. Older accounts receive bonus weapons, and the stone only if it was unlocked.
 ; Bonus weapons added by that command are destroyed. The stone stays.
 Func Leveler_SummonEnsureFireImpStone()
-	If $g_i_SummonPick <> $LEVELER_FIRE_IMP_INDEX Then Return
+	If Not $g_b_FireImpOn Then Return
 	Local $l_i_Level = Leveler_PlayerLevel()
 	If $l_i_Level < 1 Or $l_i_Level >= 20 Then Return
 	If Leveler_SummonHasFireImpStone() And Not $g_b_SummonBonusPosted Then Return
@@ -327,9 +268,7 @@ Func Leveler_SummonEnsureFireImpStone()
 EndFunc
 
 Func Leveler_SummonUse()
-	Local $l_i_Model = $g_ai_SummonModel[$g_i_SummonPick]
-	If $l_i_Model = 0 Then Return
-	If $g_i_SummonPick = $LEVELER_FIRE_IMP_INDEX And Leveler_PlayerLevel() >= 20 Then
+	If Leveler_PlayerLevel() >= 20 Then
 		If Leveler_SummonNote("level") Then Out("[Summon] The Fire Imp can only be summoned below level 20.")
 		Return
 	EndIf
@@ -337,17 +276,9 @@ Func Leveler_SummonUse()
 	If Leveler_SummonHasLiving() Then Return
 	If $g_h_SummonRetry <> 0 And TimerDiff($g_h_SummonRetry) < $LEVELER_SUMMON_RETRY_MS Then Return
 
-	Local $l_i_Item = Item_GetBagsItembyModelID($l_i_Model)
+	Local $l_i_Item = Item_GetBagsItembyModelID($GC_I_MODELID_IGNEOUS_SUMMONING_STONE)
 	If $l_i_Item = 0 Then
-		Local $l_s_Stone = $g_as_SummonName[$g_i_SummonPick] & " summoning stone"
-		If $g_i_SummonPick = $LEVELER_FIRE_IMP_INDEX Then $l_s_Stone = "Igneous Summoning Stone"
-		If Leveler_SummonNote("missing") Then
-			If $g_i_SummonPick = $LEVELER_FIRE_IMP_INDEX Then
-				Out("[Summon] No Igneous Summoning Stone in bags 1-4. Fire Imp comes from /bonus in town.")
-			Else
-				Out("[Summon] No " & $l_s_Stone & " in bags 1-4.")
-			EndIf
-		EndIf
+		If Leveler_SummonNote("missing") Then Out("[Summon] No Igneous Summoning Stone in bags 1-4. Fire Imp comes from /bonus in town.")
 		Return
 	EndIf
 
@@ -359,19 +290,18 @@ Func Leveler_SummonUse()
 	Leveler_SummonNoteNew($l_a_Before)
 	; The Igneous Summoning Stone stays in the bag, so success is sickness or the summon itself.
 	Local $l_b_Used = False
-	If $l_i_Model <> $GC_I_MODELID_IGNEOUS_SUMMONING_STONE And Item_GetBagsItembyModelID($l_i_Model) <> $l_i_Item Then $l_b_Used = True
 	If Agent_GetAgentEffectInfo(-2, $GC_I_SKILL_ID_SUMMONING_SICKNESS, "HasEffect") = True Then $l_b_Used = True
 	If Leveler_SummonHasLiving() Then $l_b_Used = True
 	If $l_b_Used Then
-		Out("[Summon] Summoned " & $g_as_SummonName[$g_i_SummonPick] & ".")
+		Out("[Summon] Summoned Fire Imp.")
 	ElseIf Leveler_SummonNote("refused") Then
-		Out("[Summon] The " & $g_as_SummonName[$g_i_SummonPick] & " stone did not take. Trying again shortly.")
+		Out("[Summon] The Fire Imp stone did not take. Trying again shortly.")
 	EndIf
 EndFunc
 
 ; Cheap to call from the run loop, walks, and fights.
 Func Leveler_SummonTick()
-	If $g_i_SummonPick = 0 Or $g_b_SummonBusy Then Return
+	If Not $g_b_FireImpOn Or $g_b_SummonBusy Then Return
 	If Not $g_b_BotCoreInitialized Or $g_b_LevelerPaused Then Return
 	If $g_h_SummonPoll <> 0 And TimerDiff($g_h_SummonPoll) < $LEVELER_SUMMON_POLL_MS Then Return
 	$g_h_SummonPoll = TimerInit()
