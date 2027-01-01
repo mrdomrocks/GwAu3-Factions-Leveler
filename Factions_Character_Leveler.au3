@@ -25,6 +25,7 @@ Leveler_EnsureAdmin()
 #include "Leveler/Leveler_Move.au3"
 #include "Leveler/Leveler_Quest.au3"
 #include "Leveler/Leveler_Summon.au3"
+#include "Leveler/Leveler_Consumables.au3"
 #include "Leveler/Leveler_Prof.au3"
 #include "Leveler/Leveler_Henchman.au3"
 #include "Leveler/Leveler_Party.au3"
@@ -116,6 +117,7 @@ $g_h_EditText = 0
 $g_s_Log_Callback = "Leveler_LogCallback"
 
 GUICtrlCreateTabItem("Consumables")
+Leveler_ConsumableCreateGui()
 Leveler_SummonCreateGui()
 GUICtrlCreateTabItem("")
 GUISetOnEvent($GUI_EVENT_CLOSE, "_Exit")
@@ -154,6 +156,7 @@ While 1
 	EndIf
 	If $g_b_BotCoreInitialized And $g_b_BotRunning And Not $g_b_LevelerPaused Then
 		Leveler_SkipCinematic()
+		Leveler_ConsumableTick()
 		Leveler_SummonTick()
 		If $g_b_NeedProgressResume Then
 			; A first-time map setup takes minutes. In town it is done now, not later inside a mission.
@@ -650,6 +653,9 @@ Func GuiButtonHandler()
 
 		Case $g_h_FireImpCheckbox
 			Leveler_SummonSave()
+
+		Case $g_ah_SweetBox[0], $g_ah_SweetBox[1], $g_ah_SweetBox[2]
+			Leveler_ConsumableSave()
 
 		Case $GUI_EVENT_CLOSE
 			_Exit()

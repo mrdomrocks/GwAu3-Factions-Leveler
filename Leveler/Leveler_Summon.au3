@@ -28,8 +28,8 @@ Global $g_ai_SummonOurs[0]
 Global $g_i_SummonOursMap = 0
 
 Func Leveler_SummonCreateGui()
-	GUICtrlCreateLabel("Tick Fire Imp to use that summon in explorables and missions while no Fire Imp of yours is out.", 24, 48, 580, 36)
-	$g_h_FireImpCheckbox = GUICtrlCreateCheckbox("Fire Imp", 24, 96, 160, 22)
+	GUICtrlCreateLabel("Tick Fire Imp to use that summon in explorables and missions while no Fire Imp of yours is out.", 24, 168, 580, 32)
+	$g_h_FireImpCheckbox = GUICtrlCreateCheckbox("Fire Imp", 24, 204, 160, 22)
 	GUICtrlSetOnEvent($g_h_FireImpCheckbox, "GuiButtonHandler")
 	GUICtrlSetTip($g_h_FireImpCheckbox, "Uses the Igneous Summoning Stone. The stone works only below level 20.")
 	If IniRead($LEVELER_SUMMON_SETTINGS, "Run", "Summon", "None") = "Fire Imp" Then
@@ -38,7 +38,7 @@ Func Leveler_SummonCreateGui()
 	GUICtrlCreateLabel("Fire Imp uses the Igneous Summoning Stone. That stone only works below level 20. " & _
 			"If it is missing, /bonus is posted in chat while in town. A newer account receives the stone. " & _
 			"An older account receives bonus weapons, and the stone only when that account unlocked it. " & _
-			"Bonus weapons added by that /bonus are destroyed, and the Igneous Summoning Stone stays.", 24, 128, 580, 72)
+			"Bonus weapons added by that /bonus are destroyed, and the Igneous Summoning Stone stays.", 24, 236, 580, 72)
 	Leveler_SummonRead()
 EndFunc
 
