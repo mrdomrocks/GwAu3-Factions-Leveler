@@ -29,6 +29,8 @@ A character with no progress file is checked from the quest log, map, and gear. 
 
 **Auto Sell** is off by default. Tick it to sell merchant-sellable drops in town. Materials and equipped armor and weapons stay in the bags. Kits, bags, and quest items stay as well.
 
+**Summon** is None by default. Pick a consumable summon, including **Fire Imp**, to use that summoning stone in explorables and missions while no summon of yours is out. Fire Imp uses the Igneous Summoning Stone. That stone only works below level 20. If it is missing, the leveler posts `/bonus` in chat while in town. A newer account receives the stone. An older account receives the [bonus weapons](https://wiki.guildwars.com/wiki/Bonus_item), and the stone only when that account unlocked it. The choice is saved in `Settings.ini`.
+
 ## Scope
 
 1. Shing Jea start: secondary, Xunlai, weapon, monastery armor, starter armor, bags, and a Small Equipment Pack.

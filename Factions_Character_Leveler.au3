@@ -24,6 +24,7 @@ Leveler_EnsureAdmin()
 #include "Leveler/Leveler_Update.au3"
 #include "Leveler/Leveler_Move.au3"
 #include "Leveler/Leveler_Quest.au3"
+#include "Leveler/Leveler_Summon.au3"
 #include "Leveler/Leveler_Prof.au3"
 #include "Leveler/Leveler_Henchman.au3"
 #include "Leveler/Leveler_Party.au3"
@@ -78,8 +79,15 @@ GUICtrlSetOnEvent($g_h_DebugCheckbox, "GuiButtonHandler")
 $g_h_InfKitCheckbox = GUICtrlCreateCheckbox("Inf Ident/Salvage Pick Up", 348, 31, 260, 24)
 GUICtrlSetOnEvent($g_h_InfKitCheckbox, "GuiButtonHandler")
 
-$g_h_AutoSellCheckbox = GUICtrlCreateCheckbox("Auto Sell", 24, 104, 200, 22)
+$g_h_AutoSellCheckbox = GUICtrlCreateCheckbox("Auto Sell", 24, 104, 90, 22)
 GUICtrlSetOnEvent($g_h_AutoSellCheckbox, "GuiButtonHandler")
+
+GUICtrlCreateLabel("Summon:", 118, 107, 52, 18)
+$g_h_SummonCombo = GUICtrlCreateCombo("", 170, 102, 190, 25, BitOR($CBS_DROPDOWNLIST, $WS_VSCROLL))
+GUICtrlSetData($g_h_SummonCombo, Leveler_SummonChoices(), Leveler_SummonSavedName())
+GUICtrlSetOnEvent($g_h_SummonCombo, "GuiButtonHandler")
+GUICtrlSetTip($g_h_SummonCombo, "Summoning stone to use in explorables and missions. Fire Imp needs the Igneous Summoning Stone and a character below level 20.")
+Leveler_SummonRead()
 
 $g_h_StartButton = GUICtrlCreateButton("Start", 24, 72, 80, 25)
 GUICtrlSetOnEvent($g_h_StartButton, "GuiButtonHandler")
@@ -150,6 +158,7 @@ While 1
 	EndIf
 	If $g_b_BotCoreInitialized And $g_b_BotRunning And Not $g_b_LevelerPaused Then
 		Leveler_SkipCinematic()
+		Leveler_SummonTick()
 		If $g_b_NeedProgressResume Then
 			; A first-time map setup takes minutes. In town it is done now, not later inside a mission.
 			; Download and set up the Pathfinder maps before the first walk when they are missing.
@@ -642,6 +651,9 @@ Func GuiButtonHandler()
 			Else
 				Out("Auto Sell is off.")
 			EndIf
+
+		Case $g_h_SummonCombo
+			Leveler_SummonSave()
 
 		Case $GUI_EVENT_CLOSE
 			_Exit()
