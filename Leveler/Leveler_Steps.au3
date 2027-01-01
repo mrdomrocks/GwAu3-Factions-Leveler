@@ -2718,8 +2718,8 @@ Func Leveler_RoadHelps(Const ByRef $a_af_Route, $a_f_X, $a_f_Y)
 	Return Leveler_RouteDistanceToXY($a_af_Route, $a_f_X, $a_f_Y) < $l_f_Direct
 EndFunc
 
-; Quest markers on Jaya Bluffs and Haiju Lagoon sit off the shortest mesh walk.
-; Follow the road toward the marker. Other maps keep the mesh walk.
+; Quest markers on Jaya Bluffs and Haiju Lagoon sit off a straight walk.
+; Follow the road toward the marker. Other maps walk the marker coordinate, then the mesh if that stalls.
 Func Leveler_WalkQuestMarker($a_f_X, $a_f_Y)
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map = $MAP_JAYA Then
@@ -2727,13 +2727,12 @@ Func Leveler_WalkQuestMarker($a_f_X, $a_f_Y)
 		If Leveler_WalkRouteTo($g_af_JayaSizhouRoute, $a_f_X, $a_f_Y, True, "Sizhou Hall road") Then Return True
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $MAP_JAYA Then Return True
-		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 1200 Then Return False
 		Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
 	ElseIf $l_i_Map = $MAP_HAIJU Then
 		If Leveler_WalkRouteTo($g_af_HaijuRoute, $a_f_X, $a_f_Y, True, "Haiju Lagoon road") Then Return True
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $MAP_HAIJU Then Return True
-		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 1200 Then Return False
+		; The marker can sit off the road. Finish with a coordinate walk, then the mesh if that stalls.
 		Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
 	EndIf
 	Return Leveler_MoveTo($a_f_X, $a_f_Y, True)

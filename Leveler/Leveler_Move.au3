@@ -72,7 +72,8 @@ Func Leveler_WaitForEotn($a_i_Timeout = 45000)
 EndFunc
 
 #Region Movement
-; Mesh walk / Map_MoveLayer wrappers and portal exits.
+; Coordinate walks, mesh support, and portal exits.
+; Explorables walk the destination XY first. The mesh is used when that walk stalls, and on mission bridges.
 ; Bridges need the mesh layer of each waypoint. Rebuilding the route, or finishing on layer 0, walks back off the bridge.
 
 ; Fight in explorables, missions, and punch-out instances. Stay pacifist in outposts.
@@ -141,9 +142,22 @@ Func Leveler_OutpostUnstickIfNeeded()
 	Return Leveler_IsOutpost() And Map_GetMapID() = $l_i_Map
 EndFunc
 
+; True in an explorable. Missions, punch-out, and outposts keep their own walk.
+; Cho / Zen / Vizunah / Nahpui can keep the lobby map id, so those ids stay on the mesh walk.
+Func Leveler_ExplorableCoordWalk()
+	If Not Leveler_ShouldFightHere() Then Return False
+	If Leveler_IsPunchoutMap() Then Return False
+	Switch Map_GetMapID()
+		Case $MAP_CHO_OUTPOST, $MAP_CHO_MISSION, $MAP_ZEN_OP, $MAP_ZEN_MISSION, $MAP_VIZUNAH, $MAP_VIZUNAH_MISSION, $MAP_NAHPUI, $MAP_NAHPUI_MISSION
+			Return False
+	EndSwitch
+	Return True
+EndFunc
+
 ; $a_b_Combat True = fight while walking. False is ignored in explorables.
 ; Outposts never fight. Returns True if we arrived or the map changed.
-; A loaded mesh is walked once, in order, on each waypoint's layer.
+; Explorables walk the destination coordinate first. The mesh is used when that walk stalls.
+; Missions still walk the mesh: a loaded mesh is walked once, in order, on each waypoint's layer.
 ; Pathfinder_MoveTo is not used: it rebuilds the path every second and ends on layer 0, which walks back and forth on a bridge.
 Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 	If Leveler_IsOutpost() Then
@@ -189,23 +203,18 @@ Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
 
 	Local $l_b_Ok = False
 	Local $l_b_HaveMesh = Leveler_PathMeshReady()
-	If $l_b_HaveMesh Then
-		$l_b_Ok = Leveler_WalkMesh($a_f_X, $a_f_Y, $l_v_Obstacles, $a_b_Combat)
+	Local $l_b_CoordFirst = Leveler_ExplorableCoordWalk()
+	If $l_b_CoordFirst Then
+		; Stop a blocked coordinate walk after 10 seconds without progress so the mesh can help.
+		$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 90000, $a_b_Combat, 10000)
 		If Not $l_b_Ok And Map_GetMapID() = $l_i_StartMap And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
-			If $l_v_Obstacles <> 0 Then
-				Out("[Move] Retrying mesh route without combat obstacles")
-				$l_b_Ok = Leveler_WalkMesh($a_f_X, $a_f_Y, 0, $a_b_Combat)
+			If $l_b_HaveMesh Then
+				Out("[Move] Coordinate walk stalled; using the path mesh")
+				$l_b_Ok = Leveler_TryMeshWalk($a_f_X, $a_f_Y, $l_v_Obstacles, $a_b_Combat, $l_i_StartMap)
 			EndIf
 		EndIf
-		If Not $l_b_Ok And Map_GetMapID() = $l_i_StartMap And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
-			; A long straight creep leaves the road. Only the last stretch is walked directly.
-			If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 700 Then
-				Out("[Move] Mesh walk did not arrive; creeping the last stretch")
-				$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 20000, $a_b_Combat)
-			Else
-				Out("[Move] Mesh walk did not arrive and the destination is still far")
-			EndIf
-		EndIf
+	ElseIf $l_b_HaveMesh Then
+		$l_b_Ok = Leveler_TryMeshWalk($a_f_X, $a_f_Y, $l_v_Obstacles, $a_b_Combat, $l_i_StartMap)
 	Else
 		If ($l_b_Mission Or $l_b_Explorable) And Not $g_b_LevelerPathfinderGaveUp And Not $g_b_LevelerPathfinderDeferred Then
 			Out("[Move] No path mesh for map " & $l_i_StartMap & "; creeping across bridges on the current layer")
@@ -302,6 +311,27 @@ Func Leveler_RunTo($a_f_X, $a_f_Y, $a_i_Timeout = 180000)
 	WEnd
 	If Map_GetMapID() <> $l_i_StartMap Then Return True
 	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE
+EndFunc
+
+; Mesh walk, then a retry without enemy obstacles. Only the last stretch is crept if the destination is close.
+Func Leveler_TryMeshWalk($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat, $a_i_StartMap)
+	Local $l_b_Ok = Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
+	If Not $l_b_Ok And Map_GetMapID() = $a_i_StartMap And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
+		If $a_v_Obstacles <> 0 Then
+			Out("[Move] Retrying mesh route without combat obstacles")
+			$l_b_Ok = Leveler_WalkMesh($a_f_X, $a_f_Y, 0, $a_b_Combat)
+		EndIf
+	EndIf
+	If Not $l_b_Ok And Map_GetMapID() = $a_i_StartMap And Agent_GetDistanceToXY($a_f_X, $a_f_Y) >= $LEVELER_ARRIVE_RANGE Then
+		; A long straight creep leaves the road. Only the last stretch is walked directly.
+		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 700 Then
+			Out("[Move] Mesh walk did not arrive; creeping the last stretch")
+			$l_b_Ok = Leveler_MoveDirect($a_f_X, $a_f_Y, 20000, $a_b_Combat)
+		Else
+			Out("[Move] Mesh walk did not arrive and the destination is still far")
+		EndIf
+	EndIf
+	Return $l_b_Ok
 EndFunc
 
 ; One mesh route, walked in order. Do not rebuild it every second: the new first point is
@@ -510,7 +540,8 @@ EndFunc
 
 ; Straight move on the current layer. A long click stops at a bridge ramp, so a stall
 ; becomes short steps. One attempt uses the other plane; flipping every tick is the back-and-forth.
-Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = False)
+; $a_i_StallMs > 0 returns False when the walk stops getting closer, so a mesh route can take over.
+Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = False, $a_i_StallMs = 0)
 	If Not Leveler_WaitForLivePosition() Then Return False
 	If Leveler_IsOutpost() And $a_i_Timeout < 45000 Then $a_i_Timeout = 45000
 	Local $l_i_StartMap = Map_GetMapID()
@@ -526,6 +557,7 @@ Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = Fals
 		If $g_b_LevelerPaused Then Return False
 		If Leveler_IsWiped() Then Return False
 		If Leveler_SkipCinematic() Then
+			$l_h_Best = TimerInit()
 			Sleep(250)
 			ContinueLoop
 		EndIf
@@ -556,6 +588,14 @@ Func Leveler_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 30000, $a_b_Combat = Fals
 			$l_h_Best = TimerInit()
 			$l_b_Creep = False
 			$l_b_TriedOtherPlane = False
+		ElseIf $a_i_StallMs > 0 Then
+			; A fight holds the character in place. Count that as progress so the mesh is not started mid-pull.
+			If $a_b_Combat And Leveler_CountFightEnemies($LEVELER_AGGRO) > 0 Then
+				$l_h_Best = TimerInit()
+				$l_f_Best = $l_f_Dist
+			ElseIf TimerDiff($l_h_Best) > $a_i_StallMs Then
+				Return False
+			EndIf
 		EndIf
 		If TimerDiff($l_h_Stuck) > 2000 Then
 			If Sqrt(($l_f_MyX - $l_f_StuckX) ^ 2 + ($l_f_MyY - $l_f_StuckY) ^ 2) < 120 Then $l_b_Creep = True
