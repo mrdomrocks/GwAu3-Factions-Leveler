@@ -924,7 +924,7 @@ Global Const $g_af_JayaSizhouRoute[67][2] = [ _
 
 ; Haiju Lagoon from the Jaya Bluffs entrance, past Linkei Township, to Brother Hanjui.
 ; The shortest mesh path cuts the entrance bridge and the bends south of the lagoon.
-; To the Rescue walks this road to the marker. The last point is the Zen Daijun gate.
+; To the Rescue leaves this road on the Linkei spur. The last point is the Zen Daijun gate.
 Global Const $g_af_HaijuRoute[115][2] = [ _
 		[-13532, -7605], [-13232, -7605], [-12932, -7316], [-12682, -7056], [-12432, -6739], [-12182, -6681], _
 		[-11782, -6479], [-11682, -6306], [-11532, -5873], [-11332, -5527], [-11182, -5151], [-10982, -4805], _
@@ -946,6 +946,15 @@ Global Const $g_af_HaijuRoute[115][2] = [ _
 		[13768, -19065], [14118, -19262], [14518, -19470], [14968, -19556], [15368, -19758], [15693, -20061], _
 		[16068, -20307], [16418, -20538], [16618, -20913], [16718, -21202], [16718, -21548], [16618, -21952], _
 		[16468, -22212] _
+		]
+
+; Linkei Township from the Haiju road. The quest marker 3190, -8323 sits across a hole in the mesh,
+; so a straight walk from 318, -10001 stops at the gap. This spur goes east, then north into the village.
+Global Const $g_af_HaijuLinkeiSpur[23][2] = [ _
+		[318, -10001], [518, -10001], [718, -10001], [918, -10001], [1118, -10001], [1368, -10030], _
+		[1568, -10030], [1818, -9943], [1868, -9886], [2143, -9842], [2218, -9828], [2388, -9810], _
+		[2498, -9874], [2593, -9756], [2593, -9669], [2593, -9409], [2668, -9222], [2768, -9048], _
+		[2868, -8875], [2968, -8702], [3068, -8471], [3168, -8298], [3190, -8323] _
 		]
 
 ; Route recorded by ZaishenRunner (ZenDaijun.au3), a point about every 600, north way past the waterfall.
@@ -1395,6 +1404,7 @@ Global $g_o_DestroyerName = 0
 ; Last map and XY accepted as the character's live position. A portal can change the map id
 ; while XY is still the previous map, and a path built then aims at the wrong place.
 Global $g_b_LevelerRoadWalk = False ; True while a fixed road route is walking, so MoveTo does not start the same route again.
+Global $g_b_LevelerHaijuSpur = False ; True while the Linkei spur is walking, so the Haiju road does not start that spur again.
 Global $g_i_ZenGuestLeg = -1 ; Forward index on the Unwelcome Guest road. The tour revisits one point.
 Global $g_b_LevelerHaveLivePos = False
 Global $g_i_LevelerLiveMap = 0

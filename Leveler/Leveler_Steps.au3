@@ -1723,11 +1723,43 @@ Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = 
 	Return $l_b_Ok
 EndFunc
 
+; True when this Haiju point is in Linkei Township: close to the spur and well off the main road.
+Func Leveler_HaijuInLinkei($a_f_X = Default, $a_f_Y = Default)
+	If $a_f_X = Default Then
+		$a_f_X = Agent_GetAgentInfo(-2, "X")
+		$a_f_Y = Agent_GetAgentInfo(-2, "Y")
+	EndIf
+	Local $l_f_Spur = Leveler_RouteDistanceToXY($g_af_HaijuLinkeiSpur, $a_f_X, $a_f_Y)
+	Local $l_f_Road = Leveler_RouteDistanceToXY($g_af_HaijuRoute, $a_f_X, $a_f_Y)
+	Return $l_f_Spur < 700 And $l_f_Road > 500
+EndFunc
+
+; Walk the Linkei spur. A straight walk from the Haiju road to the township crosses a hole in the mesh.
+Func Leveler_WalkHaijuLinkeiTo($a_f_X, $a_f_Y, $a_b_Combat = False)
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
+	Local $l_b_Prev = $g_b_LevelerHaijuSpur
+	$g_b_LevelerHaijuSpur = True
+	Local $l_b_Ok = Leveler_WalkRouteTo($g_af_HaijuLinkeiSpur, $a_f_X, $a_f_Y, $a_b_Combat, "Linkei Township path")
+	$g_b_LevelerHaijuSpur = $l_b_Prev
+	Return $l_b_Ok
+EndFunc
+
 Func Leveler_WalkRouteBody(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat, $a_s_Label)
 	If $a_s_Label <> "" Then Out("[Path] " & $a_s_Label & " " & Round($a_f_X) & ", " & Round($a_f_Y))
 	; Nearest-point picks use XY. After a portal that XY can still be the previous map.
 	If Not Leveler_WaitForLivePosition() Then Return False
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 500 Then Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
+
+	; Linkei sits off the Haiju road. Leave or enter on the spur before the main-road hops.
+	If Map_GetMapID() = $MAP_HAIJU And Not $g_b_LevelerHaijuSpur Then
+		Local $l_b_DestLinkei = Leveler_HaijuInLinkei($a_f_X, $a_f_Y)
+		If Leveler_HaijuInLinkei() Then
+			If $l_b_DestLinkei Then Return Leveler_WalkHaijuLinkeiTo($a_f_X, $a_f_Y, $a_b_Combat)
+			If Not Leveler_WalkHaijuLinkeiTo($g_af_HaijuLinkeiSpur[0][0], $g_af_HaijuLinkeiSpur[0][1], $a_b_Combat) Then Return False
+			If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+			If Map_GetMapID() <> $MAP_HAIJU Or Map_GetInstanceInfo("IsLoading") Then Return True
+		EndIf
+	EndIf
 
 	Local $l_i_StartMap = Map_GetMapID()
 	Local $l_i_To = Leveler_NearestRouteIndexXY($a_af_Route, $a_f_X, $a_f_Y)
@@ -1788,6 +1820,10 @@ Func Leveler_WalkRouteBody(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat,
 
 	If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 90 Then Return True
+	; The last stretch into Linkei follows the spur. A straight walk from the road hits the mesh gap.
+	If Map_GetMapID() = $MAP_HAIJU And Not $g_b_LevelerHaijuSpur And Leveler_HaijuInLinkei($a_f_X, $a_f_Y) Then
+		Return Leveler_WalkHaijuLinkeiTo($a_f_X, $a_f_Y, $a_b_Combat)
+	EndIf
 	Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
 EndFunc
 
@@ -2739,7 +2775,8 @@ Func Leveler_WalkQuestMarker($a_f_X, $a_f_Y)
 		If Leveler_WalkRouteTo($g_af_HaijuRoute, $a_f_X, $a_f_Y, True, "Haiju Lagoon road") Then Return True
 		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
 		If Map_GetMapID() <> $MAP_HAIJU Then Return True
-		; The marker can sit off the road. Finish with a coordinate walk, then the mesh if that stalls.
+		; The marker can sit in Linkei Township, off the road and across a mesh gap.
+		If Leveler_HaijuInLinkei($a_f_X, $a_f_Y) Then Return Leveler_WalkHaijuLinkeiTo($a_f_X, $a_f_Y, True)
 		Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
 	EndIf
 	Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
