@@ -32,6 +32,7 @@ Leveler_EnsureAdmin()
 #include "Leveler/Leveler_Mission.au3"
 #include "Leveler/Leveler_Craft.au3"
 #include "Leveler/Leveler_Status.au3"
+#include "Leveler/Leveler_Tracker.au3"
 #include "Leveler/Leveler_Steps.au3"
 
 Global Const $GC_B_LOAD_LOGGED_CHARS = True
@@ -58,9 +59,9 @@ For $i = 1 To $CmdLine[0]
 Next
 
 #Region GUI
-$g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 640, 520, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
+$g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 920, 520, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
 GUISetBkColor(0xEAEAEA, $g_h_MainGui)
-GUICtrlCreateTab(8, 8, 624, 504)
+GUICtrlCreateTab(8, 8, 904, 504)
 GUICtrlCreateTabItem("Leveler")
 
 Global $g_h_NameCombo
@@ -94,10 +95,12 @@ GUICtrlSetState($g_h_DummyDefault, BitOR($GUI_HIDE, $GUI_DEFBUTTON))
 $g_h_RefreshButton = GUICtrlCreateButton("Refresh", 200, 76, 80, 25)
 GUICtrlSetOnEvent($g_h_RefreshButton, "GuiButtonHandler")
 
-GUICtrlCreateLabel("Progress:", 300, 80, 80, 20)
-$g_h_StepList = GUICtrlCreateListView("Step", 384, 40, 230, 456, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOCOLUMNHEADER, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
+GUICtrlCreateLabel("Quests:", 384, 40, 70, 18)
+Leveler_TrackerCreateGui(384, 58, 248, 438)
+GUICtrlCreateLabel("Progress:", 644, 40, 80, 18)
+$g_h_StepList = GUICtrlCreateListView("Step", 642, 58, 254, 438, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOCOLUMNHEADER, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
 _GUICtrlListView_SetExtendedListViewStyle($g_h_StepList, $LVS_EX_FULLROWSELECT)
-_GUICtrlListView_SetColumnWidth($g_h_StepList, 0, 206)
+_GUICtrlListView_SetColumnWidth($g_h_StepList, 0, 230)
 For $i = 0 To $LEVELER_STEP_COUNT - 1
 	GUICtrlCreateListViewItem($g_as_StepNames[$i], $g_h_StepList)
 	$g_ab_StepDone[$i] = False
@@ -148,6 +151,7 @@ Core_AutoStart()
 
 While 1
 	Sleep(80)
+	If $g_b_BotCoreInitialized Then Leveler_TrackerTick()
 	; The list notifies when the window opens. Applying that from the notification closes AutoIt.
 	If Not $g_b_AcceptStepPick Then
 		$g_b_AcceptStepPick = True
@@ -324,6 +328,8 @@ Func StartBot()
 	$g_b_ExplorableResume = True
 	$g_b_CureStepLocked = False
 	Leveler_RefreshQuestFlags(True)
+	Leveler_TrackerReset()
+	Leveler_TrackerTick(True)
 
 	Out("Initialized for " & Leveler_NormCharName(Player_GetCharName()) & ".")
 	Out("Step 38 unlocks secondary professions at the Great Temple of Balthazar.")
@@ -573,7 +579,9 @@ EndFunc
 Func Leveler_WM_NOTIFY($hWnd, $iMsg, $wParam, $lParam)
 	#forceref $hWnd, $iMsg, $wParam
 	Local $tNMHDR = DllStructCreate($tagNMHDR, $lParam)
-	If HWnd(DllStructGetData($tNMHDR, "hWndFrom")) <> GUICtrlGetHandle($g_h_StepList) Then Return $GUI_RUNDEFMSG
+	Local $hFrom = HWnd(DllStructGetData($tNMHDR, "hWndFrom"))
+	Local $bQuestList = ($g_h_QuestList <> 0 And $hFrom = GUICtrlGetHandle($g_h_QuestList))
+	If $hFrom <> GUICtrlGetHandle($g_h_StepList) And Not $bQuestList Then Return $GUI_RUNDEFMSG
 	If DllStructGetData($tNMHDR, "Code") <> $NM_CUSTOMDRAW Then Return $GUI_RUNDEFMSG
 
 	Local $tNMLVCD = DllStructCreate($LEVELER_TAG_NMLVCUSTOMDRAW, $lParam)
@@ -581,7 +589,15 @@ Func Leveler_WM_NOTIFY($hWnd, $iMsg, $wParam, $lParam)
 	If $iDrawStage = 0x1 Then Return 0x20 ; CDDS_PREPAINT -> CDRF_NOTIFYITEMDRAW
 	If $iDrawStage = 0x10001 Then ; CDDS_ITEMPREPAINT
 		Local $iItem = DllStructGetData($tNMLVCD, "dwItemSpec")
-		If $iItem >= 0 And $iItem < $LEVELER_STEP_COUNT And $g_ab_StepDone[$iItem] Then
+		If $bQuestList Then
+			Local $iQuestState = Leveler_QuestRowState($iItem)
+			If $iQuestState = $LEVELER_TRACK_HANDED Then
+				DllStructSetData($tNMLVCD, "clrText", 0x808080)
+				DllStructSetData($tNMLVCD, "clrTextBk", 0xEAEAEA)
+			ElseIf $iQuestState = $LEVELER_TRACK_REWARD Then
+				DllStructSetData($tNMLVCD, "clrText", 0x0A5A0A)
+			EndIf
+		ElseIf $iItem >= 0 And $iItem < $LEVELER_STEP_COUNT And $g_ab_StepDone[$iItem] Then
 			DllStructSetData($tNMLVCD, "clrText", 0x808080)
 			DllStructSetData($tNMLVCD, "clrTextBk", 0xEAEAEA)
 		EndIf

@@ -192,6 +192,11 @@ Func Leveler_ExecuteStep($a_i_Step)
 				Return False
 			EndIf
 		EndIf
+		Local $l_i_Tracked = Leveler_TrackedQuestBlockingStep($a_i_Step)
+		If $l_i_Tracked <> 0 Then
+			Leveler_LogTrackedQuestBlock($a_i_Step, $l_i_Tracked)
+			Return False
+		EndIf
 		Local $l_i_QuestID = Leveler_StepQuestID($a_i_Step)
 		If $l_i_QuestID <> 0 And Leveler_QuestNeedsHandIn($l_i_QuestID) Then
 			If $l_i_QuestID = $QUEST_FORMING_A_PARTY Then
@@ -2985,6 +2990,7 @@ Func Leveler_EnterZenByHanjui()
 		Out("[Step] Speaking to Master Togo at the Zen Daijun gate")
 		If Not Leveler_TalkAndDialog($l_i_Togo, $DIALOG_TO_ZEN_STEP) Then Return False
 		Sleep(600)
+		If Leveler_QuestReadyForReward($QUEST_TO_ZEN) Then Leveler_HandInToZenAtHanjui()
 	EndIf
 
 	Local $l_i_Attempt
@@ -3051,6 +3057,24 @@ Func Leveler_EnterZenByHanjui()
 	Return Map_GetMapID() = $MAP_ZEN_OP
 EndFunc
 
+; Hand in To Zen Daijun while Brother Hanjui is still in Haiju Lagoon.
+Func Leveler_HandInToZenAtHanjui()
+	If Map_GetMapID() <> $MAP_HAIJU Then Return False
+	If Not Leveler_QuestNeedsHandIn($QUEST_TO_ZEN) Then Return True
+	If Not Leveler_QuestReadyForReward($QUEST_TO_ZEN) Then Return False
+	Out("[Step] Taking the To Zen Daijun reward from Brother Hanjui")
+	If Not Leveler_QuestFromNamedNpc($QUEST_TO_ZEN, "Hanjui", $DIALOG_TO_ZEN_COMPLETE, "complete") Then Return False
+	Return Not Leveler_QuestNeedsHandIn($QUEST_TO_ZEN)
+EndFunc
+
+; Leave Zen Daijun for Haiju Lagoon when a gate quest still needs its hand-in.
+Func Leveler_ReturnToHaijuForZenReward()
+	If Map_GetMapID() = $MAP_HAIJU Then Return True
+	If Map_GetMapID() <> $MAP_ZEN_OP Then Return False
+	Out("[Step] A Zen Daijun gate quest is still open. Returning to Haiju Lagoon.")
+	Return Leveler_MoveAndExit(19354, 14378, $MAP_HAIJU, False)
+EndFunc
+
 ; Walk Jaya Bluffs / Haiju Lagoon to Zen Daijun.
 ; The Haiju gate stays closed until To Zen Daijun is done. Brother Hanjui lets the party through.
 Func Leveler_Step_ToZenDaijun()
@@ -3058,6 +3082,14 @@ Func Leveler_Step_ToZenDaijun()
 	Out("=== " & $g_s_CurrentHeader & " ===")
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map = $MAP_ZEN_OP And Map_GetInstanceInfo("IsOutpost") Then
+		If Leveler_QuestReadyForReward($QUEST_TO_ZEN) Then
+			Out("[Step] Taking the To Zen Daijun reward from Brother Hanjui")
+			Leveler_QuestFromNamedNpc($QUEST_TO_ZEN, "Hanjui", $DIALOG_TO_ZEN_COMPLETE, "complete")
+		EndIf
+		If Leveler_QuestNeedsHandIn($QUEST_LOOKING_TROUBLE) Or Leveler_QuestNeedsHandIn($QUEST_TO_RESCUE) Or Leveler_QuestNeedsHandIn($QUEST_TO_ZEN) Then
+			If Not Leveler_ReturnToHaijuForZenReward() Then Return False
+			Return False
+		EndIf
 		Out("[Step] Already at Zen Daijun")
 		Return True
 	EndIf
@@ -3097,10 +3129,21 @@ Func Leveler_Step_ToZenDaijun()
 		If Not Leveler_CacheUtilityAIForMap($MAP_HAIJU) Then Return False
 		If Not Leveler_AdvanceZenGateQuests() Then Return False
 		Out("[Step] Speaking to Brother Hanjui at the Zen Daijun gate")
+		If Leveler_QuestReadyForReward($QUEST_TO_ZEN) Then Leveler_HandInToZenAtHanjui()
+		If Leveler_QuestNeedsHandIn($QUEST_TO_ZEN) And Leveler_QuestReadyForReward($QUEST_TO_ZEN) Then Return False
 		If Not Leveler_EnterZenByHanjui() Then Return False
 	EndIf
 
 	If Map_GetMapID() <> $MAP_ZEN_OP Then Return False
+	If Leveler_QuestReadyForReward($QUEST_TO_ZEN) Then
+		Out("[Step] Taking the To Zen Daijun reward from Brother Hanjui")
+		Leveler_QuestFromNamedNpc($QUEST_TO_ZEN, "Hanjui", $DIALOG_TO_ZEN_COMPLETE, "complete")
+	EndIf
+	If Leveler_QuestNeedsHandIn($QUEST_LOOKING_TROUBLE) Or Leveler_QuestNeedsHandIn($QUEST_TO_RESCUE) Or Leveler_QuestNeedsHandIn($QUEST_TO_ZEN) Then
+		If Map_GetMapID() = $MAP_ZEN_OP Then Leveler_ReturnToHaijuForZenReward()
+		Out("[Step] A Zen Daijun gate quest is still in the log. Staying on this step.")
+		Return False
+	EndIf
 	Out("[Step] Arrived at Zen Daijun")
 	Return True
 EndFunc
