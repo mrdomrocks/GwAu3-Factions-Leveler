@@ -238,11 +238,20 @@ EndFunc
 
 #Region Quest State
 
+; True when X/Y is a real map point. Guild Wars writes FLT_MAX when a quest has no compass marker.
+; Round() prints that sentinel as 9223372036854775807.
+Func Leveler_MapXYOk($a_f_X, $a_f_Y)
+	If $a_f_X <> $a_f_X Or $a_f_Y <> $a_f_Y Then Return False
+	If Abs($a_f_X) > 100000 Or Abs($a_f_Y) > 100000 Then Return False
+	Return True
+EndFunc
+
 ; Copy the quest compass marker into X/Y when the quest is in the log.
 Func Leveler_FillQuestMarker($a_i_QuestID, ByRef $a_f_X, ByRef $a_f_Y)
 	If Not Leveler_HasQuest($a_i_QuestID) Then Return
 	Local $l_f_MX = Quest_GetQuestInfo($a_i_QuestID, "MarkerX")
 	Local $l_f_MY = Quest_GetQuestInfo($a_i_QuestID, "MarkerY")
+	If Not Leveler_MapXYOk($l_f_MX, $l_f_MY) Then Return
 	If $l_f_MX = 0 And $l_f_MY = 0 Then Return
 	$a_f_X = $l_f_MX
 	$a_f_Y = $l_f_MY

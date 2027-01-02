@@ -1447,6 +1447,8 @@ Func Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
 			Sleep(200)
 			ContinueLoop
 		EndIf
+		Leveler_ConsumableTick()
+		Leveler_SummonTick()
 		If Leveler_OutpostUnstickIfNeeded() Then Return Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat)
 		If ($a_b_Combat Or Leveler_ShouldFightHere()) And Leveler_InDanger($LEVELER_AGGRO) Then
 			Leveler_CombatTick()
@@ -1723,6 +1725,8 @@ EndFunc
 
 ; Follow a fixed route toward a destination. Used where one straight walk leaves the road.
 Func Leveler_WalkRouteTo(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_b_Combat = False, $a_s_Label = "")
+	; A missing quest marker is FLT_MAX. Nearest-point search then picks the first road point and walks backward.
+	If Not Leveler_MapXYOk($a_f_X, $a_f_Y) Then Return False
 	Local $l_b_PrevRoad = $g_b_LevelerRoadWalk
 	Local $l_i_StartMap = Map_GetMapID()
 	$g_b_LevelerRoadWalk = True
@@ -2778,6 +2782,7 @@ EndFunc
 ; Quest markers on Jaya Bluffs and Haiju Lagoon sit off a straight walk.
 ; Follow the road toward the marker. Other maps walk the marker coordinate, then the mesh if that stalls.
 Func Leveler_WalkQuestMarker($a_f_X, $a_f_Y)
+	If Not Leveler_MapXYOk($a_f_X, $a_f_Y) Then Return False
 	Local $l_i_Map = Map_GetMapID()
 	If $l_i_Map = $MAP_JAYA Then
 		If Not Leveler_RoadHelps($g_af_JayaSizhouRoute, $a_f_X, $a_f_Y) Then Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
@@ -2796,12 +2801,40 @@ Func Leveler_WalkQuestMarker($a_f_X, $a_f_Y)
 	Return Leveler_MoveTo($a_f_X, $a_f_Y, True)
 EndFunc
 
+; After Linkei is defended the compass marker is often FLT_MAX. Stay with Su instead of walking the road backward.
+Func Leveler_RescueAfterMarkerGone()
+	Local $l_i_Su = Leveler_FindNamedNpc("Su")
+	If $l_i_Su <> 0 Then
+		Local $l_f_SuX = Agent_GetAgentInfo($l_i_Su, "X")
+		Local $l_f_SuY = Agent_GetAgentInfo($l_i_Su, "Y")
+		If Agent_GetDistanceToXY($l_f_SuX, $l_f_SuY) > 250 Then
+			If Map_GetMapID() = $MAP_HAIJU And Leveler_HaijuInLinkei() Then
+				Leveler_WalkHaijuLinkeiTo($l_f_SuX, $l_f_SuY, True)
+			Else
+				Leveler_MoveTo($l_f_SuX, $l_f_SuY, True)
+			EndIf
+		EndIf
+		Return True
+	EndIf
+	If Map_GetMapID() = $MAP_HAIJU And Not Leveler_HaijuInLinkei() Then
+		Out("[Step] To the Rescue has no marker. Walking back to Linkei Township.")
+		Leveler_WalkRouteTo($g_af_HaijuRoute, $g_af_HaijuLinkeiSpur[0][0], $g_af_HaijuLinkeiSpur[0][1], True, "Haiju Lagoon road")
+		If Map_GetMapID() = $MAP_HAIJU Then
+			Leveler_WalkHaijuLinkeiTo($g_af_HaijuLinkeiSpur[UBound($g_af_HaijuLinkeiSpur) - 1][0], $g_af_HaijuLinkeiSpur[UBound($g_af_HaijuLinkeiSpur) - 1][1], True)
+		EndIf
+	EndIf
+	Return Leveler_FindNamedNpc("Su") <> 0
+EndFunc
+
 ; Walk the compass marker and fight until the reward is ready.
 ; The quest moves its marker at each stage, so the limit is per marker, with a cap on the whole quest.
 Func Leveler_FinishMarkedQuest($a_i_QuestID, $a_s_Name)
 	If Leveler_QuestReadyForReward($a_i_QuestID) Then Return True
 	If Not Leveler_HasQuest($a_i_QuestID) Then Return False
 	Out("[Step] " & $a_s_Name & ": following the quest marker")
+	Ui_ActiveQuest($a_i_QuestID)
+	Quest_RequestInfos($a_i_QuestID)
+	$g_b_LevelerPathCombat = True
 	Local $l_h_Total = TimerInit()
 	Local $l_h_Timer = TimerInit()
 	Local $l_i_Misses = 0
@@ -2815,11 +2848,18 @@ Func Leveler_FinishMarkedQuest($a_i_QuestID, $a_s_Name)
 		Local $l_f_Y = 0
 		Leveler_FillQuestMarker($a_i_QuestID, $l_f_X, $l_f_Y)
 		If $l_f_X = 0 And $l_f_Y = 0 Then
+			If $a_i_QuestID = $QUEST_TO_RESCUE And Map_GetMapID() = $MAP_HAIJU Then
+				Leveler_RescueAfterMarkerGone()
+				If Leveler_QuestReadyForReward($a_i_QuestID) Then Return True
+				If Leveler_FindNamedNpc("Su") <> 0 Then $l_i_Misses = 0
+			EndIf
 			$l_i_Misses += 1
 			If $l_i_Misses > 8 Then
 				Out("[Step] " & $a_s_Name & " has no quest marker")
 				Return False
 			EndIf
+			Ui_ActiveQuest($a_i_QuestID)
+			Quest_RequestInfos($a_i_QuestID)
 			Leveler_PathCombat()
 			Sleep(500)
 			ContinueLoop
@@ -2880,7 +2920,7 @@ Func Leveler_QuestFromNamedNpc($a_i_QuestID, $a_s_Name, $a_i_Dialog, $a_s_Mode)
 			Local $l_f_X = 0
 			Local $l_f_Y = 0
 			Leveler_FillQuestMarker($a_i_QuestID, $l_f_X, $l_f_Y)
-			If $l_f_X <> 0 Or $l_f_Y <> 0 Then Leveler_WalkQuestMarker($l_f_X, $l_f_Y)
+			If Leveler_MapXYOk($l_f_X, $l_f_Y) And ($l_f_X <> 0 Or $l_f_Y <> 0) Then Leveler_WalkQuestMarker($l_f_X, $l_f_Y)
 		EndIf
 		Sleep(400)
 	Next

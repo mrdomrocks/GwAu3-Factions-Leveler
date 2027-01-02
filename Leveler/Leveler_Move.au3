@@ -224,6 +224,11 @@ EndFunc
 ; Missions still walk the mesh: a loaded mesh is walked once, in order, on each waypoint's layer.
 ; Pathfinder_MoveTo is not used: it rebuilds the path every second and ends on layer 0, which walks back and forth on a bridge.
 Func Leveler_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = False)
+	; FLT_MAX and other non-map points crash the client if they are clicked.
+	If Not Leveler_MapXYOk($a_f_X, $a_f_Y) Then
+		Out("[Move] Ignoring a destination that is not on the map")
+		Return False
+	EndIf
 	If Leveler_IsOutpost() Then
 		$g_i_OutpostUnstickTries = 0
 		Leveler_OutpostStuckReset()
@@ -501,6 +506,8 @@ Func Leveler_WalkMesh($a_f_X, $a_f_Y, $a_v_Obstacles, $a_b_Combat)
 			ContinueLoop
 		EndIf
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $LEVELER_ARRIVE_RANGE Then Return True
+		Leveler_ConsumableTick()
+		Leveler_SummonTick()
 		If Leveler_OutpostUnstickIfNeeded() Then
 			If Not Leveler_WaitForLivePosition() Then Return False
 			$l_a_Path = Leveler_BuildMeshPath($a_f_X, $a_f_Y, $a_v_Obstacles)
@@ -850,6 +857,7 @@ Func Leveler_JoraSpeakDone()
 	Local $l_f_MX = Quest_GetQuestInfo($QUEST_AGAINST_DESTROYERS, "MarkerX")
 	Local $l_f_MY = Quest_GetQuestInfo($QUEST_AGAINST_DESTROYERS, "MarkerY")
 	; A missing marker is not proof the talk already happened.
+	If Not Leveler_MapXYOk($l_f_MX, $l_f_MY) Then Return False
 	If $l_f_MX = 0 And $l_f_MY = 0 Then Return False
 	Local $l_f_DX = $l_f_MX - $JORA_DESTROYERS_X
 	Local $l_f_DY = $l_f_MY - $JORA_DESTROYERS_Y
@@ -861,6 +869,7 @@ EndFunc
 Func Leveler_JoraMarkerStillHere()
 	Local $l_f_MX = Quest_GetQuestInfo($QUEST_AGAINST_DESTROYERS, "MarkerX")
 	Local $l_f_MY = Quest_GetQuestInfo($QUEST_AGAINST_DESTROYERS, "MarkerY")
+	If Not Leveler_MapXYOk($l_f_MX, $l_f_MY) Then Return False
 	If $l_f_MX = 0 And $l_f_MY = 0 Then Return False
 	Local $l_f_DX = $l_f_MX - $JORA_DESTROYERS_X
 	Local $l_f_DY = $l_f_MY - $JORA_DESTROYERS_Y
