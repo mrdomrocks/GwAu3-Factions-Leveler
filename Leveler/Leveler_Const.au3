@@ -604,7 +604,8 @@ Global Const $g_af_RanMusuNorthRoute[23][2] = [ _
 		]
 
 ; Zen Daijun explorable along the first Unwelcome Guest walk.
-; A shortest path between those points leaves the ruin paths.
+; The quest mesh-walks the Py4GW points. This road is used when that mesh path leaves the corridor.
+Global Const $ZEN_GUEST_ROAD_SLACK = 600
 Global Const $g_af_ZenGuestRoute[182][2] = [ _
 		[-17924, 5645], [-17674, 5443], [-17374, 5443], [-17074, 5443], [-16824, 5299], [-16474, 5443], _
 		[-16324, 5703], [-16024, 5819], [-15824, 6050], [-15524, 6223], [-15224, 6223], [-14924, 6223], _
@@ -1110,6 +1111,8 @@ Global Const $g_af_BloodstoneRoute[46][2] = [ _
 		[4462, -711], [5058, -385], [5558, 77], [6758, 827], [7808, 1722], [8308, 2271], _
 		[8558, 2502], [8909, 2376], [9145, 2213], [10750, 2100] _
 		]
+; Rest of the Unwelcome Guest tour. Used when a mesh path leaves this corridor.
+; The tour visits -8655, -770 twice, so the fallback walks this road forward.
 Global Const $g_af_ZenGuestRestRoute[316][2] = [ _
 		[-5038, 2977], [-5374, 3018], [-5474, 3134], [-5424, 3278], [-5724, 4087], [-5774, 4375], _
 		[-5774, 4548], [-5924, 4664], [-6174, 4924], [-6613, 5113], [-6906, 5278], [-7766, 6069], _
@@ -1429,6 +1432,7 @@ Global $g_o_DestroyerName = 0
 Global $g_b_LevelerRoadWalk = False ; True while a fixed road route is walking, so MoveTo does not start the same route again.
 Global $g_b_LevelerHaijuSpur = False ; True while the Linkei spur is walking, so the Haiju road does not start that spur again.
 Global $g_i_ZenGuestLeg = -1 ; Forward index on the Unwelcome Guest road. The tour revisits one point.
+Global $g_b_ZenGuestActive = False ; True during the Zen Daijun tour, so MoveTo does not pull later legs onto the first shrine road.
 Global $g_b_LevelerHaveLivePos = False
 Global $g_i_LevelerLiveMap = 0
 Global $g_b_LevelerLiveFight = False
