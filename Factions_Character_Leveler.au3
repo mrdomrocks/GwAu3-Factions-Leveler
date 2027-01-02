@@ -59,9 +59,9 @@ For $i = 1 To $CmdLine[0]
 Next
 
 #Region GUI
-$g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 920, 520, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
+$g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 640, 520, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
 GUISetBkColor(0xEAEAEA, $g_h_MainGui)
-GUICtrlCreateTab(8, 8, 904, 504)
+GUICtrlCreateTab(8, 8, 624, 504)
 GUICtrlCreateTabItem("Leveler")
 
 Global $g_h_NameCombo
@@ -95,12 +95,10 @@ GUICtrlSetState($g_h_DummyDefault, BitOR($GUI_HIDE, $GUI_DEFBUTTON))
 $g_h_RefreshButton = GUICtrlCreateButton("Refresh", 200, 76, 80, 25)
 GUICtrlSetOnEvent($g_h_RefreshButton, "GuiButtonHandler")
 
-GUICtrlCreateLabel("Quests:", 372, 40, 70, 18)
-Leveler_TrackerCreateGui(372, 58, 256, 438)
-GUICtrlCreateLabel("Progress:", 640, 40, 80, 18)
-$g_h_StepList = GUICtrlCreateListView("Step", 640, 58, 248, 438, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOCOLUMNHEADER, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
+GUICtrlCreateLabel("Progress:", 300, 80, 80, 20)
+$g_h_StepList = GUICtrlCreateListView("Step", 384, 40, 230, 456, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOCOLUMNHEADER, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
 _GUICtrlListView_SetExtendedListViewStyle($g_h_StepList, $LVS_EX_FULLROWSELECT)
-_GUICtrlListView_SetColumnWidth($g_h_StepList, 0, 224)
+_GUICtrlListView_SetColumnWidth($g_h_StepList, 0, 206)
 For $i = 0 To $LEVELER_STEP_COUNT - 1
 	GUICtrlCreateListViewItem($g_as_StepNames[$i], $g_h_StepList)
 	$g_ab_StepDone[$i] = False
@@ -112,9 +110,11 @@ GUIRegisterMsg($WM_NOTIFY, "Leveler_WM_NOTIFY")
 Global Const $LEVELER_TAG_NMLVCUSTOMDRAW = $tagNMHDR & ";dword dwDrawStage;handle hdc;int Left;int Top;int Right;int Bottom;dword_ptr dwItemSpec;uint uItemState;lparam lItemlParam;dword clrText;dword clrTextBk;int iSubItem"
 
 ; Same plain Edit pane as the Zaishen Runner log. The API must not write into it directly.
-$g_h_LogEdit = GUICtrlCreateEdit("", 16, 144, 344, 352, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
+$g_h_LogEdit = GUICtrlCreateEdit("", 16, 144, 356, 214, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
 $g_h_EditText = 0
 $g_s_Log_Callback = "Leveler_LogCallback"
+GUICtrlCreateLabel("Quests:", 16, 364, 80, 18)
+Leveler_TrackerCreateGui(16, 384, 356, 112)
 
 GUICtrlCreateTabItem("Consumables")
 Leveler_ConsumableCreateGui()
