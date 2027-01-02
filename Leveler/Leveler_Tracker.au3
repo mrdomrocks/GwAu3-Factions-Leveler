@@ -90,7 +90,7 @@ Func Leveler_QuestHandInStep($a_i_QuestID)
 	Return -1
 EndFunc
 
-; Create the quest list on the Leveler tab, beside the step list. Column text is filled by the poll.
+; Create the short quest list under the log. Column text is filled by the poll.
 Func Leveler_TrackerCreateGui($a_i_X, $a_i_Y, $a_i_W, $a_i_H)
 	$g_h_QuestList = GUICtrlCreateListView("Quest|State", $a_i_X, $a_i_Y, $a_i_W, $a_i_H, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
 	_GUICtrlListView_SetExtendedListViewStyle($g_h_QuestList, $LVS_EX_FULLROWSELECT)
