@@ -59,9 +59,9 @@ For $i = 1 To $CmdLine[0]
 Next
 
 #Region GUI
-$g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 920, 520, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
+$g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 640, 520, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
 GUISetBkColor(0xEAEAEA, $g_h_MainGui)
-GUICtrlCreateTab(8, 8, 904, 504)
+GUICtrlCreateTab(8, 8, 624, 504)
 GUICtrlCreateTabItem("Leveler")
 
 Global $g_h_NameCombo
@@ -95,12 +95,10 @@ GUICtrlSetState($g_h_DummyDefault, BitOR($GUI_HIDE, $GUI_DEFBUTTON))
 $g_h_RefreshButton = GUICtrlCreateButton("Refresh", 200, 76, 80, 25)
 GUICtrlSetOnEvent($g_h_RefreshButton, "GuiButtonHandler")
 
-GUICtrlCreateLabel("Quests:", 384, 40, 70, 18)
-Leveler_TrackerCreateGui(384, 58, 248, 438)
-GUICtrlCreateLabel("Progress:", 644, 40, 80, 18)
-$g_h_StepList = GUICtrlCreateListView("Step", 642, 58, 254, 438, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOCOLUMNHEADER, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
+GUICtrlCreateLabel("Progress:", 300, 80, 80, 20)
+$g_h_StepList = GUICtrlCreateListView("Step", 384, 40, 230, 456, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOCOLUMNHEADER, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
 _GUICtrlListView_SetExtendedListViewStyle($g_h_StepList, $LVS_EX_FULLROWSELECT)
-_GUICtrlListView_SetColumnWidth($g_h_StepList, 0, 230)
+_GUICtrlListView_SetColumnWidth($g_h_StepList, 0, 206)
 For $i = 0 To $LEVELER_STEP_COUNT - 1
 	GUICtrlCreateListViewItem($g_as_StepNames[$i], $g_h_StepList)
 	$g_ab_StepDone[$i] = False
@@ -115,6 +113,10 @@ Global Const $LEVELER_TAG_NMLVCUSTOMDRAW = $tagNMHDR & ";dword dwDrawStage;handl
 $g_h_LogEdit = GUICtrlCreateEdit("", 16, 144, 356, 352, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
 $g_h_EditText = 0
 $g_s_Log_Callback = "Leveler_LogCallback"
+
+GUICtrlCreateTabItem("Quests")
+GUICtrlCreateLabel("Live quest log. A quest stays here as it is picked up, and the current step waits while a quest that step must hand in is still open.", 24, 40, 580, 32)
+Leveler_TrackerCreateGui(24, 80, 580, 400)
 
 GUICtrlCreateTabItem("Consumables")
 Leveler_ConsumableCreateGui()
