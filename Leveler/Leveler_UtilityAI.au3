@@ -170,7 +170,10 @@ Func Leveler_GetNearestFightEnemyInPartyRange($a_f_AggroRange = 1320)
 EndFunc
 
 ; Pathfinder tick. Spirit rifts, then the leveler fight instead of the API UAI_Fight.
+; Missions walk the mesh, and that walk never returned to the main loop, so Fire Imp is used here.
 Func Leveler_PathCombat()
+	Leveler_ConsumableTick()
+	Leveler_SummonTick()
 	If Leveler_SkipCinematic() Then Return
 	If $g_b_SpiritRiftWatch Then Leveler_InterruptSpiritRifts()
 	If Not $g_b_LevelerPathCombat Then Return
