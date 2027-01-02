@@ -1499,6 +1499,35 @@ Func Leveler_RouteDistanceToXY(Const ByRef $a_af_Route, $a_f_X, $a_f_Y)
 	Return Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy)
 EndFunc
 
+; Distance from a point to one road segment.
+Func Leveler_PointToSegment($a_f_PX, $a_f_PY, $a_f_AX, $a_f_AY, $a_f_BX, $a_f_BY)
+	Local $l_f_VX = $a_f_BX - $a_f_AX
+	Local $l_f_VY = $a_f_BY - $a_f_AY
+	Local $l_f_WX = $a_f_PX - $a_f_AX
+	Local $l_f_WY = $a_f_PY - $a_f_AY
+	Local $l_f_L2 = $l_f_VX * $l_f_VX + $l_f_VY * $l_f_VY
+	If $l_f_L2 <= 0 Then Return Sqrt(($a_f_PX - $a_f_AX) ^ 2 + ($a_f_PY - $a_f_AY) ^ 2)
+	Local $l_f_T = ($l_f_WX * $l_f_VX + $l_f_WY * $l_f_VY) / $l_f_L2
+	If $l_f_T < 0 Then $l_f_T = 0
+	If $l_f_T > 1 Then $l_f_T = 1
+	Return Sqrt(($a_f_PX - ($a_f_AX + $l_f_T * $l_f_VX)) ^ 2 + ($a_f_PY - ($a_f_AY + $l_f_T * $l_f_VY)) ^ 2)
+EndFunc
+
+; Distance from a coordinate to the road polyline between two route indexes.
+Func Leveler_RoutePolylineDistance(Const ByRef $a_af_Route, $a_f_X, $a_f_Y, $a_i_From, $a_i_To)
+	Local $l_i_Last = UBound($a_af_Route) - 1
+	If $a_i_From < 0 Then $a_i_From = 0
+	If $a_i_To > $l_i_Last Then $a_i_To = $l_i_Last
+	If $a_i_To < $a_i_From Then $a_i_To = $a_i_From
+	Local $l_f_Best = Sqrt(($a_af_Route[$a_i_From][0] - $a_f_X) ^ 2 + ($a_af_Route[$a_i_From][1] - $a_f_Y) ^ 2)
+	Local $i
+	For $i = $a_i_From To $a_i_To - 1
+		Local $l_f_Dist = Leveler_PointToSegment($a_f_X, $a_f_Y, $a_af_Route[$i][0], $a_af_Route[$i][1], $a_af_Route[$i + 1][0], $a_af_Route[$i + 1][1])
+		If $l_f_Dist < $l_f_Best Then $l_f_Best = $l_f_Dist
+	Next
+	Return $l_f_Best
+EndFunc
+
 ; Walk a road when this destination sits on one. Returns 1 if the road walk arrived,
 ; -1 if a road was chosen and the walk failed, and 0 when this map has no road for the destination.
 Func Leveler_TryWalkRoad($a_f_X, $a_f_Y, $a_b_Combat)
@@ -1544,7 +1573,8 @@ Func Leveler_TryWalkRoad($a_f_X, $a_f_Y, $a_b_Combat)
 		Case $MAP_HAIJU
 			Leveler_ConsiderRoad($g_af_HaijuRoute, 22, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
 		Case $MAP_ZEN_EXP
-			Leveler_ConsiderRoad($g_af_ZenGuestRoute, 23, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
+			; The Unwelcome Guest tour walks its own mesh and road legs.
+			If Not $g_b_ZenGuestActive Then Leveler_ConsiderRoad($g_af_ZenGuestRoute, 23, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
 		Case $MAP_KAINENG_DOCKS
 			Leveler_ConsiderRoad($g_af_DocksBurdenRoute, 24, $a_f_X, $a_f_Y, $l_f_BestDest, $l_f_BestHere, $l_i_Best)
 		Case $MAP_MARKETPLACE
@@ -1891,6 +1921,121 @@ Func Leveler_WalkZenGuestTo($a_f_X, $a_f_Y, $a_b_Combat)
 	$g_b_LevelerRoadWalk = $l_b_PrevRoad
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120 Then Return True
 	Return Leveler_WalkPoint($a_f_X, $a_f_Y, $a_b_Combat)
+EndFunc
+
+; Forward rest-road index for a destination. The tour visits one point twice.
+Func Leveler_ZenGuestRestTarget($a_f_X, $a_f_Y)
+	If $g_i_ZenGuestLeg < 0 Or $g_i_ZenGuestLeg >= UBound($g_af_ZenGuestRestRoute) Then
+		$g_i_ZenGuestLeg = Leveler_NearestRoutePoint($g_af_ZenGuestRestRoute)
+	EndIf
+	Local $l_i_To = $g_i_ZenGuestLeg
+	Local $l_f_Best = 999999
+	Local $i
+	For $i = $g_i_ZenGuestLeg To UBound($g_af_ZenGuestRestRoute) - 1
+		Local $l_f_Dx = $g_af_ZenGuestRestRoute[$i][0] - $a_f_X
+		Local $l_f_Dy = $g_af_ZenGuestRestRoute[$i][1] - $a_f_Y
+		Local $l_f_Dist = Sqrt($l_f_Dx * $l_f_Dx + $l_f_Dy * $l_f_Dy)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_To = $i
+		EndIf
+		If $l_f_Dist < 180 And $l_i_To = $i Then ExitLoop
+	Next
+	Return $l_i_To
+EndFunc
+
+; Remember the rest-road index after a mesh or direct walk arrives.
+Func Leveler_ZenGuestNoteArrival($a_f_X, $a_f_Y)
+	$g_i_ZenGuestLeg = Leveler_ZenGuestRestTarget($a_f_X, $a_f_Y)
+EndFunc
+
+; True when the mesh path to this point stays on the recorded road corridor.
+Func Leveler_ZenMeshFollowsRoad(Const ByRef $a_af_Route, $a_i_From, $a_i_To, $a_f_X, $a_f_Y)
+	If Not Leveler_PathMeshReady() Then Return False
+	Local $l_a_Path = Leveler_BuildMeshPath($a_f_X, $a_f_Y, 0)
+	If UBound($l_a_Path) = 0 Then Return False
+	Local $l_f_SX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_SY = Agent_GetAgentInfo(-2, "Y")
+	Local $i
+	For $i = 0 To UBound($l_a_Path) - 1
+		Local $l_f_PX = $l_a_Path[$i][0]
+		Local $l_f_PY = $l_a_Path[$i][1]
+		; The start can sit off the road after a fight. The destination is the listed point.
+		If Sqrt(($l_f_PX - $l_f_SX) ^ 2 + ($l_f_PY - $l_f_SY) ^ 2) < 800 Then ContinueLoop
+		If Sqrt(($l_f_PX - $a_f_X) ^ 2 + ($l_f_PY - $a_f_Y) ^ 2) < 400 Then ContinueLoop
+		If Leveler_RoutePolylineDistance($a_af_Route, $l_f_PX, $l_f_PY, $a_i_From, $a_i_To) > $ZEN_GUEST_ROAD_SLACK Then Return False
+	Next
+	Return True
+EndFunc
+
+; Mesh-walk one Unwelcome Guest point, the way Py4GW FollowAutoPath does.
+; The recorded road is walked when the mesh path leaves that corridor or the mesh walk fails.
+Func Leveler_WalkZenGuestAuto($a_f_X, $a_f_Y, $a_b_Combat, $a_b_Rest)
+	If Not Leveler_WaitForLivePosition() Then Return False
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120 Then
+		If $a_b_Rest Then Leveler_ZenGuestNoteArrival($a_f_X, $a_f_Y)
+		Return True
+	EndIf
+
+	Local $l_i_From = 0
+	Local $l_i_To = UBound($g_af_ZenGuestRoute) - 1
+	If $a_b_Rest Then
+		$l_i_From = $g_i_ZenGuestLeg
+		If $l_i_From < 0 Then $l_i_From = Leveler_NearestRoutePoint($g_af_ZenGuestRestRoute)
+		$l_i_To = Leveler_ZenGuestRestTarget($a_f_X, $a_f_Y)
+	EndIf
+
+	Local $l_b_Mesh = False
+	If $a_b_Rest Then
+		$l_b_Mesh = Leveler_ZenMeshFollowsRoad($g_af_ZenGuestRestRoute, $l_i_From, $l_i_To, $a_f_X, $a_f_Y)
+	Else
+		$l_b_Mesh = Leveler_ZenMeshFollowsRoad($g_af_ZenGuestRoute, $l_i_From, $l_i_To, $a_f_X, $a_f_Y)
+	EndIf
+
+	If $l_b_Mesh Then
+		Local $l_i_StartMap = Map_GetMapID()
+		Local $l_v_Obs = 0
+		If $a_b_Combat Or Leveler_ShouldFightHere() Then
+			Leveler_PrepareCombatAI()
+			$l_v_Obs = "Leveler_GetObstacles"
+		EndIf
+		Out("[Path] Zen Daijun mesh " & Round($a_f_X) & ", " & Round($a_f_Y))
+		If Leveler_TryMeshWalk($a_f_X, $a_f_Y, $l_v_Obs, True, $l_i_StartMap) Then
+			If $a_b_Rest Then Leveler_ZenGuestNoteArrival($a_f_X, $a_f_Y)
+			Return True
+		EndIf
+		If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+		If Map_GetMapID() <> $l_i_StartMap Or Map_GetInstanceInfo("IsLoading") Then Return True
+		Out("[Path] Zen Daijun mesh walk missed. Using the recorded road.")
+	ElseIf Not Leveler_PathMeshReady() Then
+		Out("[Path] No Zen Daijun mesh. Using the recorded road.")
+	Else
+		Out("[Path] Zen Daijun mesh path leaves the road. Using the recorded road.")
+	EndIf
+
+	If $a_b_Rest Then Return Leveler_WalkZenGuestTo($a_f_X, $a_f_Y, $a_b_Combat)
+	Return Leveler_WalkRouteTo($g_af_ZenGuestRoute, $a_f_X, $a_f_Y, $a_b_Combat, "Zen Daijun shrine road")
+EndFunc
+
+; Walk a short miasma point directly, the way Py4GW FollowPath does.
+; A missed hop falls back to the mesh and road walk.
+Func Leveler_WalkZenGuestSpot($a_f_X, $a_f_Y, $a_b_Combat)
+	If Not Leveler_WaitForLivePosition() Then Return False
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 120 Then
+		Leveler_ZenGuestNoteArrival($a_f_X, $a_f_Y)
+		Return True
+	EndIf
+	Local $l_b_PrevRoad = $g_b_LevelerRoadWalk
+	$g_b_LevelerRoadWalk = True
+	Out("[Path] Zen Daijun spot " & Round($a_f_X) & ", " & Round($a_f_Y))
+	Local $l_b_Ok = Leveler_WalkRouteHop($a_f_X, $a_f_Y, $a_b_Combat)
+	$g_b_LevelerRoadWalk = $l_b_PrevRoad
+	If $l_b_Ok And Agent_GetDistanceToXY($a_f_X, $a_f_Y) < 150 Then
+		Leveler_ZenGuestNoteArrival($a_f_X, $a_f_Y)
+		Return True
+	EndIf
+	If $g_b_LevelerPaused Or Leveler_IsWiped() Then Return False
+	Return Leveler_WalkZenGuestAuto($a_f_X, $a_f_Y, $a_b_Combat, True)
 EndFunc
 
 ; Shing Jea Monastery road to the Sunqua Vale gate, then through it.
@@ -4576,6 +4721,24 @@ Func Leveler_Step_AnUnwelcomeGuest()
 	If Not Leveler_WaitUntilMapReady() Then Return False
 	Out("[Step] Zen Daijun explorable. Caching UtilityAI for An Unwelcome Guest.")
 	If Not Leveler_CacheUtilityAIForMap($MAP_ZEN_EXP) Then Return False
+	$g_b_ZenGuestActive = True
+	Local $l_b_Tour = Leveler_UnwelcomeGuestTour()
+	$g_b_ZenGuestActive = False
+	If Not $l_b_Tour Then Return False
+	If Not Leveler_WaitOutOfCombat(120000) Then Return False
+
+	If Not Leveler_Travel($MAP_SEITUNG) Then Return False
+	Leveler_SetPacifist()
+	If Not Leveler_SeitungZunraaPath() Then Return False
+	Leveler_TalkModel($MODEL_ZUNRAA, $DIALOG_UNWELCOME_COMPLETE)
+	If Not Leveler_QuestLoop($QUEST_UNWELCOME, 0, 0, $DIALOG_UNWELCOME_COMPLETE, "complete", $MODEL_ZUNRAA) Then Return False
+	Out("[Step] An Unwelcome Guest complete")
+	Return True
+EndFunc
+
+; Walk the Py4GW Unwelcome Guest tour. Long legs mesh-walk each listed point.
+; The recorded road is used when that mesh path leaves the corridor. Short miasma points are walked directly.
+Func Leveler_UnwelcomeGuestTour()
 	Local $l_af_Out[11][2] = [ _
 			[-13959.50, 6375.26], _
 			[-14567.47, 1775.31], _
@@ -4589,24 +4752,27 @@ Func Leveler_Step_AnUnwelcomeGuest()
 			[-9540.45, 7760.86], _
 			[-5038.08, 2977.42] _
 			]
-	If Not Leveler_WalkRouteTo($g_af_ZenGuestRoute, -5038.08, 2977.42, True, "Zen Daijun shrine road") Then Return False
+	Local $i
+	For $i = 0 To 10
+		If Not Leveler_WalkZenGuestAuto($l_af_Out[$i][0], $l_af_Out[$i][1], True, False) Then Return False
+	Next
 	If Not Leveler_InteractGadgetAt(-4862.00, 3005.00, True) Then Return False
 	$g_i_ZenGuestLeg = -1
-	If Not Leveler_WalkZenGuestTo(-9643.93, 7759.69, True) Then Return False
+	If Not Leveler_WalkZenGuestAuto(-9643.93, 7759.69, True, True) Then Return False
 	If Not Leveler_WaitMs(5000) Then Return False
 
-	If Not Leveler_WalkZenGuestTo(-8294.21, 10061.62, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(-8294.21, 10061.62, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_WalkZenGuestTo(-6473.26, 8771.21, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(-6473.26, 8771.21, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_WalkZenGuestTo(-6365.32, 10234.20, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(-6365.32, 10234.20, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_WalkZenGuestTo(-8655.04, -769.98, True) Then Return False
+	If Not Leveler_WalkZenGuestAuto(-8655.04, -769.98, True, True) Then Return False
 	If Not Leveler_WaitMs(5000) Then Return False
 
-	If Not Leveler_WalkZenGuestTo(-6744.75, -1842.97, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(-6744.75, -1842.97, False) Then Return False
 	If Not Leveler_CombatBurst(10000) Then Return False
-	If Not Leveler_WalkZenGuestTo(-7720.80, -905.19, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(-7720.80, -905.19, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
 
 	Local $l_af_Return[13][2] = [ _
@@ -4624,49 +4790,40 @@ Func Leveler_Step_AnUnwelcomeGuest()
 			[14062.33, 13088.72], _
 			[11775.22, 11310.60] _
 			]
-	Local $l_i_Return
-	For $l_i_Return = 0 To 12
-		If Not Leveler_WalkZenGuestTo($l_af_Return[$l_i_Return][0], $l_af_Return[$l_i_Return][1], True) Then Return False
+	For $i = 0 To 12
+		If Not Leveler_WalkZenGuestAuto($l_af_Return[$i][0], $l_af_Return[$i][1], True, True) Then Return False
 	Next
 	If Not Leveler_InteractGadgetAt(11665, 11386, True) Then Return False
 
-	If Not Leveler_WalkZenGuestTo(12954.96, 9288.47, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(12954.96, 9288.47, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_WalkZenGuestTo(12507.05, 11450.91, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(12507.05, 11450.91, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_WalkZenGuestTo(7709.06, 4550.47, True) Then Return False
+	If Not Leveler_WalkZenGuestAuto(7709.06, 4550.47, True, True) Then Return False
 	If Not Leveler_WaitMs(5000) Then Return False
 
-	If Not Leveler_WalkZenGuestTo(9334.25, 5746.98, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(9334.25, 5746.98, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_WalkZenGuestTo(7554.94, 6159.84, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(7554.94, 6159.84, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_WalkZenGuestTo(9242.30, 6127.45, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(9242.30, 6127.45, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_WalkZenGuestTo(4855.66, 1521.21, True) Then Return False
+	If Not Leveler_WalkZenGuestAuto(4855.66, 1521.21, True, True) Then Return False
 	If Not Leveler_InteractGadgetAt(4754, 1451, True) Then Return False
-	If Not Leveler_WalkZenGuestTo(2958.13, 6410.57, True) Then Return False
+	If Not Leveler_WalkZenGuestAuto(2958.13, 6410.57, True, True) Then Return False
 
-	If Not Leveler_WalkZenGuestTo(2683.69, 8036.28, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(2683.69, 8036.28, False) Then Return False
 	If Not Leveler_CombatBurst(8000) Then Return False
-	If Not Leveler_WalkZenGuestTo(3366.55, -5996.11, False) Then Return False
+	If Not Leveler_WalkZenGuestAuto(3366.55, -5996.11, False, True) Then Return False
 	If Not Leveler_CombatBurst(10000) Then Return False
-	If Not Leveler_WalkZenGuestTo(1866.87, -5454.60, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(1866.87, -5454.60, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_WalkZenGuestTo(3322.93, -5703.29, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(3322.93, -5703.29, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_WalkZenGuestTo(1855.78, -5376.80, False) Then Return False
+	If Not Leveler_WalkZenGuestSpot(1855.78, -5376.80, False) Then Return False
 	If Not Leveler_CombatBurst(5000) Then Return False
-	If Not Leveler_WalkZenGuestTo(-8655.04, -769.98, True) Then Return False
-	If Not Leveler_WalkZenGuestTo(-7453.22, -1483.71, True) Then Return False
-	If Not Leveler_WaitOutOfCombat(120000) Then Return False
-
-	If Not Leveler_Travel($MAP_SEITUNG) Then Return False
-	Leveler_SetPacifist()
-	If Not Leveler_SeitungZunraaPath() Then Return False
-	Leveler_TalkModel($MODEL_ZUNRAA, $DIALOG_UNWELCOME_COMPLETE)
-	If Not Leveler_QuestLoop($QUEST_UNWELCOME, 0, 0, $DIALOG_UNWELCOME_COMPLETE, "complete", $MODEL_ZUNRAA) Then Return False
-	Out("[Step] An Unwelcome Guest complete")
+	If Not Leveler_WalkZenGuestAuto(-8655.04, -769.98, True, True) Then Return False
+	If Not Leveler_WalkZenGuestAuto(-7453.22, -1483.71, True, True) Then Return False
 	Return True
 EndFunc
 
